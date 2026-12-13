@@ -131,7 +131,7 @@
   keyStatus(); setInterval(function () { if (!document.hidden) keyStatus(); }, 10000);
   function renderKeys() {
     if (!ws) return;
-    var k = ws.file.keys, act = k.act || {}, rows = [['>', 'Next view (goes round)', k.next]].concat(ws.names().map(function (n) { return [n, n, k.views[n] || '']; }))
+    var k = ws.file.keys, act = k.act || {}, rows = [['>', 'Next view (goes round)', k.next], ['<', 'Previous view (goes round)', k.prev || '']].concat(ws.names().map(function (n) { return [n, n, k.views[n] || '']; }))
       .concat([['!lapsUp', 'Fuel widget: stint laps + 1', act.lapsUp || ''], ['!lapsDown', 'Fuel widget: stint laps − 1', act.lapsDown || '']]);
     $('keyList').innerHTML = '<table class="tbl"><tbody>' + rows.map(function (r, i) {
       var bad = r[2] && refused.indexOf(r[2]) >= 0;                                                     // Windows refused it: another program uses it

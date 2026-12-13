@@ -230,14 +230,14 @@
     function switchTo(target) {
       if (!target) return;
       if (target.charAt(0) === '!') { if (P.stintLapsKey) P.stintLapsKey(target === '!lapsUp' ? 1 : target === '!lapsDown' ? -1 : 0); return; }   // fuel widget: stint laps + / -
-      var name = target === '>' ? ws.nextName() : target;
+      var name = target === '>' ? ws.nextName() : target === '<' ? ws.prevName() : target;
       if (name === ws.file.current) return;
       lm.flush(); if (ws.select(name)) show();
     }
     function sendKeys() {
       if (!webview || !webview.postMessage || urlView) return;                                        // global hotkeys: the main Race Control window only
       var k = ws.file.keys, list = [];
-      if (k.next) list.push(k.next); for (var v in k.views) list.push(k.views[v]); for (var a in k.act || {}) list.push(k.act[a]);
+      if (k.next) list.push(k.next); if (k.prev) list.push(k.prev); for (var v in k.views) list.push(k.views[v]); for (var a in k.act || {}) list.push(k.act[a]);
       try { webview.postMessage({ hotkeys: list }); } catch (e) {}
     }
     if (webview && webview.addEventListener) webview.addEventListener('message', function (ev) {

@@ -20,7 +20,7 @@
   function shapeLabel(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return k; }
   function isKind(k) { return KINDS.some(function (x) { return x[0] === k; }); }
   function normalize(raw, fallback) {
-    var f = { version: 2, current: '', views: {}, theme: { colors: {}, font: '' }, keys: { next: '', views: {}, labels: {} } };
+    var f = { version: 2, current: '', views: {}, theme: { colors: {}, font: '' }, keys: { next: '', prev: '', views: {}, labels: {} } };
     if (raw && raw.views && typeof raw.views === 'object') {
       for (var n in raw.views) if (raw.views[n] && Array.isArray(raw.views[n].widgets)) {
         var rv = raw.views[n]; f.views[n] = { widgets: rv.widgets };
@@ -34,9 +34,10 @@
       }
       if (raw.keys && typeof raw.keys === 'object') {
         f.keys.next = typeof raw.keys.next === 'string' ? raw.keys.next : '';
+        f.keys.prev = typeof raw.keys.prev === 'string' ? raw.keys.prev : '';                    // the previous view (owner 2026-12-13)
         for (var v in raw.keys.views || {}) if (f.views[v] && typeof raw.keys.views[v] === 'string' && raw.keys.views[v]) f.keys.views[v] = raw.keys.views[v];
         ACTS.forEach(function (a) { var c = raw.keys.act && raw.keys.act[a]; if (typeof c === 'string' && c) (f.keys.act = f.keys.act || {})[a] = c; });   // fuel widget: stint laps + / -
-        var used = [f.keys.next].concat(Object.keys(f.keys.views).map(function (n) { return f.keys.views[n]; })).concat(Object.keys(f.keys.act || {}).map(function (a) { return f.keys.act[a]; }));
+        var used = [f.keys.next, f.keys.prev].concat(Object.keys(f.keys.views).map(function (n) { return f.keys.views[n]; })).concat(Object.keys(f.keys.act || {}).map(function (a) { return f.keys.act[a]; }));
         for (var c in raw.keys.labels || {}) if (used.indexOf(c) >= 0 && typeof raw.keys.labels[c] === 'string') f.keys.labels[c] = raw.keys.labels[c];   // controller button names
       }
     } else if (raw && Array.isArray(raw.widgets) && raw.widgets.length) f.views.Default = { widgets: raw.widgets };
@@ -82,23 +83,25 @@
     var i = names.indexOf(this.file.current); delete this.file.views[this.file.current]; delete this.file.keys.views[this.file.current];
     this.file.current = this.names()[Math.max(0, i - 1)]; return '';
   };
-  // hotkeys: set / clear (combo '' = none) for a view or 'next'; a combo belongs to one thing only. The view a combo opens: name, '>' = the next view, null = none.
+  // hotkeys: set / clear (combo '' = none) for a view, 'next' or 'prev'; a combo belongs to one thing only. The view a combo opens: name, '>' = the next view, '<' = the previous one, null = none.
   W.setKey = function (target, combo, label) {
     var k = this.file.keys; combo = String(combo || ''); k.labels = k.labels || {};
     if (combo && label) k.labels[combo] = label;
-    if (combo) { if (k.next === combo) k.next = ''; for (var v in k.views) if (k.views[v] === combo) delete k.views[v]; for (var a0 in k.act || {}) if (k.act[a0] === combo) delete k.act[a0]; }
+    if (combo) { if (k.next === combo) k.next = ''; if (k.prev === combo) k.prev = ''; for (var v in k.views) if (k.views[v] === combo) delete k.views[v]; for (var a0 in k.act || {}) if (k.act[a0] === combo) delete k.act[a0]; }
     if (target === '>') k.next = combo;
+    else if (target === '<') k.prev = combo;
     else if (target.charAt(0) === '!') { var a = target.slice(1); k.act = k.act || {}; if (combo) k.act[a] = combo; else delete k.act[a]; if (!Object.keys(k.act).length) delete k.act; }   // actions (stint laps + / -)
     else if (this.file.views[target]) { if (combo) k.views[target] = combo; else delete k.views[target]; }
   };
   W.keyTarget = function (combo) {
-    if (!combo) return null; var k = this.file.keys; if (k.next === combo) return '>';
+    if (!combo) return null; var k = this.file.keys; if (k.next === combo) return '>'; if (k.prev === combo) return '<';
     for (var a in k.act || {}) if (k.act[a] === combo) return '!' + a;
     for (var v in k.views) if (k.views[v] === combo) return v; return null;
   };
   // how a hotkey is shown: a controller button by its device name ('Fanatec ... · button 12'), a key as itself
   W.keyLabel = function (combo) { return combo ? ((this.file.keys.labels || {})[combo] || combo) : ''; };
   W.nextName = function () { var n = this.names(), i = n.indexOf(this.file.current); return n[(i + 1) % n.length]; };
+  W.prevName = function () { var n = this.names(), i = n.indexOf(this.file.current); return n[(i - 1 + n.length) % n.length]; };
   // sharing: a file with views + theme (not your hotkeys); importing adds its views (a name that exists gets " (2)", " (3)" ...), the theme only when asked.
   // Returns the names added; '' / [] = nothing usable in it.
   W.exportData = function (names) {
