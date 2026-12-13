@@ -109,6 +109,23 @@
     fetch('api/app?closeToTray=' + b.getAttribute('data-v'), { method: 'POST' }).then(function (r) { return r.json(); }).then(function (r) { closeShow(r); info('Saved.'); }, function (e) { info(e.message, true); });
   };
 
+  // ---------- V4 lap recorder (LapRecorder.cs): its numbers every 5 s, the test package ----------
+  function laps() {
+    fetch('api/laps').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d) { $('lapsBox').textContent = 'Not recording (the app plays a replay).'; return; }
+      var m = d.minute || {}, l = d.last;
+      $('lapsBox').innerHTML = '<b>' + (d.driving ? 'Recording: you are driving' : 'Waiting: records when you drive') + '</b><br>' +
+        'Laps saved: ' + d.saved + ' this run, ' + d.files + ' in all (' + d.mb + ' MB)' +
+        (l ? '<br>Last lap: ' + esc(l.track) + ' &middot; ' + P.format.lap(l.time) + (l.valid ? '' : ' (invalid)') + (l.pit ? ' (pit)' : '') + ' &middot; ' + l.points + ' points &middot; ' + l.kb + ' KB' : '') +
+        (m.readsPerSec != null ? '<br>Last minute: ' + m.readsPerSec + ' readings/s, game updates ' + m.gameUpdatesPerSec + '/s, recorder CPU ' + m.recorderCpuPct + ' %, whole app ' + m.appCpuPct + ' %' : '');
+    }, function () {});
+  }
+  $('lapsPkg').onclick = function () {
+    fetch('api/laps?do=package', { method: 'POST' }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t); }); return r.json(); })
+      .then(function (r) { info('Saved on your desktop: ' + r.zip); }, function (e) { info('Could not make the package: ' + e.message, true); });
+  };
+  laps(); setInterval(laps, 5000);
+
   // ---------- guest mode (hub.js: the same panel the header had) ----------
   H.guestPanel($('guestBox'));
 

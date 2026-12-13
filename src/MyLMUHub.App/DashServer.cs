@@ -107,6 +107,9 @@ public sealed class DashServer : IDisposable
     public Func<object> AppInfo { get; set; }
     public Action<bool> CloseToTraySet { get; set; }
     public Action<bool> StartWithWindowsSet { get; set; }
+    /// <summary>The V4 lap recorder (Settings page): GET = its numbers (null = not recording: a replay); POST ?do=package = zip the laps onto the desktop (this PC only).</summary>
+    public Func<object> LapsInfo { get; set; }
+    public Func<string> LapsPackage { get; set; }
     readonly object lanGate = new();
     /// <summary>Switch network access: "" = done, "setup" = Windows needs the one-time permission first, else the error.</summary>
     public string SetLan(bool on)
@@ -200,6 +203,16 @@ public sealed class DashServer : IDisposable
                     await Send(ctx, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"changed\":" + n + "}")); return;
                 }
                 await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(SessionsInfo(), Opt)); return;
+            }
+            if (path == "/api/laps" && LapsInfo != null)
+            {
+                if (ctx.Request.HttpMethod == "POST")
+                {
+                    if (!here) { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("only on the PC the app runs on")); return; }
+                    string zip; try { zip = LapsPackage?.Invoke(); } catch (Exception ex) { await Send(ctx, 500, "text/plain", Encoding.UTF8.GetBytes(ex.Message)); return; }
+                    await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { zip }, Opt)); return;
+                }
+                await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapsInfo(), Opt)); return;
             }
             if (path == "/api/guest" && GuestInfo != null)
             {

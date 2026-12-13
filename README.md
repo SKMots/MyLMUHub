@@ -219,6 +219,7 @@ live data and listening to your hotkeys; click its icon to open it again, right-
 
 ## Everything else
 - **Live and automatic:** Race Pace, Home, Improve and the best lap ever follow the session you're driving, without a restart.
+- **Lap recorder (new, for V4):** while you drive, every lap is kept on your PC with its line, speed, throttle, brake, steering, gear and RPM (about 30 readings a second). Settings shows what it records and what it costs.
 - **Light on your PC:** the game's data is read straight from LMU's shared memory, with no SimHub or plugins. Only what changed is sent and redrawn, and nothing animates continuously.
 - **Your names:** several driver names for yourself (the game shows them slightly differently sometimes), and your team-mates' names for spectator mode.
 - **Network access:** the dashboard on other devices at home, on private networks only, after one Windows permission. Each view has its own address.

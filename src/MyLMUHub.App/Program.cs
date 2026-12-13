@@ -84,6 +84,8 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         var twitch = new TwitchViewers(); server.Twitch = twitch.Get;                            // viewer count for the Twitch chat widget
         var updates = new UpdateService();
         server.UpdateInfo = updates.Info; server.UpdateDo = what => { if (what == "check") _ = updates.Check(); else if (what == "install") updates.Install(); };
+        var laps = replay == null ? new LapRecorder(catalog) : null; laps?.Start();             // V4 lap recorder: your laps at ~30 Hz, live only
+        server.LapsInfo = () => laps?.Info(); server.LapsPackage = () => LapRecorder.Package(updates.Current);
         server.Reference = new ReferenceTimes(www ?? System.IO.Path.Combine(AppContext.BaseDirectory, "wwwroot")).Get;
 
         // Only the hub (home, Race Pace) opens at start. Race Control (the dashboard) is its own window, opened from the hub, so it can sit full screen on
@@ -129,7 +131,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         if (replay == null && port == 0) Startup.Apply(settings.StartWithWindows);           // keeps the entry's path right (moved exe, update); never for a test run
         app.Startup += (_, _) => { tray.Show(settings.CloseToTray || startup); if (!startup) OpenHub(); else tray.Note("My LMU Hub started with Windows. Click here to open it."); };
         app.Run();
-        tray.Dispose(); pump.Dispose(); pens?.Dispose(); server.Dispose(); updates.Dispose(); twitch.Dispose();
+        tray.Dispose(); pump.Dispose(); pens?.Dispose(); server.Dispose(); updates.Dispose(); twitch.Dispose(); laps?.Dispose();
         return 0;
     }
 
