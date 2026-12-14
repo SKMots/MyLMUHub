@@ -284,6 +284,7 @@ em.you { font-style:normal; color:var(--acc); font-size:12px; font-weight:700; m
 .lp-row { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:56px; align-items:center; }
 .lp-row + .lp-row { margin-top:96px; } .lp-row.rev .lp-txt { order:2; }
 .lp-txt h3 { font-size:30px; letter-spacing:-.015em; margin:8px 0 14px; } .lp-txt p { color:var(--muted); font-size:16.5px; line-height:1.6; margin:0 0 16px; }
+.lp-txt h3 .tag { display:inline-block; vertical-align:middle; margin-left:8px; padding:3px 9px; border-radius:999px; background:var(--acc-dim); color:var(--acc); font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
 .lp-txt ul { list-style:none; padding:0; margin:0 0 20px; display:flex; flex-direction:column; gap:8px; color:var(--text); font-size:15px; }
 .lp-phone { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:56px; align-items:center; }
 .lp-phones { display:flex; gap:18px; justify-content:center; align-items:flex-start; }
