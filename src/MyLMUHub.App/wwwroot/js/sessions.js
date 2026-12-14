@@ -18,7 +18,12 @@
   function tile(k, v, n, c) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v ' + (c || '') + '">' + v + '</div><div class="n">' + (n || '') + '</div></div>'; }
   // the app's recorded laps of a session: the recording whose session start is within 15 min of the result file's session time (shortcut: matched by time only,
   // not by track name - the game's names differ between the two; good enough as one PC drives one session at a time)
-  function recOf(s) { var best = null; rec.forEach(function (r) { var d = Math.abs(r.start - s.time); if (d <= 900 && (!best || d < best.d)) best = { d: d, r: r }; }); return best && best.r; }
+  // a recording goes to ONE session: the closest in time (two sessions 12 min apart both claimed the same laps)
+  function recOf(s) {
+    var best = null; rec.forEach(function (r) { var d = Math.abs(r.start - s.time); if (d <= 900 && (!best || d < best.d)) best = { d: d, r: r }; }); if (!best) return null;
+    var closer = data && data.sessions.some(function (o) { return o !== s && Math.abs(best.r.start - o.time) < best.d; });
+    return closer ? null : best.r;
+  }
 
   // ---------- the list ----------
   function seg(id, fn) {

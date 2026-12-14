@@ -86,6 +86,7 @@ public sealed class LapTracer
     TraceLap Finish(double time, double length)
     {
         if (d.Count < 20 || !(d[^1] > 100)) return null;
+        if (length > 0 && d[^1] / length < 0.85) return null;                                // much shorter than the track: not a whole lap (a tester's 2.5 km "lap" of 3.9 km)
         double scale = length > 0 && d[^1] / length is > 0.85 and < 1.15 ? length / d[^1] : 1;   // the added-up distance is a little off: stretch to the track
         double L = d[^1] * scale; int n = (int)(L / Step + 1e-6) + 1;
         var o = new TraceLap { Lap = lap, Time = Math.Round(time, 3), Valid = !invalid, Pit = pit, Step = Step, Length = Math.Round(L, 1),

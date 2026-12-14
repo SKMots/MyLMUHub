@@ -89,6 +89,8 @@ explains them in plain words. Pages keep the same layout between tabs, and grey 
 consistency and result, a chart and table of every lap (and why it does or doesn't count for your pace), and buttons to Race Pace, Review and the lap viewer.
 At the bottom, **Manage result files**: hide sessions someone else drove, give them to a guest, or delete them.
 
+![Sessions: every session you drove](docs/images/sessions.png)
+
 **Lap viewer** (new in V4): every recorded lap of a session, with speed, throttle, brake, gear and the time gap traced over the lap, next to a map you can
 zoom and drag. **Compare with** nothing (the default), your fastest lap on this track, another lap, a team-mate's fastest lap or a lap file from a friend,
 and both laps are laid over each other on the traces and the map. Move over the traces or drag the bar to move both cars round the track. **Turn by turn**
