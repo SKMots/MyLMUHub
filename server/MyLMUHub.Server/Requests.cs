@@ -12,6 +12,9 @@ public sealed class JoinReq { public string Code { get; set; } public string Nam
 public sealed class NameReq { public string Name { get; set; } }
 public sealed class InviteReq { public string[] Roles { get; set; } public int Days { get; set; } = 7; }
 public sealed class RolesReq { public string[] Roles { get; set; } }
+/// <summary>V4.4: a member's fastest recorded lap on a track with a car (the app's lap file, gzip, base64). Kept as it is and only handed to the team's members;
+/// the server never opens it (their app checks every lap file it gets: LapFile.Clean).</summary>
+public sealed class LapReq { public string Track { get; set; } public string Car { get; set; } public string Cls { get; set; } public double Time { get; set; } public string Lap { get; set; } }
 
 /// <summary>A race the team drove (the app makes it from the game's results file): the car's result, its drivers and stints.</summary>
 public sealed class ResultReq
@@ -70,6 +73,18 @@ public static class Check
         return s;
     }
     public static bool Num(double v, double min, double max) => double.IsFinite(v) && v >= min && v <= max;
+
+    /// <summary>A lap: track, car, class, a lap time, a gzip file of at most 160 KB (a lap at Le Mans: ~55 KB).</summary>
+    public static (LapReq Clean, byte[] Gz, string Why) Lap(LapReq r)
+    {
+        if (r == null) return (null, null, "empty");
+        string track = Text(r.Track, 100), car = Text(r.Car, 100), cls = Text(r.Cls, 40, false);
+        if (track == null || car == null || cls == null) return (null, null, "track / car");
+        if (!Num(r.Time, 10, 3600)) return (null, null, "time");
+        byte[] gz; try { gz = Convert.FromBase64String(r.Lap ?? ""); } catch (FormatException) { return (null, null, "lap"); }
+        if (gz.Length < 18 || gz.Length > 160 * 1024 || gz[0] != 0x1f || gz[1] != 0x8b) return (null, null, "lap");
+        return (new LapReq { Track = track, Car = car, Cls = cls, Time = r.Time }, gz, null);
+    }
     public static bool Int(int v, int min, int max) => v >= min && v <= max;
 
     /// <summary>"driver" / "engineer" / "owner" -> roles; null = an unknown word or none.</summary>

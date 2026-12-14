@@ -6,6 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="css/hub.css">
 <script>try { var t = localStorage.getItem('pw-hub-theme'); if (t) document.documentElement.setAttribute('data-hub-theme', t); } catch (e) {}</script>
+<style>
+  .refrow { display:grid; grid-template-columns:34px 1fr auto; gap:4px 12px; align-items:center; padding:12px 14px; margin-bottom:8px; background:var(--tile); border:1px solid var(--line); border-radius:12px; }
+  .refrow .n { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:#F2994A; color:#231203; font-weight:800; }
+  .refrow .nm { font-weight:700; } .refrow .gp { font-family:var(--mono); font-weight:700; color:#F2994A; }
+  .refrow .wy { grid-column:2 / 4; color:var(--muted); } .refrow .ln { grid-column:2 / 4; display:flex; gap:14px; font-size:13px; }
+  .refrow .ln a { color:var(--accent, #35C8C0); cursor:pointer; text-decoration:none; } .refrow .ln a:hover { text-decoration:underline; }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -29,6 +36,19 @@
   </section>
 
   <div id="tabWork">
+  <!-- V4.5: one track + car measured against a reference you pick (mockup 3): where you lose the most, with links into the lap viewer -->
+  <section class="card" style="margin-top:14px" id="refCard">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between">
+      <div><h2 id="refTitle">Measure against</h2><div class="sub" style="margin-bottom:0" id="refSub"></div></div>
+      <label class="field">Measure against<span class="seg" id="refSeg"><button data-v="opt" class="on">My theoretical best</button><button data-v="team">Fastest team-mate</button><button data-v="alien">Alien sheet</button></span></label>
+    </div>
+    <div class="tiles" id="refTiles" style="margin-top:14px"></div>
+    <div class="focus" style="margin-top:14px">
+      <div><h3 style="margin:0 0 8px">Where you lose the most time</h3><div id="refRows"></div><div class="faint" style="font-size:12px;margin-top:6px" id="refNote"></div></div>
+      <div id="refMap" class="mapbox"></div>
+    </div>
+  </section>
+
   <section class="card" style="margin-top:14px" id="focCard">
     <h2>Your next session focus</h2>
     <div class="sub" id="focSub"></div>
@@ -87,6 +107,7 @@
 <script src="js/pace-math.js"></script>
 <script src="js/pace-ref.js"></script>
 <script src="js/potential-math.js"></script>
+<script src="js/lapview-math.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/trackmap.js"></script>
 <script src="js/potential.js"></script>

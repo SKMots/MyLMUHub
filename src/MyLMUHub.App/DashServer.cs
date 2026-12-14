@@ -110,6 +110,7 @@ public sealed class DashServer : IDisposable
     /// <summary>The V4 lap recorder (Settings page): GET = its numbers (null = not recording: a replay); POST ?do=package = zip the laps onto the desktop (this PC only).</summary>
     public Func<object> LapsInfo { get; set; }
     public Func<string> LapsPackage { get; set; }
+    public Func<object> LapsLive { get; set; }
     readonly object lanGate = new();
     /// <summary>Switch network access: "" = done, "setup" = Windows needs the one-time permission first, else the error.</summary>
     public string SetLan(bool on)
@@ -209,10 +210,25 @@ public sealed class DashServer : IDisposable
                 if (ctx.Request.HttpMethod == "POST")
                 {
                     if (!here) { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("only on the PC the app runs on")); return; }
+                    var pq = ctx.Request.QueryString;
+                    if (pq["do"] == "export") { string ex = LapRecorder.Export(pq["folder"], pq["id"]); await Send(ctx, ex == null ? 404 : 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { file = ex }, Opt)); return; }
+                    if (pq["do"] == "import")
+                    {
+                        using var ims = new MemoryStream(); var ib = new byte[81920]; int ir;   // read at most 4 MB + 1: LapFile.Clean says no to more
+                        while ((ir = await ctx.Request.InputStream.ReadAsync(ib)) > 0 && ims.Length <= (4 << 20)) ims.Write(ib, 0, ir);
+                        await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapRecorder.Import(ims.ToArray(), "file"), Opt)); return;
+                    }
                     string zip; try { zip = LapsPackage?.Invoke(); } catch (Exception ex) { await Send(ctx, 500, "text/plain", Encoding.UTF8.GetBytes(ex.Message)); return; }
                     await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { zip }, Opt)); return;
                 }
-                await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapsInfo(), Opt)); return;
+                var lq = ctx.Request.QueryString;
+                if (lq["ofolder"] is string of && lq["id"] is string oid) { var oj = LapRecorder.Lap(of, oid, true); await Send(ctx, oj == null ? 404 : 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(oj ?? "{}")); return; }
+                if (lq["live"] != null) { await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapsLive?.Invoke() ?? new { driving = false }, Opt)); return; }
+                if (lq["road"] is string rf) { await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapRecorder.Road(rf), Opt)); return; }
+                if (lq["others"] is string otr) { await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapRecorder.Others(otr), Opt)); return; }
+                if (lq["folder"] is string lf && lq["id"] is string lid) { var lj = LapRecorder.Lap(lf, lid); await Send(ctx, lj == null ? 404 : 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(lj ?? "{}")); return; }
+                object lo = lq["folder"] is string lf2 ? LapRecorder.Laps(lf2, long.TryParse(lq["session"], out long ls) ? ls : 0) : lq["list"] != null ? LapRecorder.List() : LapsInfo();
+                await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(lo, Opt)); return;
             }
             if (path == "/api/guest" && GuestInfo != null)
             {

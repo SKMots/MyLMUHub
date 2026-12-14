@@ -259,6 +259,25 @@ public static class Server
                 best = x.Row.Best, optimal = x.Row.Optimal, pace = x.Row.Pace, sd = x.Row.Sd, clean = x.Row.Clean, laps = x.Row.Laps, last = x.Row.Last }));
         });
 
+        // ---- laps (V4.4): each member's fastest recorded lap per track + car; the team's members see them in their lap viewer ----
+        app.MapPost("/api/v1/teams/{team:long}/laps", (HttpContext ctx, long team, LapReq r) =>
+        {
+            var me = Me(ctx); if (me == null) return Err(401, "no key"); if (store.RolesIn(team, me.Id) == Role.None) return Err(404, "no such team");
+            var (clean, gz, why) = Check.Lap(r); if (clean == null) return Err(400, "lap: " + why);
+            return Results.Json(new { stored = store.SetLap(team, me.Id, clean, gz) });
+        }).RequireRateLimiting("upload");
+        app.MapGet("/api/v1/teams/{team:long}/laps", (HttpContext ctx, long team, string track) =>
+        {
+            var me = Me(ctx); if (me == null) return Err(401, "no key"); if (store.RolesIn(team, me.Id) == Role.None) return Err(404, "no such team");
+            return Results.Json(store.Laps(team, track).Select(x => new { user = x.User, name = x.Name, me = x.User == me.Id, track = x.Track, car = x.Car, cls = x.Cls, time = x.Time, at = x.At }));
+        });
+        app.MapGet("/api/v1/teams/{team:long}/laps/{user:long}", (HttpContext ctx, long team, long user, string track, string car) =>
+        {
+            var me = Me(ctx); if (me == null) return Err(401, "no key"); if (store.RolesIn(team, me.Id) == Role.None) return Err(404, "no such team");
+            var gz = track == null || car == null ? null : store.Lap(team, user, track, car); if (gz == null) return Err(404, "no such lap");
+            return Results.Json(new { lap = Convert.ToBase64String(gz) });
+        });
+
         // ---- my stats: your own race pace sheet (the desktop app sends it; only you see it: the website's Me page) ----
         app.MapPost("/api/v1/me/pace", (HttpContext ctx, PaceReq r) =>
         {

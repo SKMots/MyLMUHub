@@ -29,7 +29,8 @@
   // with each page and a line on what it is for. Home = the logo; Settings = your name (top right).
   var GROUPS = [
     { id: 'drive', label: 'Drive', sub: 'Race Control', pages: [['rc', 'racecontrol.html', 'Race Control', 'The dashboard for your second screen: open it, views, theme, spectate, hotkeys']] },
-    { id: 'analyse', label: 'Analyse', sub: 'Race pace, improve, coach', pages: [
+    { id: 'analyse', label: 'Analyse', sub: 'Sessions, pace, improve, coach', pages: [
+      ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: open one for its laps (V4: and the laps the app recorded); hide, give to a guest or delete result files'],
       ['pace', 'pace.html', 'Race Pace', 'Your race pace and best lap on every track and car, and your level against the alien times'],
       ['potential', 'potential.html', 'Improve', 'What to work on next: the tracks and turns where you lose the most'],
       ['coach', 'coach.html', 'AI Coach', 'Ask questions about your own laps (your own AI key)']] },
@@ -288,5 +289,30 @@
   }
 
   function setTheme(t) { try { localStorage.setItem('pw-hub-theme', t || ''); } catch (e) {} applyHubTheme(); }
-  P.hub = { loaded: loaded, helpWire: helpWire, esc: esc, json: json, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace };
+  // ---------- charts (inline SVG at the container's width; hover = tooltip in the page's #tip; Race Pace and Sessions) ----------
+  function tipEl() { return document.getElementById('tip'); }
+  function showTip(e, html) { var tip = tipEl(); if (!tip) return; tip.innerHTML = html; tip.style.display = 'block'; var x = e.clientX + 14, y = e.clientY + 14; if (x + tip.offsetWidth > innerWidth - 8) x = e.clientX - tip.offsetWidth - 14; if (y + tip.offsetHeight > innerHeight - 8) y = e.clientY - tip.offsetHeight - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+  function hideTip() { var tip = tipEl(); if (tip) tip.style.display = 'none'; }
+  // marks: [{ x, y, r, color, tip, kind: 'dot' | 'bar' }], lines: [{ pts: [[x, y]], color }]; y0..y1 = value range (clipped), fmtY, ticksX: [[x, label]]
+  function chart(el, o) {
+    var W = Math.max(300, el.clientWidth || 600), Hh = o.h || 240, L = 14 + 7 * Math.max(o.fmtY(o.y0).length, o.fmtY(o.y1).length), R_ = 12, T = 10, B = 26, iw = W - L - R_, ih = Hh - T - B;   // room for the longest axis label
+    function sx(x) { return L + (o.x1 > o.x0 ? (x - o.x0) / (o.x1 - o.x0) : 0.5) * iw; }
+    function sy(y) { y = Math.max(o.y0, Math.min(o.y1, y)); return T + (1 - (y - o.y0) / (o.y1 - o.y0)) * ih; }
+    var s = '<svg class="chart" width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '">';
+    for (var i = 0; i <= 4; i++) { var v = o.y0 + (o.y1 - o.y0) * i / 4, y = sy(v); s += '<line class="ax" x1="' + L + '" x2="' + (W - R_) + '" y1="' + y + '" y2="' + y + '"/><text class="axt" x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + esc(o.fmtY(v)) + '</text>'; }
+    (o.ticksX || []).forEach(function (t) { s += '<text class="axt" x="' + sx(t[0]) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + esc(t[1]) + '</text>'; });
+    (o.lines || []).forEach(function (l) { if (l.pts.length > 1) s += '<polyline class="ln" style="stroke:' + l.color + '" points="' + l.pts.map(function (p) { return sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1); }).join(' ') + '"/>'; });
+    o.marks.forEach(function (m, k) {
+      if (m.kind === 'bar') {
+        var bw = Math.max(2, iw / o.marks.length - 2), x = sx(m.x) - bw / 2, y = sy(m.y), base = T + ih;
+        s += '<rect data-k="' + k + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - y).toFixed(1) + '" rx="' + Math.min(4, bw / 2) + '" style="fill:' + m.color + '"/>';
+      } else s += '<circle data-k="' + k + '" cx="' + sx(m.x).toFixed(1) + '" cy="' + sy(m.y).toFixed(1) + '" r="' + (m.r || 5) + '" style="fill:' + m.color + ';stroke:var(--card);stroke-width:2;cursor:' + (o.click ? 'pointer' : 'default') + '"/>';
+    });
+    el.innerHTML = s + '</svg>';
+    var svg = el.firstChild;
+    svg.onmousemove = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k === null) hideTip(); else showTip(e, o.marks[k].tip); };
+    svg.onmouseleave = hideTip;
+    svg.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k !== null && o.click) o.click(o.marks[k]); };
+  }
+  P.hub = { loaded: loaded, helpWire: helpWire, esc: esc, json: json, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
 })(typeof window !== 'undefined' ? window : globalThis);

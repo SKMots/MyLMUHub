@@ -42,6 +42,9 @@ public sealed partial class Store
         if (Convert.ToInt64(Scalar(c, "SELECT COUNT(*) FROM pragma_table_info('pace') WHERE name = 'sd'")) == 0) Exec(c, "ALTER TABLE pace ADD COLUMN sd REAL");
         if (Convert.ToInt64(Scalar(c, "SELECT COUNT(*) FROM pragma_table_info('teams') WHERE name = 'logo'")) == 0) { Exec(c, "ALTER TABLE teams ADD COLUMN logo BLOB"); Exec(c, "ALTER TABLE teams ADD COLUMN logo_at INTEGER NOT NULL DEFAULT 0"); }
         if (Convert.ToInt64(Scalar(c, "SELECT COUNT(*) FROM pragma_table_info('my_pace') WHERE name = 'cars'")) == 0) Exec(c, "ALTER TABLE my_pace ADD COLUMN cars INTEGER NOT NULL DEFAULT 0");
+        // V4.4 (2026-12-14): each member's fastest recorded lap per track and car, for their team-mates' lap viewer
+        Exec(c, "CREATE TABLE IF NOT EXISTS team_laps (team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, " +
+                "track TEXT NOT NULL, car TEXT NOT NULL, cls TEXT NOT NULL, time REAL NOT NULL, at INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (team_id, user_id, track, car))");
         WebSchema(c);                                                                         // the website: phone logins, pairing codes, Discord (Store.Web.cs)
     }
 
@@ -115,6 +118,7 @@ public sealed partial class Store
         using (var cmd = Cmd(c, "DELETE FROM members WHERE team_id = $t AND user_id = $u", ("$t", team), ("$u", user))) if (cmd.ExecuteNonQuery() == 0) return false;
         Exec(c, "UPDATE results SET uploaded_by = NULL WHERE team_id = $t AND uploaded_by = $u", ("$t", team), ("$u", user));
         Exec(c, "DELETE FROM pace WHERE team_id = $t AND user_id = $u", ("$t", team), ("$u", user));          // personal: their race pace
+        Exec(c, "DELETE FROM team_laps WHERE team_id = $t AND user_id = $u", ("$t", team), ("$u", user));     // and their laps
         if (Convert.ToInt64(Scalar(c, "SELECT COUNT(*) FROM members WHERE user_id = $u", ("$u", user))) == 0)
             Exec(c, "DELETE FROM users WHERE id = $u AND admin = 0", ("$u", user));
         tx.Commit(); return true;
@@ -170,6 +174,27 @@ public sealed partial class Store
         using var c = Open(); using var cmd = Cmd(c, "SELECT id, body, laps IS NOT NULL FROM results WHERE team_id = $t ORDER BY date DESC LIMIT $m", ("$t", team), ("$m", max));
         using var r = cmd.ExecuteReader(); var l = new List<(long, string, bool)>(); while (r.Read()) l.Add((r.GetInt64(0), r.GetString(1), r.GetInt64(2) == 1)); return l;
     }
+    // ---- laps (V4.4): a member's fastest lap per track + car; a slower one does not replace it ----
+    public bool SetLap(long team, long user, LapReq r, byte[] gz)
+    {
+        using var c = Open(); using var cmd = Cmd(c, "INSERT INTO team_laps (team_id, user_id, track, car, cls, time, at, body) VALUES ($t, $u, $tr, $car, $cls, $time, $at, $b) " +
+            "ON CONFLICT (team_id, user_id, track, car) DO UPDATE SET cls = excluded.cls, time = excluded.time, at = excluded.at, body = excluded.body WHERE excluded.time < team_laps.time",
+            ("$t", team), ("$u", user), ("$tr", r.Track), ("$car", r.Car), ("$cls", r.Cls), ("$time", r.Time), ("$at", Now), ("$b", gz));
+        return cmd.ExecuteNonQuery() == 1;
+    }
+    public List<(long User, string Name, string Track, string Car, string Cls, double Time, long At)> Laps(long team, string track)
+    {
+        using var c = Open(); using var cmd = Cmd(c, "SELECT l.user_id, u.name, l.track, l.car, l.cls, l.time, l.at FROM team_laps l JOIN users u ON u.id = l.user_id WHERE l.team_id = $t AND ($tr IS NULL OR l.track = $tr) ORDER BY l.time",
+            ("$t", team), ("$tr", track));
+        using var r = cmd.ExecuteReader(); var l = new List<(long, string, string, string, string, double, long)>();
+        while (r.Read()) l.Add((r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetDouble(5), r.GetInt64(6)));
+        return l;
+    }
+    public byte[] Lap(long team, long user, string track, string car)
+    {
+        using var c = Open(); return Scalar(c, "SELECT body FROM team_laps WHERE team_id = $t AND user_id = $u AND track = $tr AND car = $car", ("$t", team), ("$u", user), ("$tr", track), ("$car", car)) as byte[];
+    }
+
     // ---- race pace: each member's own sheet for the team (replaced as a whole when they send it; personal: deleted when they leave) ----
     public void SetPace(long team, long user, IEnumerable<PaceRow> rows)
     {

@@ -23,6 +23,7 @@
       <div>
         <div class="big" id="hello">Welcome back</div>
         <div class="muted" id="liveText" style="margin-top:6px">Game not running. Start Le Mans Ultimate and join a session: Race Control fills in by itself.</div>
+        <a class="btn lime" id="liveLaps" href="lapview.html#live=1" style="margin-top:12px;display:none" title="every lap you finish, against your fastest: speed, throttle, brake, line, turn by turn">Open your live laps</a>
       </div>
       <div class="tiles" id="liveTiles" style="min-width:min(640px,100%)" hidden>
         <div class="tile"><div class="k">Track</div><div class="v" id="lvTrack" style="font-family:var(--sans);font-size:17px">--</div></div>
@@ -65,8 +66,8 @@
   </div>
 
   <section class="card" style="margin-top:14px">
-    <h2>Recent sessions</h2>
-    <div class="sub">Your last sessions from the result files. Pace = average of the laps that count (no pit, out or incident laps).</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h2>Recent sessions</h2><a class="btn" href="sessions.html">All sessions</a></div>
+    <div class="sub">Your last sessions. Pace = average of the laps that count (no pit, out or incident laps). Click one for its laps.</div>
     <div class="scroll"><table class="tbl" id="recent"><tbody><tr><td class="empty">Reading your result files...</td></tr></tbody></table></div>
   </section>
 </div>

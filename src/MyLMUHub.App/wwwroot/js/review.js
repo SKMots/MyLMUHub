@@ -94,7 +94,8 @@
       races = (data.sessions || []).filter(function (s) { var last = s.laps.length ? s.laps[s.laps.length - 1][0] : 0; if (s.type !== 'Race' || s.live || last < 10 || seen[s.file]) return false; s.last = last; return (seen[s.file] = true); })
         .sort(function (a, b) { return b.time - a.time; });
       $('raceSel').innerHTML = races.length ? races.map(function (s) { return '<option value="' + esc(s.file) + '">' + esc(F.day(s.time) + ' · ' + trackOf(s) + ' · ' + s.car + ' · ' + s.last + ' laps') + '</option>'; }).join('') : '<option value="">No races found</option>';
-      if (races.length) load(races[0].file); else $('info').textContent = 'No races of 10+ laps in your result files.';
+      var want = new URLSearchParams(location.hash.slice(1)).get('file'), first = races.filter(function (x) { return x.file === want; })[0] || races[0];   // #file= from the Sessions page
+      if (first) { $('raceSel').value = first.file; load(first.file); } else $('info').textContent = 'No races of 10+ laps in your result files.';
     });
   });
 })(typeof window !== 'undefined' ? window : globalThis);

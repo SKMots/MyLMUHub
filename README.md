@@ -21,7 +21,7 @@ One Windows app, no SimHub, no install. Made for endurance racers, and for watch
 - [Team](#team)
 - [On your phone](#on-your-phone)
 - [Settings](#settings)
-- [Guest mode and My sessions](#guest-mode-and-my-sessions)
+- [Guest mode and your result files](#guest-mode-and-your-result-files)
 - [Everything else](#everything-else)
 - [Getting started](#getting-started)
 
@@ -69,7 +69,7 @@ your changes right away. Edit mode (E) in the dashboard keeps only what is done 
 ![Race Control settings](docs/images/racecontrol.png)
 
 ## The Hub
-The menu is grouped by what you do: **Drive** (Race Control), **Analyse** (Race Pace, Improve, AI Coach), **Plan** (Endurance plan, Quick race, Live, Review)
+The menu is grouped by what you do: **Drive** (Race Control), **Analyse** (Sessions, Race Pace, Improve, AI Coach), **Plan** (Endurance plan, Quick race, Live, Review)
 and **Team**; your name (top right) is **Settings**. A group with more pages opens a panel with a line on what each page is for. On the first start, Home shows
 **Get started** (your driver names, your result files, your team), ticked off by itself. A **?** next to terms like race pace level, virtual energy or stint
 explains them in plain words. Pages keep the same layout between tabs, and grey placeholders stand in while your results are read.
@@ -82,7 +82,20 @@ explains them in plain words. Pages keep the same layout between tabs, and grey 
 **Home**
 - The live session (track, session, class position, time left).
 - **Last 7 days:** most driven track, your biggest race-pace and best-lap gains, per track and class.
-- Your recent sessions, with the one you're driving marked LIVE.
+- Your recent sessions, with the one you're driving marked LIVE; one click opens it on Sessions.
+- While you drive: **Open your live laps** (the lap viewer follows your session and adds every lap you finish).
+
+**Sessions** (new in V4): every session you drove, newest first, with filters for class and type. Open one to see its best lap, optimal lap, race pace,
+consistency and result, a chart and table of every lap (and why it does or doesn't count for your pace), and buttons to Race Pace, Review and the lap viewer.
+At the bottom, **Manage result files**: hide sessions someone else drove, give them to a guest, or delete them.
+
+**Lap viewer** (new in V4): every recorded lap of a session, with speed, throttle, brake, gear and the time gap traced over the lap, next to a map you can
+zoom and drag. **Compare with** nothing (the default), your fastest lap on this track, another lap, a team-mate's fastest lap or a lap file from a friend,
+and both laps are laid over each other on the traces and the map. Move over the traces or drag the bar to move both cars round the track. **Turn by turn**
+zooms into one turn: both lines with their braking points, what the other lap does differently, and one thing to try next session. The map draws the real
+road (the game's own centre line and track width), so you see where you turn in, hit the apex and run out. **Save lap as file** to send a lap to a friend.
+
+![Lap viewer: turn by turn against your fastest lap](docs/images/lap-viewer.png)
 
 **Race Pace:** your personal pace sheet, read from the game's own result files, so every session you ever drove counts from the first start.
 - **Your level** per class against the community "alien" lap times: race pace and qualifying pace, in categories from Alien to Offline.
@@ -90,7 +103,8 @@ explains them in plain words. Pages keep the same layout between tabs, and grey 
 - **Every track** with its best lap, optimal lap (your best sectors), race pace (no pit, out or incident laps) and category. A page per track shows progress there, the alien reference and your cars.
 - **Filters:** class, race / qualifying / all sessions, game version, period, and how slow a lap may be before it's left out.
 
-**Improve** shows what to work on next, in two tabs. Filter by class, and search or pick a track and layout.
+**Improve** shows what to work on next, in two tabs. Filter by class, and search or pick a track and layout. **Measure against** (new in V4): your
+theoretical best, your fastest team-mate or the alien sheet, with the 3 turns where you lose the most and links straight into the lap viewer for each.
 
 ![Improve: what to work on](docs/images/improve.png)
 
@@ -205,7 +219,7 @@ where you were, and it opens without a connection too (it then says it's offline
 ![Your own stats on the website](docs/images/web-stats.png)
 
 ## Settings
-Click your name in the top right: your **driver names** and results folder, **My sessions**, the **team server** (connect, join a team, your name in the
+Click your name in the top right: your **driver names** and results folder, the **team server** (connect, join a team, your name in the
 team, sharing your live sessions, your stats on the website), **your phone** (pairing code, Discord, log out all phones), **guest mode**, the **hub theme**
 and **Windows**: **start with Windows** (on by default: quietly in the tray, no window, so it reads the game, keeps your team up to date and shares your live
 data from the first lap) and **closing the window**: quit the app, or keep it running in the tray (next to the clock: it keeps reading the game, sharing your
@@ -213,13 +227,13 @@ live data and listening to your hotkeys; click its icon to open it again, right-
 
 ![Settings](docs/images/settings.png)
 
-## Guest mode and My sessions
+## Guest mode and your result files
 - **Guest mode** (Settings): a friend drives on your rig, on your account. Turn guest mode on with their name: they see their own data while they're there, and none of it mixes into your statistics. Their profile is kept: next time click **Drive again** and their data carries on. Or delete all of it in one click (files go to the Recycle Bin).
-- **My sessions** (Settings): every result file with your laps. Tick the sessions someone else drove while guest mode was off, then hide them from your data, give them to a guest, take them back, restore them, or delete them.
+- **Manage result files** (bottom of Sessions): every result file with your laps. Tick the sessions someone else drove while guest mode was off, then hide them from your data, give them to a guest, take them back, restore them, or delete them.
 
 ## Everything else
 - **Live and automatic:** Race Pace, Home, Improve and the best lap ever follow the session you're driving, without a restart.
-- **Lap recorder (new, for V4):** while you drive, every lap is kept on your PC with its line, speed, throttle, brake, steering, gear and RPM (about 30 readings a second). Settings shows what it records and what it costs.
+- **Lap recorder (new in V4):** while you drive, every lap is kept on your PC with its line, speed, throttle, brake, steering, gear, RPM and the track width (about 30 readings a second). Settings shows what it records and what it costs. Your fastest lap per track and car is shared with your team (with race pace sharing on).
 - **Light on your PC:** the game's data is read straight from LMU's shared memory, with no SimHub or plugins. Only what changed is sent and redrawn, and nothing animates continuously.
 - **Your names:** several driver names for yourself (the game shows them slightly differently sometimes), and your team-mates' names for spectator mode.
 - **Network access:** the dashboard on other devices at home, on private networks only, after one Windows permission. Each view has its own address.

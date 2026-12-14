@@ -152,6 +152,7 @@
     focList = U.fastestCar(U.focus(data.sessions, ref, Date.now() / 1000, SLOW, 5)).filter(function (f) { return keep(f.track, f.layout, f.cls); });
     renderRank();
     var f = current();
+    renderRef(f);
     if (!f) {
       focToken++; $('focSub').innerHTML = ''; $('focMap').className = 'mapbox'; $('focMap').onclick = null; $('focMap').innerHTML = '';
       $('focText').innerHTML = '<div class="empty">' + esc(data.error || ('No track with 5 counted dry laps (all three sectors) yet' + (trk || find ? ' here.' : '.'))) + '</div>'; return;
@@ -209,6 +210,99 @@
     else if (f.behind > 0) why.push('<b>Behind your level:</b> ' + F.plusSec(f.behind) + ' s per lap slower here than your level on other tracks.');
     if (why.length) h += '<ul>' + why.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>';
     return h;
+  }
+
+  // ---------- V4.5 Measure against (mockup 3): the focus track + car against your theoretical best, your fastest team-mate (recorded laps, team server) or
+  // the alien sheet; the turns where you lose the most, each with 'Compare this turn' / 'Open the lap' into the lap viewer ----------
+  var V = P.lapView, refMode = 'opt', refToken = 0, teamAsked = {};
+  try { refMode = localStorage.getItem('pw-pot-ref') || 'opt'; } catch (e) {}
+  $('refSeg').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (!b) return; refMode = b.getAttribute('data-v'); try { localStorage.setItem('pw-pot-ref', refMode); } catch (x) {} renderRef(current()); };
+  function safe(s) { return String(s).replace(/[^\p{L}\p{N}_]/gu, '-'); }                          // LapRecorder.Safe: the lap folder of a track + car
+  function lapLink(folder, a, b, turn) { return 'lapview.html#f=' + encodeURIComponent(folder) + '&a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) + (turn ? '&v=turn&tl=' + encodeURIComponent(turn) : ''); }
+  function refRow(n, name, gap, why, links) {
+    return '<div class="refrow"><span class="n">' + n + '</span><span class="nm">' + esc(name) + '</span><span class="gp">' + F.plusSec(gap) + ' s</span><span class="wy">' + esc(why) + '</span>' +
+      (links ? '<span class="ln">' + links + '</span>' : '') + '</div>';
+  }
+  function refEmpty(msg) { $('refRows').innerHTML = '<div class="empty">' + esc(msg) + '</div>'; }
+  function renderRef(f) {
+    [].forEach.call($('refSeg').children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === refMode); });
+    var my = ++refToken; $('refNote').textContent = '';
+    if (!f) { $('refTitle').textContent = 'Measure against'; $('refSub').textContent = ''; $('refTiles').innerHTML = ''; $('refMap').innerHTML = ''; refEmpty('No track with 5 counted dry laps yet.'); return; }
+    $('refTitle').textContent = nameOf(f) + ' · ' + (CLASS_LABEL[clsOf(f.cls)] || f.cls);
+    $('refSub').textContent = f.car + ' · your fastest car here. Click a track in the ranking below to measure that one.';
+    var s = H.inApp ? segFor(f) : null, folder = s ? safe(s.track + '__' + s.car) : null;
+    Promise.all([s ? getRec(s.key).catch(function () { return null; }) : null, folder ? H.json('api/laps?folder=' + encodeURIComponent(folder)).catch(function () { return []; }) : [], U.ready]).then(function (r) {
+      if (my !== refToken) return;
+      var rec = r[0], laps = (r[1] || []).filter(function (x) { return x.valid && !x.pit && x.time > 0; });
+      var a = rec ? U.segments(rec) : null, z = rec ? U.zones(rec, 5) : null;
+      var best = laps.slice().sort(function (p, q) { return p.time - q.time; })[0] || null, last = laps.filter(function (x) { return !best || x.id !== best.id; }).pop() || null;
+      if (refMode === 'team') { refTeam(s, folder, best, my); return; }
+      if (refMode === 'alien') {
+        var g = U.tracks(data.sessions, ref, Date.now() / 1000, SLOW, 30).list.filter(function (t) { return t.course === f.track && t.layout === f.layout && clsOf(t.cls) === clsOf(f.cls); })[0], al = g && g.ref.race[0];
+        $('refTiles').innerHTML = tile('Your race pace', g ? F.lap(g.pace) : '--', 'counted dry laps') + tile('Alien race pace', al ? F.lap(al) : '--', 'the reference sheet') +
+          tile('Gap per lap', g && al ? F.plusSec(g.pace - al) + ' s' : '--', g ? F.pctOver(g.ratio) + ' of the alien pace' : 'no race pace here yet', 'red') + tile('Your best lap', a ? F.lap(a.bestLap) : '--', '', 'purple');
+        $('refNote').textContent = 'The alien sheet has lap times only, not turn by turn: these are the turns where you lose the most against your own best.';
+      } else {
+        $('refTiles').innerHTML = a ? tile('Your best lap', F.lap(a.bestLap), '', 'purple') + tile('Theoretical best', F.lap(a.theoretical), 'your best on every stretch') +
+          tile('On the table', F.plusSec(a.gap), 'best lap vs theoretical', 'red') + tile('Typical lap', F.lap(a.typicalLap), F.plusSec(a.typicalGap) + ' vs theoretical') : '';
+        $('refNote').textContent = z ? 'Your usual time through each turn against your best through it, your last ' + (z.sessions > 1 ? z.sessions + ' sessions' : 'session') + ' here.' : '';
+      }
+      var zs = z ? z.zones : [];
+      if (!zs.length) refEmpty(!H.inApp ? 'Open this page in the app: turns are timed live while you drive.' : 'Not enough timed laps here yet: after a session with 3 or more laps close to your best, the turns where you lose time show here.');
+      else $('refRows').innerHTML = zs.map(function (w) {
+        var nm = w.label || (w.turn ? 'Turn ' + w.turn : 'Spot ' + w.n);
+        var why = 'Your usual time here is ' + F.plusSec(w.loss) + ' s slower than your best through it' + (w.seen >= 2 ? ', one of your 3 biggest losses in ' + w.seen + ' of ' + w.of + ' sessions.' : '.');
+        var links = best && last ? '<a href="' + esc(lapLink(folder, last.id, best.id, w.label)) + '" title="your last recorded lap against your fastest">Compare this turn</a><a href="' + esc(lapLink(folder, last.id, best.id)) + '">Open the lap</a>' : '';
+        return refRow(w.n, nm, w.loss, why, links);
+      }).join('') + (zs.length && !(best && last) ? '<div class="faint" style="font-size:12px">Compare this turn / Open the lap: after two recorded laps here (this version records every lap you drive).</div>' : '');
+      if (rec && rec.points && rec.n) {
+        $('refMap').innerHTML = drawMap(rec, TM.vals(rec, z, a, z ? 'loss' : 'bestlap') || [], { zones: zs, title: function (i) { return 'Segment ' + (i + 1); } }) + '<div class="hint">red = where you lose the most · numbers = the turns on the left · click to study this track</div>';
+        $('refMap').className = 'mapbox click'; $('refMap').onclick = function () { study(s.key); };
+      } else { $('refMap').className = 'mapbox'; $('refMap').onclick = null; $('refMap').innerHTML = ''; }
+    });
+  }
+  // your fastest recorded lap here against your team-mates' fastest (the same car first): turn by turn from both laps' traces
+  function refTeam(s, folder, best, my) {
+    $('refMap').className = 'mapbox'; $('refMap').onclick = null; $('refMap').innerHTML = ''; $('refTiles').innerHTML = '';
+    if (!best) { refEmpty('No recorded laps of yours here yet: drive a few laps with this version, then this compares them with your team-mates\' fastest.'); return; }
+    refEmpty('Looking for your team-mates\' laps...');
+    var track = best.track, ask = teamAsked[track] || (teamAsked[track] = fetch('api/team?op=teamLaps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify({ track: track }) }).catch(function () {}));
+    ask.then(function () { return H.json('api/laps?others=' + encodeURIComponent(track)); }).then(function (o) {
+      if (my !== refToken) return;
+      var team = (o || []).filter(function (x) { return x.src === 'team'; }).sort(function (p, q) { return (p.car === s.car ? 0 : 1) - (q.car === s.car ? 0 : 1) || p.time - q.time; }), m = team[0];
+      if (!m) { refEmpty('No team-mate has a recorded lap here yet. Their fastest lap arrives by itself once they drive here with this version.'); return; }
+      return Promise.all([H.json('api/laps?folder=' + encodeURIComponent(folder) + '&id=' + encodeURIComponent(best.id)), H.json('api/laps?ofolder=' + encodeURIComponent(m.folder) + '&id=' + encodeURIComponent(m.id))]).then(function (x) {
+        if (my !== refToken) return;
+        var A = V.decode(x[0]), B = V.decode(x[1]), g = V.gap(A, B), turns = U.turns(V.rec(A)) || [], gaps = V.turnGaps(turns, g, A.step, A.length), who = (m.driver || 'Team-mate').split(' ')[0];
+        $('refTiles').innerHTML = tile('Your best lap', F.lap(A.time), 'recorded', 'purple') + tile((m.driver || 'Team-mate') + '\'s best', F.lap(B.time), m.car !== s.car ? m.car : 'same car') +
+          tile('Gap per lap', F.plusSec(A.time - B.time) + ' s', Math.abs(A.time - B.time) < 0.0005 ? 'even' : A.time > B.time ? 'you are slower' : 'you are faster', A.time > B.time + 0.0005 ? 'red' : 'green');
+        var top = gaps.map(function (q, k) { return { k: k, q: q }; }).filter(function (x) { return x.q.gap >= 0.03; }).sort(function (p, q) { return q.q.gap - p.q.gap; }).slice(0, 3);
+        var bref = 'o:' + m.folder + '/' + m.id;
+        $('refRows').innerHTML = top.length ? top.map(function (x, i) {
+          var t = turns[x.k], why = V.why(V.turnFacts(A, B, t.from, t.to), who);
+          return refRow(i + 1, t.label || 'Turn ' + t.t, x.q.gap, why, '<a href="' + esc(lapLink(folder, best.id, bref, t.label)) + '">Compare this turn</a><a href="' + esc(lapLink(folder, best.id, bref)) + '">Open the lap</a>');
+        }).join('') : '<div class="empty">You are not slower than ' + esc(who) + ' in any turn here.</div>';
+        $('refNote').textContent = 'Your fastest recorded lap against ' + (m.driver || 'your team-mate') + '\'s fastest (' + F.lap(B.time) + ').';
+        $('refMap').innerHTML = heatMap(A, turns, gaps, top);
+      });
+    }).catch(function () { if (my === refToken) refEmpty('Could not read the laps.'); });
+  }
+  // your lap's line, each turn coloured by the time you lose there (blue = about even, orange = the most), the numbers of the turns on the left
+  function heatMap(A, turns, gaps, top) {
+    var xs = A.ch.x, zs = A.ch.z, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, i;
+    for (i = 0; i < A.n; i++) { x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); y0 = Math.min(y0, -zs[i]); y1 = Math.max(y1, -zs[i]); }
+    var span = Math.max(x1 - x0, y1 - y0), pad = span * 0.06, max = Math.max.apply(null, gaps.map(function (q) { return q.gap; }).concat([0.05]));
+    function seg(a, b) { var o = '', i0 = Math.max(0, Math.floor(a / A.step)), i1 = Math.min(A.n - 1, Math.ceil(b / A.step)); for (var k = i0; k <= i1; k++) o += (k === i0 ? 'M' : 'L') + xs[k].toFixed(1) + ' ' + (-zs[k]).toFixed(1); return o; }
+    function col(v) { var h = v / max; return h > 0.75 ? '#F2994A' : h > 0.5 ? '#E8B65C' : h > 0.25 ? '#8FB9C8' : '#4FC3F7'; }
+    var h = '<svg viewBox="' + (x0 - pad).toFixed(1) + ' ' + (y0 - pad).toFixed(1) + ' ' + (x1 - x0 + 2 * pad).toFixed(1) + ' ' + (y1 - y0 + 2 * pad).toFixed(1) + '" style="width:100%;height:380px;display:block">' +
+      '<path d="' + seg(0, A.length) + '" style="fill:none;stroke:color-mix(in srgb, var(--text) 18%, transparent);stroke-width:9;stroke-linejoin:round" vector-effect="non-scaling-stroke"/>';
+    turns.forEach(function (t, k) { h += '<path d="' + seg(t.from, t.to > t.from ? t.to : A.length) + '" style="fill:none;stroke:' + col(Math.max(0, gaps[k].gap)) + ';stroke-width:7;stroke-linecap:round" vector-effect="non-scaling-stroke"/>'; });
+    top.forEach(function (x, n) {
+      var t = turns[x.k], d = (t.from + (t.to > t.from ? t.to : A.length)) / 2, cx = V.at(A, 'x', d), cy = -V.at(A, 'z', d), r = span * 0.022;
+      h += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(1) + '" style="fill:#F2994A;stroke:var(--bg);stroke-width:2" vector-effect="non-scaling-stroke"/>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (cy + r * 0.4).toFixed(1) + '" text-anchor="middle" font-size="' + (r * 1.2).toFixed(1) + '" style="fill:#231203;font-weight:800">' + (n + 1) + '</text>';
+    });
+    return h + '</svg><div class="hint">blue = about even · orange = where you lose the most · numbers = the turns on the left</div>';
   }
 
   function renderRank() {

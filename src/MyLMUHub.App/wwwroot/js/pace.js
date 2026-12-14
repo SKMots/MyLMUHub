@@ -37,7 +37,8 @@
   $('slowSel').onchange = function () { slow = Number(this.value); render(); };
   $('find').oninput = function () { find = this.value.trim().toLowerCase(); if (data) overview(); };
   $('back').onclick = function () { go('', ''); };
-  function readHash() { var h = new URLSearchParams(location.hash.slice(1)); route = { t: h.get('t') || '', c: h.get('c') || '' }; }
+  var carShown = false;
+  function readHash() { var h = new URLSearchParams(location.hash.slice(1)); route = { t: h.get('t') || '', c: h.get('c') || '' }; carShown = false; }
   function go(t, c) { location.hash = t ? 't=' + encodeURIComponent(t) + (c ? '&c=' + encodeURIComponent(c) : '') : ''; }
   window.addEventListener('hashchange', function () { readHash(); selSession = -1; render(); window.scrollTo(0, 0); });
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(render, 150); });
@@ -87,6 +88,10 @@
 
   function render() {
     if (!data) return;
+    if (route.c && !carShown) {                                                            // a link to a car (Sessions, Home): show it in its own class
+      carShown = true; var hit = data.sessions.filter(function (s) { return s.car === route.c && trackKey(s) === route.t; })[0];
+      if (hit) cls = clsOf(hit);
+    }
     markOld(); classButtons();
     $('lvlSub').textContent = clsName(cls) + ': race pace compared with the alien times of the LMU laptimes sheet.';
     var n = data.sessions.length, laps = 0; data.sessions.forEach(function (s) { laps += s.laps.length; });
@@ -156,31 +161,7 @@
   }
   function typesText() { return types ? types.join(' + ').replace('Qualify', 'qualifying').toLowerCase() + ' sessions' : 'all sessions'; }
 
-  // ---------- charts (inline SVG at the container's width; hover = tooltip) ----------
-  var tip = $('tip');
-  function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; var x = e.clientX + 14, y = e.clientY + 14; if (x + tip.offsetWidth > innerWidth - 8) x = e.clientX - tip.offsetWidth - 14; if (y + tip.offsetHeight > innerHeight - 8) y = e.clientY - tip.offsetHeight - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
-  function hideTip() { tip.style.display = 'none'; }
-  // marks: [{ x, y, r, color, tip, kind: 'dot' | 'bar' }], lines: [{ pts: [[x, y]], color }]; y0..y1 = value range (clipped), fmtY, ticksX: [[x, label]]
-  function chart(el, o) {
-    var W = Math.max(300, el.clientWidth || 600), Hh = o.h || 240, L = 14 + 7 * Math.max(o.fmtY(o.y0).length, o.fmtY(o.y1).length), R_ = 12, T = 10, B = 26, iw = W - L - R_, ih = Hh - T - B;   // room for the longest axis label
-    function sx(x) { return L + (o.x1 > o.x0 ? (x - o.x0) / (o.x1 - o.x0) : 0.5) * iw; }
-    function sy(y) { y = Math.max(o.y0, Math.min(o.y1, y)); return T + (1 - (y - o.y0) / (o.y1 - o.y0)) * ih; }
-    var s = '<svg class="chart" width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '">';
-    for (var i = 0; i <= 4; i++) { var v = o.y0 + (o.y1 - o.y0) * i / 4, y = sy(v); s += '<line class="ax" x1="' + L + '" x2="' + (W - R_) + '" y1="' + y + '" y2="' + y + '"/><text class="axt" x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + esc(o.fmtY(v)) + '</text>'; }
-    (o.ticksX || []).forEach(function (t) { s += '<text class="axt" x="' + sx(t[0]) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + esc(t[1]) + '</text>'; });
-    (o.lines || []).forEach(function (l) { if (l.pts.length > 1) s += '<polyline class="ln" style="stroke:' + l.color + '" points="' + l.pts.map(function (p) { return sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1); }).join(' ') + '"/>'; });
-    o.marks.forEach(function (m, k) {
-      if (m.kind === 'bar') {
-        var bw = Math.max(2, iw / o.marks.length - 2), x = sx(m.x) - bw / 2, y = sy(m.y), base = T + ih;
-        s += '<rect data-k="' + k + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - y).toFixed(1) + '" rx="' + Math.min(4, bw / 2) + '" style="fill:' + m.color + '"/>';
-      } else s += '<circle data-k="' + k + '" cx="' + sx(m.x).toFixed(1) + '" cy="' + sy(m.y).toFixed(1) + '" r="' + (m.r || 5) + '" style="fill:' + m.color + ';stroke:var(--card);stroke-width:2;cursor:' + (o.click ? 'pointer' : 'default') + '"/>';
-    });
-    el.innerHTML = s + '</svg>';
-    var svg = el.firstChild;
-    svg.onmousemove = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k === null) hideTip(); else showTip(e, o.marks[k].tip); };
-    svg.onmouseleave = hideTip;
-    svg.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k !== null && o.click) o.click(o.marks[k]); };
-  }
+  var chart = H.chart;                                                                 // inline SVG charts (hub.js: Sessions uses them too)
   function range(vals, padFrac) { var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), p = (hi - lo) * (padFrac || 0.08) || 1; return [lo - p, hi + p]; }
   function monthTicks(t0, t1) {
     var out = [], d = new Date(t0 * 1000); d.setDate(1); d.setHours(0, 0, 0, 0);
@@ -347,10 +328,10 @@
         marks.push({ x: p.i, y: a.best, r: p.i === selSession ? 6 : 4.5, color: COL.best, tip: t, i: p.i });
         if (a.pace) { marks.push({ x: p.i, y: a.pace, r: p.i === selSession ? 6 : 4.5, color: COL.counted, tip: t, i: p.i }); pace.push([p.i, a.pace]); }
       });
-      chart(el, { h: 240, x0: -0.5, x1: list.length - 0.5, y0: rg[0], y1: rg[1], fmtY: F.lap, lines: [{ pts: pace, color: COL.counted }], marks: marks, click: function (m) { selSession = m.i; detail(g, car); } });
-      el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:var(--purple)"></i>Best lap</span><span><i style="background:var(--lime)"></i>Pace (counted laps)</span><span class="faint">Click a session for its laps</span></div>');
+      chart(el, { h: 240, x0: -0.5, x1: list.length - 0.5, y0: rg[0], y1: rg[1], fmtY: F.lap, lines: [{ pts: pace, color: COL.counted }], marks: marks, click: function (m) { openSession(list[m.i].s); } });
+      el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:var(--purple)"></i>Best lap</span><span><i style="background:var(--lime)"></i>Pace (counted laps)</span><span class="faint">Click a session for its laps (Sessions page)</span></div>');
     }
-    sessTable(list, function (i) { selSession = i; detail(g, car); }); laps(list[selSession]);
+    sessTable(list, function (i) { openSession(list[i].s); });
   }
 
   function sessTable(list, pick) {
@@ -367,25 +348,7 @@
     $('sessTbl').onclick = function (e) { var r = e.target.closest('tr[data-i]'); if (r) pick(Number(r.getAttribute('data-i'))); };
   }
 
-  // the laps of one session as bars, coloured by whether they count (and why not)
-  var WHY = { '': 'counted', slow: 'slower than the limit (incident, traffic, yellow)', pit: 'pit lap', out: 'out lap / start', invalid: 'no time' };
-  function laps(x) {
-    var el = $('lapChart');
-    if (!x) { el.innerHTML = ''; return; }
-    $('lapTitle').textContent = 'Laps of ' + F.day(x.s.time) + ' · ' + x.s.type;
-    var ls = x.a.laps.filter(function (l) { return l.t; });
-    if (!ls.length) { el.innerHTML = '<div class="empty">No timed laps.</div>'; return; }
-    var counted = ls.filter(function (l) { return !l.why; }).map(function (l) { return l.t; }), med = M.median(counted.length ? counted : ls.map(function (l) { return l.t; }));
-    var lo = Math.min.apply(null, ls.map(function (l) { return l.t; })), y0 = lo - Math.max(1, (med - lo) * 1.5), y1 = med * 1.08;
-    chart(el, { h: 240, x0: ls[0].n - 0.5, x1: ls[ls.length - 1].n + 0.5, y0: y0, y1: y1, fmtY: F.lap,
-      ticksX: ls.filter(function (l, i) { return i % Math.max(1, Math.ceil(ls.length / 12)) === 0; }).map(function (l) { return [l.n, 'L' + l.n]; }),
-      marks: ls.map(function (l) {
-        var c = l.why === '' ? (l.wet ? COL.wet : COL.counted) : (l.why === 'slow' ? COL.slow : (l.why === 'pit' || l.why === 'out' ? COL.pit : COL.dim));
-        return { kind: 'bar', x: l.n, y: l.t, color: c, tip: '<b>Lap ' + l.n + '</b> <span class="mono">' + F.lap(l.t) + '</span>' + (l.t > y1 ? ' <span class="faint">(off the chart)</span>' : '') +
-          '<br>S1 ' + F.sector(l.s[0]) + ' · S2 ' + F.sector(l.s[1]) + ' · S3 ' + F.sector(l.s[2]) + '<br>' + (l.wet ? 'wet tyres · ' : '') + WHY[l.why] + (l.pos ? '<br>P' + l.pos + ' overall' : '') };
-      }) });
-    el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:var(--lime)"></i>Counted</span><span><i style="background:var(--blue)"></i>Counted (wet)</span><span><i style="background:#7E8084"></i>Pit / out lap</span><span><i style="background:var(--red)"></i>Too slow (left out)</span></div>');
-  }
-
+  // a session's own laps live on the Sessions page (V4.1: one place for a session; this page keeps the pace over many sessions)
+  function openSession(s) { location.href = 'sessions.html#s=' + encodeURIComponent(s.file + '|' + s.car); }
   load(); loadRef();
 })(window);

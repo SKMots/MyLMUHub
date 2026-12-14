@@ -3,13 +3,13 @@ namespace MyLMUHub.Core;
 /// <summary>One reading of your car for the lap recorder (V4): the game's telemetry clock, lap, position, speed and inputs.</summary>
 public struct TraceSample
 {
-    public double Et, LapStart, X, Z, Speed, Thr, Brk, Steer, Rpm;   // Et / LapStart: telemetry clock (s); Speed m/s; Thr / Brk 0..1; Steer -1..1
+    public double Et, LapStart, X, Z, Speed, Thr, Brk, Steer, Rpm, Lat, Edge;   // Et / LapStart: telemetry clock (s); Speed m/s; Thr / Brk 0..1; Steer -1..1; Lat / Edge m (the game's mPathLateral / mTrackEdge, V4.6)
     public int Lap, Gear;
     public bool Invalid, InPits;
 }
 
 /// <summary>A recorded lap: every channel at the same distances (Step metres apart, from the line), whole numbers.
-/// T ms into the lap, X / Z decimetres, V 0.1 km/h, Thr / Brk / Str 0.1 % (steering -1000..1000), Gear, Rpm.</summary>
+/// T ms into the lap, X / Z decimetres, V 0.1 km/h, Thr / Brk / Str 0.1 % (steering -1000..1000), Gear, Rpm, Lat / Edge decimetres (the game's side distance and track edge).</summary>
 public sealed class TraceLap
 {
     public int Lap { get; set; }
@@ -27,6 +27,8 @@ public sealed class TraceLap
     public int[] Str { get; set; }
     public int[] Gear { get; set; }
     public int[] Rpm { get; set; }
+    public int[] Lat { get; set; }
+    public int[] Edge { get; set; }
     public int Count => T?.Length ?? 0;
 }
 
@@ -36,7 +38,7 @@ public sealed class TraceLap
 public sealed class LapTracer
 {
     public const double Step = 2.0;
-    readonly List<double> d = new(), t = new(), x = new(), z = new(), v = new(), thr = new(), brk = new(), str = new(), rpm = new();
+    readonly List<double> d = new(), t = new(), x = new(), z = new(), v = new(), thr = new(), brk = new(), str = new(), rpm = new(), lat = new(), edge = new();
     readonly List<int> gear = new();
     int lap = int.MinValue; double lapStart, prevEt = -1, prevSpeed, dist; bool whole, invalid, pit;
 
@@ -55,7 +57,7 @@ public sealed class LapTracer
             if (lap != int.MinValue && whole && s.Lap == lap + 1 && s.LapStart > lapStart && s.LapStart >= prevEt && s.Et - prevEt <= 1.0)
             {
                 double atLine = dist + (prevSpeed + s.Speed) / 2 * (s.LapStart - prevEt);            // the last point: at the line itself (the time = the lap time)
-                if (atLine > d[^1]) { d.Add(atLine); t.Add(s.LapStart - lapStart); x.Add(s.X); z.Add(s.Z); v.Add(s.Speed * 3.6); thr.Add(s.Thr); brk.Add(s.Brk); str.Add(s.Steer); rpm.Add(s.Rpm); gear.Add(s.Gear); }
+                if (atLine > d[^1]) { d.Add(atLine); t.Add(s.LapStart - lapStart); Put(s); }
                 done = Finish(s.LapStart - lapStart, trackLength);
             }
             Start(s);
@@ -66,13 +68,14 @@ public sealed class LapTracer
         if (s.Invalid) invalid = true; if (s.InPits) pit = true;
         if (d.Count == 0 || dist > d[^1])                                                      // only forwards (standing still adds nothing)
         {
-            d.Add(dist); t.Add(s.Et - lapStart); x.Add(s.X); z.Add(s.Z); v.Add(s.Speed * 3.6); thr.Add(s.Thr); brk.Add(s.Brk); str.Add(s.Steer); rpm.Add(s.Rpm); gear.Add(s.Gear);
+            d.Add(dist); t.Add(s.Et - lapStart); Put(s);
         }
         return done;
     }
+    void Put(in TraceSample s) { x.Add(s.X); z.Add(s.Z); v.Add(s.Speed * 3.6); thr.Add(s.Thr); brk.Add(s.Brk); str.Add(s.Steer); rpm.Add(s.Rpm); gear.Add(s.Gear); lat.Add(s.Lat); edge.Add(s.Edge); }
 
     public void Reset() { lap = int.MinValue; prevEt = -1; Clear(); }
-    void Clear() { d.Clear(); t.Clear(); x.Clear(); z.Clear(); v.Clear(); thr.Clear(); brk.Clear(); str.Clear(); rpm.Clear(); gear.Clear(); dist = 0; invalid = pit = false; }
+    void Clear() { d.Clear(); t.Clear(); x.Clear(); z.Clear(); v.Clear(); thr.Clear(); brk.Clear(); str.Clear(); rpm.Clear(); gear.Clear(); lat.Clear(); edge.Clear(); dist = 0; invalid = pit = false; }
 
     void Start(in TraceSample s)
     {
@@ -86,7 +89,7 @@ public sealed class LapTracer
         double scale = length > 0 && d[^1] / length is > 0.85 and < 1.15 ? length / d[^1] : 1;   // the added-up distance is a little off: stretch to the track
         double L = d[^1] * scale; int n = (int)(L / Step + 1e-6) + 1;
         var o = new TraceLap { Lap = lap, Time = Math.Round(time, 3), Valid = !invalid, Pit = pit, Step = Step, Length = Math.Round(L, 1),
-            T = new int[n], X = new int[n], Z = new int[n], V = new int[n], Thr = new int[n], Brk = new int[n], Str = new int[n], Gear = new int[n], Rpm = new int[n] };
+            T = new int[n], X = new int[n], Z = new int[n], V = new int[n], Thr = new int[n], Brk = new int[n], Str = new int[n], Gear = new int[n], Rpm = new int[n], Lat = new int[n], Edge = new int[n] };
         int j = 0;
         for (int i = 0; i < n; i++)
         {
@@ -96,7 +99,7 @@ public sealed class LapTracer
             double M(List<double> c) => c[j] + (c[j + 1] - c[j]) * f;
             o.T[i] = (int)Math.Round(M(t) * 1000); o.X[i] = (int)Math.Round(M(x) * 10); o.Z[i] = (int)Math.Round(M(z) * 10); o.V[i] = (int)Math.Round(M(v) * 10);
             o.Thr[i] = (int)Math.Round(M(thr) * 1000); o.Brk[i] = (int)Math.Round(M(brk) * 1000); o.Str[i] = (int)Math.Round(M(str) * 1000);
-            o.Rpm[i] = (int)Math.Round(M(rpm)); o.Gear[i] = f < 0.5 ? gear[j] : gear[j + 1];
+            o.Rpm[i] = (int)Math.Round(M(rpm)); o.Lat[i] = (int)Math.Round(M(lat) * 10); o.Edge[i] = (int)Math.Round(M(edge) * 10); o.Gear[i] = f < 0.5 ? gear[j] : gear[j + 1];
         }
         return o;
     }

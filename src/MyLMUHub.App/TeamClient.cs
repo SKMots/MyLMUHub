@@ -20,6 +20,7 @@ public sealed class TeamClient
         public string Url { get; set; } = ""; public string Key { get; set; } = "";
         public Dictionary<long, bool> Auto { get; set; } = new();          // per team: send the races recognised as this team's by itself
         public Dictionary<long, bool> Share { get; set; } = new();         // per team: share my race pace (default on)
+        public Dictionary<string, string> SentLaps { get; set; } = new();   // V4.4: "team|track__car folder" -> the lap file sent there last (your fastest)
         public List<string> Dismissed { get; set; } = new();               // race ids marked "not a team race"
         public string LiveShare { get; set; } = "all";                      // your live sessions to your teams: "all" (default, owner 2026-11-17), "events" (2 h+ races), "off"
         public bool LiveShareChosen { get; set; }                            // the user picked LiveShare in Settings (else the default applies, also after a default change)
@@ -221,6 +222,26 @@ public sealed class TeamClient
                 Save(); return (200, "{\"ok\":true}");
             }
             case "pace": return team > 0 ? await Call(HttpMethod.Get, $"/api/v1/teams/{team}/pace") : (400, "{}");
+            case "teamLaps":                                                                    // V4.4: the lap viewer opens a track: team-mates' fastest laps there, fetched into laps-others
+            {
+                string track = S(b, "track"); if (string.IsNullOrEmpty(track) || url.Length == 0 || key.Length == 0) return (200, "{\"got\":0}");
+                var (mc, mb) = await Call(HttpMethod.Get, "/api/v1/me"); if (mc != 200) return (200, "{\"got\":0}");
+                int got = 0;
+                foreach (var t in Parse(mb)?["teams"] as JsonArray ?? new JsonArray())
+                {
+                    long tid = L(t, "id"); if (tid <= 0) continue;
+                    var (lc, lb) = await Call(HttpMethod.Get, $"/api/v1/teams/{tid}/laps?track={Uri.EscapeDataString(track)}"); if (lc != 200 || Parse(lb) is not JsonArray laps) continue;
+                    foreach (var e in laps)
+                    {
+                        if (e?["me"] is JsonValue mv && mv.TryGetValue<bool>(out var isMe) && isMe) continue;
+                        string k = tid + "|" + L(e, "user") + "|" + S(e, "car") + "|" + D(e, "time"); if (!fetchedLaps.Add(k)) continue;
+                        var (gc, gb) = await Call(HttpMethod.Get, $"/api/v1/teams/{tid}/laps/{L(e, "user")}?track={Uri.EscapeDataString(track)}&car={Uri.EscapeDataString(S(e, "car") ?? "")}");
+                        if (gc != 200 || S(Parse(gb), "lap") is not string b64) { fetchedLaps.Remove(k); continue; }
+                        try { LapRecorder.Import(Convert.FromBase64String(b64), "team"); got++; } catch (Exception) { }
+                    }
+                }
+                return (200, "{\"got\":" + got + "}");
+            }
             case "sharePace":
             {
                 if (team <= 0 || b["rows"] is not JsonArray rows || rows.Count > 400) return (400, "{}");
@@ -350,9 +371,35 @@ public sealed class TeamClient
                 outList.Add(new { file = s.File, id, status, special = d.Special, complete = d.Complete, track = d.Track, date = d.Time, laps = d.Laps.Count, classPos = d.ClassPos, classCars = d.ClassCars, cls = d.Cls, car = d.CarType,
                     teamName = d.TeamName, entry = d.Vehicle, drivers = d.Laps.Select(l => l.Driver).Where(n => n.Length > 0).Distinct().ToArray(), sentTo, candidates = cands });
             }
+            if (autoOnly) await ShareLaps(teams.Select(t => t.Id));
             return new { races = outList, teams = info.Select(t => new { id = t.Id, name = t.Name, share = !opts.Share.TryGetValue(t.Id, out var sh) || sh }) };
         }
         finally { busy.Release(); }
+    }
+
+    readonly HashSet<string> fetchedLaps = new();
+    // V4.4 (owner 2026-12-14: team laps shared): your fastest recorded lap per track + car goes to each team you share with (same switch as race pace), when it
+    // is new; the server keeps each member's fastest. Every 10 minutes with the race sync; 20 uploads a minute (server limit): the rest the next round.
+    async Task ShareLaps(IEnumerable<long> teams)
+    {
+        bool changed = false;
+        try
+        {
+            var bests = LapRecorder.Bests();
+            foreach (var t in teams)
+            {
+                if (opts.Share.TryGetValue(t, out var on) && !on) continue;
+                foreach (var b in bests)
+                {
+                    string k = t + "|" + b.Folder; if (opts.SentLaps.TryGetValue(k, out var sent) && sent == b.Id) continue;
+                    var gz = LapRecorder.Raw(b.Folder, b.Id); if (gz == null || gz.Length > 160 * 1024) continue;
+                    var (c, _) = await Call(HttpMethod.Post, $"/api/v1/teams/{t}/laps", new { track = b.Track, car = b.Car, cls = b.Cls ?? "", time = b.Time, lap = Convert.ToBase64String(gz) });
+                    if (c == 200) { opts.SentLaps[k] = b.Id; changed = true; } else if (c == 429 || c == 404 || c >= 500) return;   // too many / an older server without laps / not reachable: next round
+                }
+            }
+        }
+        catch (Exception) { }
+        finally { if (changed) Save(); }
     }
 
     // ---- live sessions (owner 2026-11-16): while you drive, your car's own numbers go to your teams (every 2 s); while you spectate a team-mate whose app does

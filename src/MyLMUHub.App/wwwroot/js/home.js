@@ -9,6 +9,7 @@
 
   H.live(function (s) {
     $('liveTiles').hidden = !s;
+    $('liveLaps').style.display = s && s.standings && s.standings.driving ? 'inline-flex' : 'none';                     // V4: while you drive, your laps so far in the lap viewer (live)
     if (!s) { $('liveText').textContent = 'Game not running. Start Le Mans Ultimate and join a session: Race Control fills in by itself.'; $('rcFollow').textContent = '--'; return; }
     var st = s.standings, top = s.top || {}, car = s.car || {};
     $('liveText').textContent = st.focusDriver ? (st.driving ? 'You are driving' : 'Watching ' + st.focusDriver) + (car.model ? ' · ' + car.model : '') : 'Live session, no car to follow yet (pick one with SPECTATE in Race Control).';
@@ -70,11 +71,11 @@
     var h = '<thead><tr><th>Date</th><th>Track</th><th>Session</th><th>Car</th><th class="num">Laps</th><th class="num">Best</th><th class="num">Pace</th><th class="num">vs class best</th><th></th></tr></thead><tbody>';
     list.forEach(function (s) {
       var a = M.session(s), d = a.dry.best ? a.dry : a.wet, wet = !a.dry.best && a.wet.best;
-      h += '<tr class="click" data-href="' + H.esc('t=' + encodeURIComponent(R.trackKey(s.track, s.layout)) + '&c=' + encodeURIComponent(s.car)) + '"><td>' + F.day(s.time) + '</td><td>' + H.esc(s.track) + '</td><td>' + H.esc(s.type) + '</td><td>' + H.esc(s.car) +
+      h += '<tr class="click" data-href="' + H.esc('s=' + encodeURIComponent(s.file + '|' + s.car)) + '"><td>' + F.day(s.time) + '</td><td>' + H.esc(s.track) + '</td><td>' + H.esc(s.type) + '</td><td>' + H.esc(s.car) +
         '<span class="two">' + H.esc(s['class']) + '</span></td><td class="num">' + s.laps.length + '</td><td class="num">' + F.lap(d.best) + '</td><td class="num">' + F.lap(d.pace) +
         '</td><td class="num">' + F.pctOver(d.best && s.classBest ? d.best / s.classBest : null) + '</td><td>' + (s.live ? '<span class="chip lime" title="the session you are driving now: its result file comes when it ends">LIVE</span>' : '') + (wet ? '<span class="chip wet">WET</span>' : '') + '</td></tr>';
     });
     t.innerHTML = h + '</tbody>';
-    t.onclick = function (e) { var r = e.target.closest('tr[data-href]'); if (r) location.href = 'pace.html#' + r.getAttribute('data-href'); };
+    t.onclick = function (e) { var r = e.target.closest('tr[data-href]'); if (r) location.href = 'sessions.html#' + r.getAttribute('data-href'); };   // a session opens on the Sessions page (V4.1)
   }
 })(window);
