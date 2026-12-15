@@ -33,7 +33,7 @@
     var hidden = false; try { hidden = localStorage.getItem('pw-start-hidden') === '1'; } catch (e) {}
     var S = [
       ['names', 'Your driver names', 'As the game shows them (part of the name is enough), so the app knows which laps are yours.', 'Settings: your driver names', 'settings.html'],
-      ['folder', 'Your result files', 'The game\'s results folder: found by itself through Steam. Your race pace, Improve and the reviews come from it.', 'Settings: results folder', 'settings.html'],
+      ['folder', 'Your result files', 'The game\'s results folder: found by itself through Steam. Your race pace and Improve come from it.', 'Settings: results folder', 'settings.html'],
       ['team', 'Join your team (optional)', 'With the invite code from your team owner: team races, everyone\'s race pace and live races are shared.', 'Settings: team server', 'settings.html']
     ];
     var known = S.every(function (s) { return startData[s[0]] !== null; }), done = S.filter(function (s) { return startData[s[0]]; }).length;

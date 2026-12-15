@@ -68,7 +68,7 @@ your changes right away. Edit mode (E) in the dashboard keeps only what is done 
 ![Race Control settings](docs/images/racecontrol.png)
 
 ## The Hub
-The menu is grouped by what you do: **Drive** (Race Control), **Analyse** (Sessions, Race Pace, Improve), **Plan** (Endurance plan, Quick race, Live, Review)
+The menu is grouped by what you do: **Drive** (Race Control), **Analyse** (Sessions, Race Pace, Improve), **Plan** (Endurance plan, Live)
 and **Team**; your name (top right) is **Settings**. A group with more pages opens a panel with a line on what each page is for. On the first start, Home shows
 **Get started** (your driver names, your result files, your team), ticked off by itself. A **?** next to terms like race pace level, virtual energy or stint
 explains them in plain words. Pages keep the same layout between tabs, and grey placeholders stand in while your results are read.
@@ -85,7 +85,7 @@ explains them in plain words. Pages keep the same layout between tabs, and grey 
 - While you drive: **Open your live laps** (the lap viewer follows your session and adds every lap you finish).
 
 **Sessions** (new in V4): every session you drove, newest first, with filters for class and type. Open one to see its best lap, optimal lap, race pace,
-consistency and result, a chart and table of every lap (and why it does or doesn't count for your pace), and buttons to Race Pace, Review and the lap viewer.
+consistency and result, a chart and table of every lap (and why it does or doesn't count for your pace), and buttons to Race Pace and the lap viewer.
 At the bottom, **Manage result files**: hide sessions someone else drove, give them to a guest, or delete them.
 
 ![Sessions: every session you drove](docs/images/sessions.png)
@@ -151,13 +151,6 @@ theoretical best, your fastest team-mate or the alien sheet, with the 3 turns wh
 
 ![Live strategy](docs/images/live.png)
 
-**Review:** a race you drove, afterwards: every stint (average, fastest lap, VE per lap, VE left, the stop and which tyres were changed), against the plan you had, what worked and what didn't, and what other stint lengths would have given.
-A stint ends at a pit lap, and also where the driver changes or the energy is refilled when the game's file didn't mark the stop.
-
-![Race review](docs/images/review.png)
-
-**Quick race:** paste the event text (e.g. from Discord). It reads the race length and the VE / fuel limits, takes the rest from the game, and gives the fewest stops with pit windows.
-
 ## Team
 Your teams on a **team server**: invite codes, members with roles (driver, engineer, owner), one card per team with its logo.
 - **Overview:** the team's pace on the last race's track, **team news** (who joined, which races came in), the race results.
@@ -166,7 +159,7 @@ Your teams on a **team server**: invite codes, members with roles (driver, engin
 - **Team races, by themselves:** the app finds your special events (the game's scheduled endurance events, solo or with team-mates) in your result files and
   sends each to its team, recognised by the car's team name, the team's earlier races and team-mates in the car. A race left and rejoined several times is
   put back together from all its files. A race a team-mate already sent is not added twice.
-- **Race results:** every team race as a card; click one for its **review** (stints, stops, tyres, drivers, what worked, what if), like the Strategy review.
+- **Race results:** every team race as a card; click one for its **review** (stints, stops, tyres, drivers, what worked, what if).
 - **Race pace:** everyone's race pace from all their sessions, by class and car: per track the best pace, the average team pace, the best quali lap and
   yours; per driver their average over their cars and which car was fastest, most consistent and best in race pace. A track you never raced together
   still shows what each of you drives there. Your app sends yours to each team by itself when it reads your results (and again when a team has none of it).

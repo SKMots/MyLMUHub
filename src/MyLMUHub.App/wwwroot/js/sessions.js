@@ -1,6 +1,6 @@
 // Sessions page (Analyse, V4.1, owner 2026-12-14: one place for a session). The list = every session of yours (api/pace: result files + the one you drive
 // now), newest first, filtered by class / type / text; a session (#s=file|car) = its numbers, its laps (chart + table: which count for the pace and why not),
-// links to Race Pace (that track + car) and Review (a race), and the laps the app recorded in it (api/laps?list=1, V4.0 recorder; the lap viewer is V4.2).
+// links to Race Pace (that track + car) and the laps the app recorded in it (api/laps?list=1, V4.0 recorder; the lap viewer is V4.2).
 // Below: "Manage result files" (was the My sessions page under Settings): hide / give to a guest / take back / restore / delete files (api/sessions).
 (function (root) {
   'use strict';
@@ -86,7 +86,6 @@
     lapChart(a);
     lapTable(a);
     $('dActions').innerHTML = '<a class="btn" href="pace.html#t=' + esc(encodeURIComponent(R.trackKey(s.track, s.layout)) + '&c=' + encodeURIComponent(s.car)) + '">Race Pace on this track with this car</a>' +
-      (s.type === 'Race' && !s.live && s.laps.length && s.laps[s.laps.length - 1][0] >= 10 ? '<a class="btn" href="review.html#file=' + esc(encodeURIComponent(s.file)) + '">Review this race</a>' : '') +
       (r ? '<a class="btn lime" href="lapview.html#f=' + esc(encodeURIComponent(r.track) + '&s=' + r.start) + '">Open in the lap viewer</a>' : '<button class="btn" disabled title="no recorded laps in this session">Open in the lap viewer</button>');
     $('dRec').textContent = r ? 'The lap viewer: every recorded lap with its traces and line on the map, compared with another lap.' : 'Only sessions driven with the lap recorder (from v3.0.13.1) have recorded laps.';
   }

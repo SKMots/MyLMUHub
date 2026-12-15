@@ -345,59 +345,6 @@
     return out;
   }
 
-  // ---- quick race: q ={ length: { kind, time, laps }, lap: s, unit: 've' | 'fuel', perLap (VE % / litres), max (the most you may fill: VE % cap / tank litres),
-  //      reserve: laps kept spare at the end of every stint, pitLoss: s per stop }
-  // -> { laps, stops, lapsPerFill, stints: [{ n, fromLap, toLap, laps, fill (fill to), add (at the stop before it), window: [earliest, latest] lap of that stop }], warnings }
-  // Fewest stops first (stops cost laps in a timed race); with stops the car starts full and the last fill is only what the finish needs (a shorter stop).
-  function quickPlan(q) {
-    var out = { laps: 0, stops: 0, lapsPerFill: Infinity, stints: [], warnings: [] }, lap = num(q.lap, 0), per = num(q.perLap, 0), reserve = Math.max(0, num(q.reserve, 0));
-    var timed = !q.length || q.length.kind !== 'laps', total = timed ? num(q.length && q.length.time, 0) : num(q.length.laps, 0);
-    if (!(lap > 0)) { out.warnings.push('Set your lap time.'); return out; }
-    if (!(total > 0)) { out.warnings.push('Set the race length.'); return out; }
-    var cap = num(q.max, 0) > 0 ? num(q.max, 0) : (q.unit === 'fuel' ? Infinity : 100), loss = Math.max(0, num(q.pitLoss, 0));
-    var perFill = per > 0 ? Math.floor(cap / per - reserve + 1e-9) : Infinity;
-    if (!(perFill >= 1)) { out.warnings.push('Not even one lap fits in ' + cap + (q.unit === 'fuel' ? ' L' : ' %') + ': check the use per lap.'); return out; }
-    var laps = 0, stops = 0;
-    for (stops = 0; stops < 50; stops++) {
-      laps = timed ? Math.max(1, Math.ceil((total - stops * loss) / lap - 1e-9)) : total;   // a timed race: you finish the lap you are on when the clock runs out
-      if (Math.ceil(laps / perFill) - 1 <= stops) break;
-    }
-    stops = isFinite(perFill) ? Math.max(0, Math.ceil(laps / perFill) - 1) : 0;
-    out.laps = laps; out.stops = stops; out.lapsPerFill = perFill;
-    function up(v) { return Math.ceil(v - 1e-9); }                                    // fill to whole % / litres, rounded up
-    var from = 1, left = 0;
-    for (var k = 0; k <= stops; k++) {
-      var n = k < stops ? perFill : laps - perFill * stops, fill = k < stops && stops > 0 ? cap : Math.min(cap, up((n + reserve) * per));
-      if (k === 0 && stops > 0) fill = cap;
-      var s = { n: k + 1, fromLap: from, toLap: from + n - 1, laps: n, fill: per > 0 ? fill : null, add: k > 0 && per > 0 ? Math.max(0, fill - left) : null,
-        window: k > 0 ? [Math.max(1, laps - (stops - k + 1) * perFill), k * perFill] : null };
-      out.stints.push(s); left = per > 0 ? fill - n * per : 0; from += n;
-    }
-    if (!(per > 0)) out.warnings.push('Set the ' + (q.unit === 'fuel' ? 'fuel' : 'VE') + ' use per lap to plan the fill.');
-    return out;
-  }
-
-  // ---- an event text ("ELMS Super 60: Monza (Curva Grande), LMP2 (ELMS) (70L fuel tank) LMP3 (70L fuel tank ) & LMGT3 (75% VE/NRG) Classes, 60m races, ...")
-  // -> { name, track, length: { kind: 'time', time } | null, classes: { LMGT3: { ve: 75 }, LMP2elms: { fuel: 70 }, ... } }
-  var EVENT_CLASSES = [[/^(hypercar|hyper|lmh)$/i, 'LMH'], [/^lmp2\s*(\(elms\)|elms)$/i, 'LMP2elms'], [/^lmp2$/i, 'LMP2wec'], [/^lmp3$/i, 'LMP3'], [/^(lmgt3|gt3)$/i, 'LMGT3'], [/^gte$/i, 'GTE']];
-  function parseEvent(text) {
-    var t = String(text || ''), out = { name: '', track: '', length: null, classes: {} };
-    var colon = t.indexOf(':');
-    if (colon > 0) { out.name = t.slice(0, colon).trim(); out.track = (t.slice(colon + 1).split(',')[0] || '').trim(); }
-    var len = /(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins|minutes?)\s+races?\b/i.exec(t) || /(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|min|mins|minutes?)\b/i.exec(t);
-    if (len) out.length = { kind: 'time', time: Number(len[1]) * (/^h/i.test(len[2]) ? 3600 : 60) };
-    var lapsM = /(\d+)\s*laps?\s+races?\b/i.exec(t); if (!len && lapsM) out.length = { kind: 'laps', laps: Number(lapsM[1]) };
-    var re = /\b(Hypercar|Hyper|LMH|LMP2\s*\(ELMS\)|LMP2\s*ELMS|LMP2|LMP3|LMGT3|GT3|GTE)((?:\s*\([^)]*\))*)/gi, m;
-    while ((m = re.exec(t))) {
-      var key = null; EVENT_CLASSES.forEach(function (c) { if (!key && c[0].test(m[1].trim())) key = c[1]; });
-      if (!key) continue;
-      var c = out.classes[key] = out.classes[key] || {}, inside = m[2] || '';
-      var ve = /(\d+(?:\.\d+)?)\s*%\s*(?:VE|NRG|energy|virtual)/i.exec(inside), fuel = /(\d+(?:\.\d+)?)\s*L\b/i.exec(inside);
-      if (ve) c.ve = Number(ve[1]); if (fuel) c.fuel = Number(fuel[1]);
-    }
-    return out;
-  }
-
   // a race length as typed -> s: "8" / "8h" = 8 h, "8:00" / "8h00" / "8.30" (h.mm) = 8 h (30 min), "800" / "1230" (no separator, 3-4 digits) = h mm; else 0
   function parseDur(t) {
     var m = /^\s*(\d+)\s*(?:[:h.]\s*(\d{1,2}))?\s*h?\s*$/i.exec(t || '');
@@ -592,6 +539,6 @@
     return { laps: n, left: left, pitLap: finish ? null : done + left, target: left > 0 ? ve / (left + (finish ? 0 : res)) : null, ve: ve, veNow: cur.ve, finish: finish };
   }
 
-  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, suggest: suggest, stintOptions: stintOptions, combine: combine, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE, quickPlan: quickPlan, parseEvent: parseEvent };
+  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, suggest: suggest, stintOptions: stintOptions, combine: combine, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
   if (typeof module !== 'undefined') module.exports = P.strategyMath;
 })(typeof window !== 'undefined' ? window : globalThis);

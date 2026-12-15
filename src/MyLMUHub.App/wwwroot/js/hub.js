@@ -33,14 +33,12 @@
       ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: open one for its laps (V4: and the laps the app recorded); hide, give to a guest or delete result files'],
       ['pace', 'pace.html', 'Race Pace', 'Your race pace and best lap on every track and car, and your level against the alien times'],
       ['potential', 'potential.html', 'Improve', 'What to work on next: the tracks and turns where you lose the most']] },
-    { id: 'plan', label: 'Plan', sub: 'Strategy, live, review', pages: [
+    { id: 'plan', label: 'Plan', sub: 'Endurance plan, live', pages: [
       ['strategy', 'strategy.html', 'Endurance plan', 'Stints, virtual energy, tyres and drivers for an endurance race'],
-      ['quick', 'quick.html', 'Quick race', 'A plan for a short race in a minute'],
-      ['live', 'live.html', 'Live', 'The plan during the race: pit times on your clock, the energy target, damage'],
-      ['review', 'review.html', 'Review', 'A race you drove, stint by stint, against the plan']] },
+      ['live', 'live.html', 'Live', 'The plan during the race: pit times on your clock, the energy target, damage']] },
     { id: 'team', label: 'Team', sub: 'Races, pace, members', pages: [['team', 'team.html', 'Team', 'Your team: its races, everyone\'s race pace, the members']] }
   ];
-  function groupOf(active) { var s = { strategy: 'plan', quick: 'plan', live: 'plan', review: 'plan' }[active]; if (s) return s; var g = GROUPS.filter(function (x) { return x.pages.some(function (p) { return p[0] === active; }); })[0]; return g ? g.id : ''; }
+  function groupOf(active) { var s = { strategy: 'plan', live: 'plan' }[active]; if (s) return s; var g = GROUPS.filter(function (x) { return x.pages.some(function (p) { return p[0] === active; }); })[0]; return g ? g.id : ''; }
   function menuHtml(active) {
     var on = groupOf(active);
     return '<nav class="nav groups" aria-label="Menu">' + GROUPS.map(function (g) {
