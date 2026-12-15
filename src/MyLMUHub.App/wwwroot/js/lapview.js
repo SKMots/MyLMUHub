@@ -131,7 +131,7 @@
     var r = e.target.closest('tr[data-id]'); if (r) setHash({ a: r.getAttribute('data-id') });
   };
   // the leaderboard drawer: your fastest here + every other driver's lap on this track, fastest first. Summary (top %, behind the fastest), targets (the next place,
-  // the podium, the fastest: what it takes), a tip from the turn gaps, the list; a click lays that lap over lap A. The online board will feed the same rows.
+  // the podium, the fastest: what it takes), the list; a click lays that lap over lap A. The online board will feed the same rows.
   var lbCars = 'all';
   function leaderboard(h0, fa, cv) {
     var rows = others.filter(function (x) { return lbCars === 'all' || x.car === h0.car; }).map(function (x) { return { v: 'o:' + x.folder + '/' + x.id, name: x.driver || 'Another driver', car: x.car, time: x.time, src: x.src }; });
@@ -145,11 +145,6 @@
     var tg = [], seen = {};
     [[mi - 1, '+1 place', 'up'], [2, 'Podium', 'mid'], [0, 'Fastest', 'top']].forEach(function (t) { if (mi > 0 && t[0] >= 0 && t[0] < mi && !seen[t[0]]) { seen[t[0]] = 1; tg.push({ r: rows[t[0]], label: t[1], kind: t[2] }); } });
     $('lbTargets').innerHTML = tg.map(function (t) { return '<div class="lb-tg ' + t.kind + '" data-b="' + esc(t.r.v) + '" title="lay this lap over yours"><i>' + (t.kind === 'up' ? '&#9650;' : t.kind === 'mid' ? '&#9650;&#9650;' : '&#9733;') + '</i><span>' + t.label + '</span><b class="num">' + F.plusSec(t.r.time - me.time) + '</b><em class="num">' + F.lap(t.r.time) + '</em></div>'; }).join('');
-    // the tip: with a lap laid over A, the turn where you lose most to it; else where to start
-    var tip = $('lbTip'), wi = gaps && gaps.length ? gaps.reduce(function (m, x) { return x.gap > m.gap ? x : m; }, gaps[0]) : null;
-    if (B && wi && wi.gap > 0.02) { tip.hidden = false; tip.innerHTML = '<div class="clabel">Move up the leaderboard</div>Against ' + esc(bShort()) + ' you lose the most time in <b>' + esc(wi.label) + '</b>: ' + F.plusSec(wi.gap) + ' s. Open Turn by turn to see how they drive it.'; }
-    else if (mi > 0) { tip.hidden = false; tip.innerHTML = '<div class="clabel">Move up the leaderboard</div>The next place is ' + F.plusSec(me.time - rows[mi - 1].time).replace('+', '') + ' s ahead. Pick that lap and look at Turn by turn to see where you lose it.'; }
-    else tip.hidden = true;
     $('lbList').innerHTML = n ? rows.map(function (r, i) {
       return '<div class="lb-row' + (r.me ? ' me' : '') + (i === 0 ? ' first' : '') + (r.v === cv ? ' on' : '') + '" data-b="' + esc(r.v) + '"><b>' + (i + 1) + '</b><u>' + esc((r.name || '?').charAt(0).toUpperCase()) + '</u><span><i>' + esc(r.name) + '</i><small>' + esc(r.car || '') + (r.src ? ' · ' + (r.src === 'team' ? 'team' : 'file') : '') + '</small></span><em class="num">' + F.lap(r.time) + (me && !r.me ? '<small>' + F.plusSec(r.time - me.time) + '</small>' : '') + '</em></div>';
     }).join('') : '<div class="empty">No other laps on this track yet. Team-mates\' laps and lap files you opened show up here.</div>';

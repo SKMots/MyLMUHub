@@ -328,7 +328,6 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .lb-tg { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; cursor:pointer; background:var(--tile); margin-bottom:4px; font-weight:600; } .lb-tg:hover { background:var(--tile2); }
 .lb-tg i { font-style:normal; width:26px; font-size:12px; } .lb-tg span { flex:1; } .lb-tg b { font-family:var(--mono); } .lb-tg em { font-style:normal; font-family:var(--mono); min-width:78px; text-align:right; }
 .lb-tg.up i, .lb-tg.up b { color:var(--green); } .lb-tg.mid i, .lb-tg.mid b { color:var(--yellow); } .lb-tg.top i, .lb-tg.top b { color:var(--purple); }
-.lb-tip { background:var(--accent-tint); border-radius:10px; padding:12px 14px; margin:10px 0; line-height:1.45; font-size:13px; } .lb-tip .clabel { color:var(--accent-text); }
 .lb-row { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; cursor:pointer; background:var(--tile); margin-bottom:4px; } .lb-row:hover { background:var(--tile2); }
 .lb-row > b { width:24px; color:var(--muted); font-variant-numeric:tabular-nums; } .lb-row > u { text-decoration:none; width:26px; height:26px; border-radius:50%; background:var(--tile2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
 .lb-row > span { flex:1; min-width:0; display:flex; flex-direction:column; } .lb-row i { font-style:normal; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
