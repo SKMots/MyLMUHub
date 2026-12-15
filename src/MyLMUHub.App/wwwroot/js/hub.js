@@ -39,10 +39,11 @@
     { id: 'team', label: 'Team', sub: 'Races, pace, members', pages: [['team', 'team.html', 'Team', 'Your team: its races, everyone\'s race pace, the members']] }
   ];
   function groupOf(active) { var s = { strategy: 'plan', live: 'plan' }[active]; if (s) return s; var g = GROUPS.filter(function (x) { return x.pages.some(function (p) { return p[0] === active; }); })[0]; return g ? g.id : ''; }
+  var ICONS = {"drive":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7\"/>","analyse":"<path d=\"M4 20V4M4 20h16\"/><path d=\"m7 15 4-4 3 3 5-6\"/>","plan":"<path d=\"M5 21V4M5 4h11l-2 4 2 4H5\"/>","team":"<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.2c2.8.4 5 2.8 5 5.8\"/>"};   // line icons (design system, 24 grid), drawn in the pill's colour
   function menuHtml(active) {
     var on = groupOf(active);
     return '<nav class="nav groups" aria-label="Menu">' + GROUPS.map(function (g) {
-      var cls = 'ng' + (g.id === on ? ' on' : ''), inner = '<b>' + g.label + '</b><small>' + g.sub + '</small>';
+      var cls = 'ng' + (g.id === on ? ' on' : ''), inner = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[g.id] || '') + '</svg><b>' + g.label + '</b><small>' + g.sub + '</small>';
       return g.pages.length === 1 ? '<a class="' + cls + '" href="' + g.pages[0][1] + '">' + inner + '</a>'
         : '<button type="button" class="' + cls + '" data-g="' + g.id + '" aria-expanded="false" aria-haspopup="true">' + inner + '<i class="ng-arrow" aria-hidden="true"></i></button>';
     }).join('') + '</nav><div class="ng-panel" id="ngPanel" hidden></div>';
@@ -118,14 +119,14 @@
       clearTimeout(updTimer); updTimer = setTimeout(function () { update(); }, soon);
     }, function () { clearTimeout(updTimer); updTimer = setTimeout(function () { update(); }, 60000); });
   }
-  // the hub's theme ('' = lime): saved in this browser / the app's WebView; the page's <head> applies it before drawing (no flash)
-  var HUB_THEMES = [['', 'Theme: Lime'], ['teal', 'Theme: Teal'], ['daylight', 'Theme: Daylight'], ['navy', 'Theme: Navy']];
-  function hubTheme() { try { return localStorage.getItem('pw-hub-theme') || ''; } catch (e) { return ''; } }
+  // the hub's theme ('' = dark, 'light'; the old lime / teal / navy become dark, daylight becomes light): saved in this browser / the app's WebView; the page's <head> applies it before drawing (no flash)
+  var HUB_THEMES = [['', 'Theme: Dark'], ['light', 'Theme: Light']];
+  function hubTheme() { try { var t0 = localStorage.getItem('pw-hub-theme') || '', t = t0 === 'daylight' || t0 === 'light' ? 'light' : ''; if (t !== t0) localStorage.setItem('pw-hub-theme', t); return t; } catch (e) { return ''; } }
   function applyHubTheme() {
     var t = hubTheme(); if (t) document.documentElement.setAttribute('data-hub-theme', t); else document.documentElement.removeAttribute('data-hub-theme');
     // in the app: the window's title bar in this theme's card colour, the title and the line round the window in its accent (MainWindow.OnMessage)
     var w = root.chrome && root.chrome.webview, cs = root.getComputedStyle ? getComputedStyle(document.documentElement) : null;
-    if (w && w.postMessage && cs) { try { var acc = cs.getPropertyValue('--lime').trim(); w.postMessage({ titleBar: cs.getPropertyValue('--card').trim(), titleText: acc, titleBorder: acc }); } catch (e) {} }
+    if (w && w.postMessage && cs) { try { var acc = cs.getPropertyValue('--accent-text').trim(); w.postMessage({ titleBar: cs.getPropertyValue('--card').trim(), titleText: acc, titleBorder: acc }); } catch (e) {} }
   }
   applyHubTheme();
   // the header stays put between pages (owner 2026-11-17: everything moved a little when switching tabs): your name and the version are remembered and
