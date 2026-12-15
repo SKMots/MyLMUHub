@@ -7,7 +7,7 @@
   'use strict';
   var P = root.MyLMUHub, H = P.hub, F = P.format, SM = P.strategyMath, R = P.paceRef, esc = H.esc;
   var $ = function (id) { return document.getElementById(id); };
-  H.header('strategy');
+  H.header('live');
   if (H.inApp) H.json('api/pace?light=1').then(function (i) { H.setWho(i.names && i.names[0]); }, function () {});
   var COLORS = ['#C8F24A', '#5AA9FF', '#FF8A3D', '#B47CFF', '#35D0E3', '#FFD21F'];
   var liveUse = -1, plans = [], opt = { plan: '', pace: 'live', natural: null }, raceLive = null, L = { status: 'off' }, lastKey = '', sentTarget = '';

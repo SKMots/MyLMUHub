@@ -20,24 +20,23 @@ body { min-height:100vh; }
 a { color:inherit; text-decoration:none; }
 button, select, input { font:inherit; color:inherit; }
 .mono { font-family:var(--mono); font-variant-numeric:tabular-nums; }
-.wrap { max-width:2200px; margin:0 auto; padding:16px 20px 40px; min-height:100vh; background:var(--bg); }
-/* a wide screen: the page is a column with its own edges, the space beside it darker (owner, 2026-11-10: hard to see where the page starts and ends) */
-@media (min-width:2241px) { html { background:color-mix(in srgb, var(--bg) 45%, #000); } body { background:transparent; }
-  .wrap { border-left:1px solid var(--line); border-right:1px solid var(--line); box-shadow:0 0 70px rgba(0,0,0,.55); } }
+.wrap { padding:8px 14px 32px; min-height:100vh; background:var(--bg); }   /* full width: the pages use the whole window (owner 2026-12-15) */
 
 /* header */
-.hdr { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+.hdr { background:var(--card); border:1px solid var(--line); border-radius:12px; }
+.hdr-main { display:flex; align-items:center; gap:10px; padding:6px 12px; } .hdr-gap { flex:1; }
+.hdr-sub { padding:5px 12px 6px; border-top:1px solid var(--line); } .hdr-sub .seg { background:transparent; padding:0; gap:4px; }
+.hdr-sub .seg a.segl { padding:5px 12px; } .hdr-sub .seg a.segl:hover { background:var(--tile); } .hdr-sub .seg a.segl.on { background:var(--accent-tint); color:var(--accent-text); box-shadow:none; }
 /* the header stays at the top while the page scrolls (the page colour above it hides what scrolls by) */
-.hdr { position:sticky; top:0; z-index:40; box-shadow:0 -16px 0 var(--bg), 0 6px 18px rgba(0,0,0,.35); }
+.hdr { position:sticky; top:0; z-index:40; box-shadow:0 -8px 0 var(--bg), 0 6px 14px rgba(0,0,0,.25); }
 .brand { display:flex; align-items:center; gap:12px; }
-.brand img { width:36px; height:36px; }
+.brand img { width:30px; height:30px; }
 .brand b { font-size:18px; font-weight:700; letter-spacing:-.01em; }
 .brand b i { color:var(--accent-text); font-style:normal; }
 .brand small { display:none; }
-.rule { flex:1; display:flex; align-items:center; gap:12px; color:var(--faint); font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
-.rule::before, .rule::after { content:""; height:1px; background:var(--line); }
-.rule::before { width:28px; } .rule::after { flex:1; }
-.rule.live { color:var(--accent-text); } .rule.live::before, .rule.live::after { background:var(--lime); }
+.rule { flex:none; display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; font-weight:600; max-width:340px; }
+.rule::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--faint); flex:none; }
+.rule.live { color:var(--text); } .rule.live::before { background:var(--green); box-shadow:0 0 0 3px rgba(63,203,139,.2); }
 .nav { display:flex; gap:6px; }
 .upd { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:13px; white-space:nowrap; min-width:150px; } .upd .btn { padding:7px 14px; } .upd-err { color:#FF6A55; font-weight:700; cursor:help; }
 .upd-v { background:none; border:0; padding:4px 6px; border-radius:6px; font:inherit; font-size:13px; color:var(--faint); cursor:pointer; } .upd-v:hover { color:var(--text); background:var(--tile); }
@@ -47,16 +46,16 @@ button, select, input { font:inherit; color:inherit; }
 /* clickable = the pointing hand (owner 2026-11-17: some buttons showed the text cursor), and a soft glow when the mouse is on it. Elements a click
    handler finds by a data- attribute, table rows that open something, switches and checkboxes count too. */
 button:not(:disabled), a[href], select, summary, label.switch, label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), input[type="checkbox"], input[type="radio"], input[type="file"],
-.btn, .chip, .tchip, .rcard, .seg a, .segl, tr.click, .click, .pop-row, .ng-panel a,
+.btn, .chip, .tchip, .rcard, .seg a, .segl, tr.click, .click, .pop-row,
 [data-tab], [data-v], [data-t], [data-team], [data-race], [data-live], [data-g], [data-help], [data-set], [data-clear], [data-i], [data-lst], [data-k], [data-trk], [data-c], [data-car],
 [data-prof], [data-delres], [data-rename], [data-remove], [data-again], [data-del], [data-usepace], [data-mc], #rvBack, .back { cursor:pointer; }
 button:disabled { cursor:not-allowed; }
-.btn, .chip, .tchip, .rcard, .ng-panel a, .pcard, .seg button, .seg a, .who { transition:box-shadow .15s ease, border-color .15s ease, filter .15s ease; }
+.btn, .chip, .tchip, .rcard, .pcard, .seg button, .seg a, .who { transition:box-shadow .15s ease, border-color .15s ease, filter .15s ease; }
 .btn:not(:disabled):hover, .chip:hover, .who:hover { box-shadow:0 0 0 1px var(--accent-text); }
-.tchip:hover, .rcard:hover, .ng-panel a:hover, .pcard:hover { box-shadow:0 0 0 1px var(--accent-text); }
+.tchip:hover, .rcard:hover, .pcard:hover { box-shadow:0 0 0 1px var(--accent-text); }
 .seg button:hover, .seg a:hover { color:var(--text); }
 tr.click:hover td { background:var(--tile); }
-/* the menu groups (owner 2026-11-17): Drive / Analyse / Plan / Team; a group with more pages opens a panel under the header */
+/* the menu groups (owner 2026-11-17): Drive / Analyse / Plan / Team; the pages of a group are the tab strip under it */
 .nav.groups { gap:4px; position:static; }
 .nav .ng { display:flex; flex-direction:row; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; border:0; background:var(--accent-tint);
   color:var(--accent-text); font:inherit; cursor:pointer; text-align:left; clip-path:none !important; position:relative; }
@@ -64,13 +63,6 @@ tr.click:hover td { background:var(--tile); }
 .nav .ng .ico { width:18px; height:18px; flex:none; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round; }
 .nav .ng:hover, .nav .ng.open { background:var(--tile); color:var(--text); }
 .nav .ng.on { background:var(--accent); color:var(--on-accent); box-shadow:none; }
-.ng-arrow { position:static; margin:-3px 0 0 2px; width:6px; height:6px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); opacity:.6; }
-.nav .ng[data-g] { padding-right:12px; }
-.ng-panel { position:absolute; left:0; right:0; top:calc(100% + 8px); z-index:45; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; padding:12px;
-  background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 18px 40px rgba(0,0,0,.35); }
-.ng-panel a { display:flex; flex-direction:column; gap:4px; padding:12px 14px; border-radius:10px; background:var(--tile); border:1px solid var(--line); color:var(--text); text-decoration:none; }
-.ng-panel a:hover { border-color:var(--accent-text); } .ng-panel a.on { border-color:var(--accent-text); background:var(--accent-tint); } .ng-panel a b { font-size:15px; } .ng-panel a span { font-size:13px; color:var(--muted); line-height:1.4; }
-.hdr { position:sticky; }
 /* Home: Get started */
 .start-head { display:flex; align-items:center; gap:12px; } .start-head h2 { margin:0; } .start-head .btn { margin-left:auto; padding:6px 14px; }
 .start .progress { margin:12px 0 14px; } .start .progress i { display:block; height:100%; background:var(--lime); border-radius:4px; }
@@ -222,7 +214,7 @@ tr.click:hover td { background:var(--tile); }
 /* the reference sheet's own colours (white = Alien, light blue, yellow ...) are made for a dark page: outlined so they read on white */
 [data-hub-theme="light"] #lvlCat, [data-hub-theme="light"] #lvlCatQ, [data-hub-theme="light"] .scale div b { -webkit-text-stroke:.7px rgba(0,0,0,.55); }
 
-@media (max-width: 900px) { .hdr { flex-wrap:wrap; } .rule { display:none; } }
+@media (max-width: 900px) { .hdr-main { flex-wrap:wrap; } .rule { display:none; } }
 
 /* Improve page: the focus card, clickable maps and the big map view */
 .focus { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(320px, 1fr); gap:18px; align-items:start; }

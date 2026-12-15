@@ -13,19 +13,18 @@
   function header(active) {
     var h = document.getElementById('hdr');
     h.className = 'hdr';
-    h.innerHTML = '<a class="brand" href="home.html"><img src="assets/logo.svg" alt=""><b><i>my</i>lmu<i>hub</i></b><small>sim<br>racing</small></a>' +
+    h.innerHTML = '<div class="hdr-main"><a class="brand" href="home.html"><img src="assets/logo.svg" alt=""><b><i>my</i>lmu<i>hub</i></b></a>' +
+      menuHtml(active) + '<span class="hdr-gap"></span>' +
       '<div class="rule" id="liveRule">offline</div>' +
-      menuHtml(active) +
       '<span class="upd" id="upd">' + (remembered('pw-ver') ? '<span class="faint">' + esc(remembered('pw-ver')) + '</span>' : '') + '</span>' +
       // guest mode: switched on Settings; here only a badge while it is on (owner 2026-11-16: a cleaner header)
       '<a class="btn lime" id="guestBtn" href="settings.html#guest" hidden></a>' +
       // your name: the Settings page (driver names, team server, phone, theme; owner 2026-11-16: one place instead of popups and lists in the header)
-      '<a class="who' + (active === 'settings' ? ' on' : '') + '" id="who" href="settings.html" title="Settings: your names, team server, phone, theme"><span>' + esc(remembered('pw-who') ? remembered('pw-who').trim().charAt(0).toUpperCase() : '?') + '</span><em>' + esc(remembered('pw-who') || 'Your names') + '</em></a>' +
-      '';
-    guestState(); menuWire();
+      '<a class="who' + (active === 'settings' ? ' on' : '') + '" id="who" href="settings.html" title="Settings: your names, team server, phone, theme"><span>' + esc(remembered('pw-who') ? remembered('pw-who').trim().charAt(0).toUpperCase() : '?') + '</span><em>' + esc(remembered('pw-who') || 'Your names') + '</em></a></div>' + subNavHtml(active);
+    guestState();
     if (inApp && here) update();                                                          // the update button: only on the PC the app runs on
   }
-  // ---------- the menu (owner 2026-11-17: easier to find things): grouped by what you do. A group with one page is a link; one with more opens a panel
+  // ---------- the menu (owner 2026-11-17: easier to find things): grouped by what you do. A group is a pill that opens its first page; its pages are the tab strip under the pills
   // with each page and a line on what it is for. Home = the logo; Settings = your name (top right).
   var GROUPS = [
     { id: 'drive', label: 'Drive', sub: 'Race Control', pages: [['rc', 'racecontrol.html', 'Race Control', 'The dashboard for your second screen: open it, views, theme, spectate, hotkeys']] },
@@ -44,24 +43,13 @@
     var on = groupOf(active);
     return '<nav class="nav groups" aria-label="Menu">' + GROUPS.map(function (g) {
       var cls = 'ng' + (g.id === on ? ' on' : ''), inner = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[g.id] || '') + '</svg><b>' + g.label + '</b><small>' + g.sub + '</small>';
-      return g.pages.length === 1 ? '<a class="' + cls + '" href="' + g.pages[0][1] + '">' + inner + '</a>'
-        : '<button type="button" class="' + cls + '" data-g="' + g.id + '" aria-expanded="false" aria-haspopup="true">' + inner + '<i class="ng-arrow" aria-hidden="true"></i></button>';
-    }).join('') + '</nav><div class="ng-panel" id="ngPanel" hidden></div>';
+      return '<a class="' + cls + '" href="' + g.pages[0][1] + '">' + inner + '</a>';
+    }).join('') + '</nav>';
   }
-  function menuWire() {
-    var panel = document.getElementById('ngPanel'); if (!panel) return;
-    var openG = '', btns = function () { return document.querySelectorAll('.nav.groups [data-g]'); };
-    function close() { openG = ''; panel.hidden = true; [].forEach.call(btns(), function (b) { b.setAttribute('aria-expanded', 'false'); b.classList.remove('open'); }); }
-    function open(id) {
-      var g = GROUPS.filter(function (x) { return x.id === id; })[0]; if (!g) return;
-      openG = id; [].forEach.call(btns(), function (b) { var me = b.getAttribute('data-g') === id; b.setAttribute('aria-expanded', me ? 'true' : 'false'); b.classList.toggle('open', me); });
-      var cur = location.pathname.split('/').pop();
-      panel.innerHTML = g.pages.map(function (p) { return '<a href="' + p[1] + '"' + (p[1] === cur ? ' class="on"' : '') + '><b>' + esc(p[2]) + '</b><span>' + esc(p[3]) + '</span></a>'; }).join('');
-      panel.hidden = false;
-    }
-    [].forEach.call(btns(), function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.getAttribute('data-g'); if (openG === id) close(); else open(id); }; });
-    document.addEventListener('click', function (e) { if (openG && !panel.contains(e.target)) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openG) close(); });
+  // the pages of the group you are in, as one tab strip under the pills (a group with one page shows none)
+  function subNavHtml(active) {
+    var g = GROUPS.filter(function (x) { return x.id === groupOf(active); })[0]; if (!g || g.pages.length < 2) return '';
+    return '<div class="hdr-sub"><span class="seg">' + g.pages.map(function (p) { return '<a class="segl' + (p[0] === active ? ' on' : '') + '" href="' + p[1] + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</a>'; }).join('') + '</span></div>';
   }
 
   // ---------- "?" explanations (owner 2026-11-17): a label with data-h="key" gets a small ? button; a click shows what the term means, in plain words ----------
