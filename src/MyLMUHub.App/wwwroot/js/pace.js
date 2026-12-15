@@ -171,61 +171,45 @@
   }
   function pctAxis(v) { return (v >= 0 ? '+' : '') + v.toFixed(1) + '%'; }
 
-  // speed progress: every race / qualifying session, your best lap vs the class best (%), plus a 5-session average
-  function progress() {
-    if (progMode === 'alien') return progressAlien();
-    $('progSub').textContent = 'Every race and qualifying session: your best lap compared with the fastest lap of your class in that session (0 % = you were the fastest). Lower is better; the line is the average of the last 5.';
-    var pts = [];
-    sessions().forEach(function (s) {
-      if ((s.type !== 'Race' && s.type !== 'Qualify') || !(s.classBest > 0)) return;
-      var a = M.session(s, slow), d = a.dry.best ? a.dry : a.wet; if (!d.best) return;
-      pts.push({ x: s.time, y: (d.best / s.classBest - 1) * 100, s: s, best: d.best, wet: !a.dry.best });
-    });
-    var el = $('progressChart');
-    if (pts.length < 2) { el.innerHTML = '<div class="empty">Not enough race or qualifying sessions in this period.</div>'; return; }
-    var ys = pts.map(function (p) { return p.y; }).sort(function (a, b) { return a - b; }), top = Math.max(1, Math.min(15, ys[Math.floor(ys.length * 0.95)] * 1.15));
+  // speed progress (R7, owner 2026-12-15: keep the LINE, drop the cloud of dots): ONE clean line = the average of the last 5 sessions, one dot for now, a title that says the answer,
+  // a "how to read this" line. Race pace and fastest lap are two views (one idea per chart); the reference is the alien times (sheet) or the class best of each session.
+  var progMode = 'alien', progSer = 'pace';
+  function wire(id, set) { $(id).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); set(b.getAttribute('data-v')); progress(); }; }
+  wire('segProg', function (v) { progMode = v; });
+  wire('chipSer', function (v) { progSer = v; });
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // pts = [{ x: time, y: % over the reference }] oldest first; what = 'race pace' / 'fastest lap'; ref = 'alien time' / 'class best'
+  function drawProgress(pts, what, ref, how) {
+    var el = $('progressChart'), ti = $('progTitle'); $('progSub').textContent = how;
+    if (pts.length < 2) { ti.textContent = 'Speed progress'; el.innerHTML = '<div class="empty">Not enough sessions in this period' + (progMode === 'alien' ? ' on tracks in the sheet' : '') + '.</div>'; return; }
+    var ys = pts.map(function (p) { return p.y; }).sort(function (a, b) { return a - b; }), top = Math.max(1, Math.min(15, ys[Math.floor(ys.length * 0.95)] * 1.15)), bottom = Math.min(0, ys[0]);
     var avg = pts.map(function (p, i) { var w = pts.slice(Math.max(0, i - 4), i + 1); return [p.x, M.mean(w.map(function (q) { return Math.min(q.y, top); }))]; });
-    chart(el, { h: 250, x0: pts[0].x, x1: pts[pts.length - 1].x, y0: 0, y1: top, fmtY: pctAxis, ticksX: monthTicks(pts[0].x, pts[pts.length - 1].x),
-      lines: [{ pts: avg, color: COL.counted }],
-      marks: pts.map(function (p) {
-        return { x: p.x, y: p.y, r: 4, color: p.wet ? COL.wet : '#7C7E7A', t: trackKey(p.s), c: p.s.car,
-          tip: '<b>' + esc(p.s.track) + '</b> · ' + esc(p.s.type) + '<br>' + esc(p.s.car) + '<br>' + F.day(p.s.time) + '<br>Your best <span class="mono">' + F.lap(p.best) + '</span>' +
-               '<br>Class best <span class="mono purple">' + F.lap(p.s.classBest) + '</span><br><b>' + F.pctOver(p.best / p.s.classBest) + '</b>' + (p.wet ? ' (wet)' : '') + (p.y > top ? '<br><span class="faint">(off the chart)</span>' : '') };
-      }), click: function (m) { go(m.t, m.c); } });
-    el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:#7C7E7A"></i>Session (dry)</span><span><i style="background:var(--blue)"></i>Session (wet)</span><span><i style="background:var(--lime)"></i>Average of the last 5</span><span class="faint">Click a dot for that track</span></div>');
+    var now = avg[avg.length - 1][1], t0 = pts[0].x, t1 = pts[pts.length - 1].x, n = Math.min(5, pts.length - 1);
+    var first = M.mean(pts.slice(0, n).map(function (q) { return Math.min(q.y, top); })), d = first - now, mon = MONTHS[new Date(t0 * 1000).getMonth()];
+    ti.textContent = pts.length < 6 ? 'Your ' + what + ' is ' + now.toFixed(1) + ' % over the ' + ref
+      : Math.abs(d) < 0.1 ? 'Your ' + what + ' is steady, ' + now.toFixed(1) + ' % over the ' + ref
+      : 'Your ' + what + ' is now ' + Math.abs(d).toFixed(1) + ' % ' + (d > 0 ? 'closer to' : 'further from') + ' the ' + ref + ' than in ' + mon;
+    chart(el, { h: 250, x0: t0, x1: t1, y0: bottom, y1: top, fmtY: pctAxis, ticksX: monthTicks(t0, t1), lines: [{ pts: avg, color: COL.counted }],
+      marks: [{ x: t1, y: now, r: 6, color: COL.counted, tip: '<b>Now</b>: ' + now.toFixed(1) + ' % over the ' + esc(ref) + '<br><span class="faint">average of your last ' + Math.min(5, pts.length) + ' sessions</span>' }] });
   }
-
-  // speed progress vs the alien times: per session your fastest lap vs the alien hotlap (purple) and your race pace vs the alien race pace (lime);
-  // dots = sessions, lines = the average of the last 5 of each. Only tracks / classes in the sheet.
-  var progMode = 'alien';
-  $('segProg').onclick = function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); progMode = b.getAttribute('data-v'); progress();
-  };
-  function progressAlien() {
-    $('progSub').textContent = 'Per session: your fastest lap vs the alien hotlap (purple, qualifying pace) and your ' + paceLabel().toLowerCase() + ' vs the alien race pace (lime), for tracks in the sheet. Lines = average of the last 5 sessions. Lower is better.';
-    var hot = [], pace = [], vals = [];
+  function progress() {
+    $('chipSer').hidden = progMode !== 'alien';
+    var pts = [];
+    if (progMode !== 'alien') {
+      sessions().forEach(function (s) {
+        if ((s.type !== 'Race' && s.type !== 'Qualify') || !(s.classBest > 0)) return;
+        var a = M.session(s, slow), d = a.dry.best ? a.dry : a.wet; if (!d.best) return;
+        pts.push({ x: s.time, y: (d.best / s.classBest - 1) * 100 });
+      });
+      return drawProgress(pts, 'fastest lap', 'class best', 'How to read this: every race and qualifying session, your best lap against the fastest lap of your class in that session. 0 % = you were the fastest. The line is your average of the last 5 sessions, lower is faster.');
+    }
     sessions().forEach(function (s) {
       var rf = refFor(R.trackName(s.track, s.layout), s['class']); if (!rf || s.old) return;                       // old game versions: not compared
-      var a = M.session(s, slow), d = a.dry, base = { s: s, t: trackKey(s), c: s.car };
-      var h = rf.hot ? ratio(d.best, rf.hot) : null, p = (!types || types.indexOf(s.type) >= 0) && d.clean >= 5 ? ratio(d.pace, rf.race[0]) : null;
-      var tipTxt = '<b>' + esc(s.track) + '</b> · ' + esc(s.type) + '<br>' + esc(s.car) + '<br>' + F.day(s.time) +
-        (h ? '<br>Fastest lap <span class="mono purple">' + F.lap(d.best) + '</span> ' + F.pctOver(h) + ' · ' + R.category(h).name : '') +
-        (p ? '<br>Race pace <span class="mono limec">' + F.lap(d.pace) + '</span> ' + F.pctOver(p) + ' · ' + R.category(p).name : '');
-      if (h) { hot.push({ x: s.time, y: (h - 1) * 100, b: base, tip: tipTxt }); vals.push((h - 1) * 100); }
-      if (p) { pace.push({ x: s.time, y: (p - 1) * 100, b: base, tip: tipTxt }); vals.push((p - 1) * 100); }
+      var d = M.session(s, slow).dry, r = progSer === 'hot' ? (rf.hot ? ratio(d.best, rf.hot) : null) : ((!types || types.indexOf(s.type) >= 0) && d.clean >= 5 ? ratio(d.pace, rf.race[0]) : null);
+      if (r) pts.push({ x: s.time, y: (r - 1) * 100 });
     });
-    var el = $('progressChart');
-    if (hot.length + pace.length < 2) { el.innerHTML = '<div class="empty">Not enough sessions on tracks in the sheet in this period.</div>'; return; }
-    vals.sort(function (a, b) { return a - b; });
-    var lo = Math.min(0, vals[0]), hi = Math.max(1, Math.min(15, vals[Math.floor(vals.length * 0.95)] * 1.15));
-    function avg(list) { return list.map(function (p, i) { var w = list.slice(Math.max(0, i - 4), i + 1); return [p.x, M.mean(w.map(function (q) { return Math.min(q.y, hi); }))]; }); }
-    var all = hot.concat(pace).map(function (p) { return p.x; }), t0 = Math.min.apply(null, all), t1 = Math.max.apply(null, all);
-    function dots(list, color) { return list.map(function (p) { return { x: p.x, y: p.y, r: 3.2, color: color, tip: p.tip + (p.y > hi ? '<br><span class="faint">(off the chart)</span>' : ''), t: p.b.t, c: p.b.c }; }); }
-    chart(el, { h: 250, x0: t0, x1: t1, y0: lo, y1: hi, fmtY: pctAxis, ticksX: monthTicks(t0, t1),
-      lines: [{ pts: avg(hot), color: COL.best }, { pts: avg(pace), color: COL.counted }],
-      marks: dots(hot, 'rgba(180,124,255,.55)').concat(dots(pace, 'color-mix(in srgb, var(--lime) 55%, transparent)')), click: function (m) { go(m.t, m.c); } });
-    el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:var(--purple)"></i>Fastest lap vs alien hotlap (qualifying)</span><span><i style="background:var(--lime)"></i>' + paceLabel() + ' vs alien race pace</span><span class="faint">Dots = sessions, lines = average of the last 5 · click a dot for that track</span></div>');
+    drawProgress(pts, progSer === 'hot' ? 'fastest lap' : paceLabel().toLowerCase(), progSer === 'hot' ? 'alien hotlap' : 'alien race pace',
+      'How to read this: ' + (progSer === 'hot' ? 'your fastest lap in each session against the alien hotlap (qualifying pace)' : 'your ' + paceLabel().toLowerCase() + ' in each session against the alien race pace') + ', for tracks in the sheet. 0 % would be the alien time. The line is your average of the last 5 sessions, lower is faster.');
   }
 
   // ---------- one track ----------

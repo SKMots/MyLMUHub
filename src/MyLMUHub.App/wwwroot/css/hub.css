@@ -25,8 +25,8 @@ button, select, input { font:inherit; color:inherit; }
 /* header */
 .hdr { background:var(--card); border:1px solid var(--line); border-radius:12px; }
 .hdr-main { display:flex; align-items:center; gap:10px; padding:6px 12px; } .hdr-gap { flex:1; }
-.hdr-sub { padding:5px 12px 6px; border-top:1px solid var(--line); } .hdr-sub .seg { background:transparent; padding:0; gap:4px; }
-.hdr-sub .seg a.segl { padding:5px 12px; } .hdr-sub .seg a.segl:hover { background:var(--tile); } .hdr-sub .seg a.segl.on { background:var(--accent-tint); color:var(--accent-text); box-shadow:none; }
+.hdr-sub { padding:6px 12px 8px; border-top:1px solid var(--line); } .hdr-sub .seg { background:transparent; padding:0; gap:4px; }
+.hdr-sub .seg a.segl { padding:8px 18px; font-size:15px; } .hdr-sub .seg a.segl:hover { background:var(--tile); } .hdr-sub .seg a.segl.on { background:var(--accent-tint); color:var(--accent-text); box-shadow:none; }
 /* the header stays at the top while the page scrolls (the page colour above it hides what scrolls by) */
 .hdr { position:sticky; top:0; z-index:40; box-shadow:0 -8px 0 var(--bg), 0 6px 14px rgba(0,0,0,.25); }
 .brand { display:flex; align-items:center; gap:12px; }
@@ -259,6 +259,9 @@ tr.click:hover td { background:var(--tile); }
 .nav a { white-space:nowrap; } .rule { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }   /* the menu stays on one line */
 @media (max-width:1700px) { .nav { gap:2px; } .nav a { padding:8px 12px; } }   /* a narrower window: a little less room around the menu items */
 #topBar[hidden], #setClose[hidden], #keyDel[hidden] { display:none; }
+.clabel { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; margin-bottom:6px; }
+.how { color:var(--muted); font-size:12px; margin-top:8px; }
+.seg[hidden] { display:none; }
 .seg button:disabled { opacity:.4; cursor:default; }
 #ovMap svg path, #ovMap svg circle { vector-effect:non-scaling-stroke; } #ovMap svg { touch-action:none; user-select:none; }   /* map view zoom: lines keep their width */
 #ovReset[hidden] { display:none; }
