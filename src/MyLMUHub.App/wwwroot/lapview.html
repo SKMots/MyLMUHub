@@ -48,6 +48,16 @@
 <div class="wrap">
   <header id="hdr"></header>
 
+  <!-- no session picked (the Analyse tab): every session the app recorded laps in, newest first -->
+  <section class="card" id="recentCard" style="margin-top:14px" hidden>
+    <div class="clabel">Lap viewer</div>
+    <h2 id="recentTitle">Your recorded laps</h2>
+    <div class="sub" id="recentSub">Every lap you drive is saved with its line, speed, throttle and brake. Open a session to look at a lap and compare it with another.</div>
+    <div class="scroll"><table class="tbl" id="recent"></table></div>
+  </section>
+
+  <div id="viewer">
+
   <section class="card" style="margin-top:14px">
     <div class="lv-head">
       <div class="back" id="back" style="margin:0">&larr; Session</div>
@@ -113,6 +123,7 @@
       </div>
     </div>
   </section>
+  </div>
 </div>
 <script src="js/format.js"></script>
 <script src="js/pace-math.js"></script>

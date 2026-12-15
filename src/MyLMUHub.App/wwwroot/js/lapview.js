@@ -10,7 +10,7 @@
   'use strict';
   var P = root.MyLMUHub, F = P.format, U = P.potentialMath, V = P.lapView, H = P.hub, esc = H.esc;
   function $(id) { return document.getElementById(id); }
-  H.header('sessions');
+  H.header('lapview');
   var hash = {}, list = [], all = [], others = [], cache = {}, A = null, B = null, g = null, recA = null, turns = [], gaps = null, range = null, cur = 0, loadedKey = '', facts = null;
   // b: a session opens on its own (nothing to compare); live mode compares the latest lap with your fastest
 
@@ -55,7 +55,8 @@
   function load() {
     readHash();
     if (!H.inApp) { $('sub').textContent = 'Open this page in the app.'; return; }
-    if (!hash.f) { if (!hash.live) $('sub').textContent = 'Open a session with recorded laps on the Sessions page.'; return; }
+    $('recentCard').hidden = !!(hash.f || hash.live); $('viewer').hidden = !(hash.f || hash.live);
+    if (!hash.f) { if (!hash.live) recent(); return; }
     if (hash.f + '|' + hash.s + '|' + hash.a + '|' + hash.b === loadedKey && A) { view(); return; }
     Promise.all([H.json('api/laps?folder=' + encodeURIComponent(hash.f) + (hash.s ? '&session=' + encodeURIComponent(hash.s) : '')), H.json('api/laps?folder=' + encodeURIComponent(hash.f))]).then(function (r) {
       list = r[0] || []; all = r[1] || [];
@@ -69,6 +70,19 @@
         top(); view(); teamLaps();
       });
     }).catch(function (e) { $('sub').textContent = 'Could not read the laps: ' + e; });
+  }
+  // the Analyse tab without a session: the sessions the recorder saved laps in (api/laps?list=1: start, laps, valid, folder = track__car), newest first
+  function recent() {
+    var t = $('recent'); if (t._done) return; t._done = true;
+    H.json('api/laps?list=1').then(function (r) {
+      r = Array.isArray(r) ? r : [];
+      if (!r.length) { t.innerHTML = '<tbody><tr><td class="empty">No recorded laps yet. Drive with the app running (from v4) and every lap you finish shows up here.</td></tr></tbody>'; return; }
+      t.innerHTML = '<thead><tr><th>Date</th><th>Track</th><th>Car</th><th class="num">Laps</th><th class="num">Valid</th></tr></thead><tbody>' + r.map(function (x) {
+        var p = String(x.track).split('__'), car = (p[1] || '').replace(/-/g, ' ');
+        return '<tr class="click" data-h="' + esc(encodeURIComponent(x.track) + '&s=' + x.start) + '"><td>' + F.day(x.start) + ' <span class="faint">' + F.wallClock(x.start * 1000) + '</span></td><td>' + esc(p[0]) + '</td><td>' + esc(car) + '</td><td class="num">' + x.laps + '</td><td class="num">' + x.valid + '</td></tr>';
+      }).join('') + '</tbody>';
+      t.onclick = function (e) { var tr = e.target.closest('tr[data-h]'); if (tr) location.hash = 'f=' + tr.getAttribute('data-h'); };
+    }, function () { t.innerHTML = '<tbody><tr><td class="empty">Could not read the recorded laps.</td></tr></tbody>'; });
   }
   window.addEventListener('hashchange', load);
   if (/(^|[#&])live=1/.test(location.hash) && H.inApp) { livePoll(); setInterval(livePoll, 4000); }

@@ -28,10 +28,11 @@
   // with each page and a line on what it is for. Home = the logo; Settings = your name (top right).
   var GROUPS = [
     { id: 'drive', label: 'Drive', sub: 'Race Control', pages: [['rc', 'racecontrol.html', 'Race Control', 'The dashboard for your second screen: open it, views, theme, spectate, hotkeys']] },
-    { id: 'analyse', label: 'Analyse', sub: 'Sessions, pace, improve', pages: [
+    { id: 'analyse', label: 'Analyse', sub: 'Sessions, pace, laps', pages: [
       ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: open one for its laps (V4: and the laps the app recorded); hide, give to a guest or delete result files'],
       ['pace', 'pace.html', 'Race Pace', 'Your race pace and best lap on every track and car, and your level against the alien times'],
-      ['potential', 'potential.html', 'Improve', 'What to work on next: the tracks and turns where you lose the most']] },
+      ['potential', 'potential.html', 'Improve', 'What to work on next: the tracks and turns where you lose the most'],
+      ['lapview', 'lapview.html', 'Lap viewer', 'The laps the app recorded: speed, throttle, brake and line, turn by turn, against another lap']] },
     { id: 'plan', label: 'Plan', sub: 'Endurance plan, live', pages: [
       ['strategy', 'strategy.html', 'Endurance plan', 'Stints, virtual energy, tyres and drivers for an endurance race'],
       ['live', 'live.html', 'Live', 'The plan during the race: pit times on your clock, the energy target, damage']] },
