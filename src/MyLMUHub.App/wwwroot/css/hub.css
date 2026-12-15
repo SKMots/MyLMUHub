@@ -1,10 +1,10 @@
 /* My LMU Hub pages (R7, owner-approved look 2026-12-15, docs/REDESIGN-PLAN.md section 3 + the design-system artifact): calm dark blue-grey slate (default) + one light mode,
-   ONE bright accent blue (where you are / the one Main button), pill buttons with icon + word, a tab strip, cards with 12 px corners. No italics, no angled shapes, no animation.
-   Kept variable names: --lime = the accent FILL (blue), --lime-ink = text on it, --lime-dim = its tint; text in the accent colour uses --accent-text (readable on the cards).
+   ONE bright accent, ORANGE (owner 2026-12-15: the original My LMU Hub colour; where you are / the one Main button), pill buttons with icon + word, a tab strip, cards with 12 px corners. No italics, no angled shapes, no animation.
+   Kept variable names: --lime = the accent FILL (orange), --lime-ink = text on it, --lime-dim = its tint; text in the accent colour uses --accent-text (readable on the cards).
    The Race Control dashboard has its own theme system (theme.css / theme.js). */
 :root {
   --bg:#1B2130; --card:#232A3A; --tile:#2D3548; --tile2:#3A4560; --line:#364056; --text:#EDF1F7; --muted:#A6B0C3; --faint:#8D98AE;
-  --accent:#2F6FEB; --accent-hover:#3F7DF2; --accent-text:#8CB6FF; --accent-tint:#24375A; --on-accent:#FFFFFF;
+  --accent:#FF9F43; --accent-hover:#FFB067; --accent-text:#FFB366; --accent-tint:#3B3027; --on-accent:#1A0E00;
   --lime:var(--accent); --lime-ink:var(--on-accent); --lime-dim:var(--accent-tint);
   --purple:#B794FF; --green:#3FCB8B; --red:#F67F7F; --yellow:#F2B84B; --blue:#5AA9FF; --cyan:#35D0E3;
   --sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --mono:"Cascadia Mono","JetBrains Mono","Consolas",ui-monospace,monospace;
@@ -203,7 +203,7 @@ tr.click:hover td { background:var(--tile); }
 /* hub theme switch (Settings): Dark (default) or Light; the old Lime / Teal / Navy / Daylight themes are gone (R7) */
 .themeSel { padding:6px 10px; font-size:12px; }
 :root[data-hub-theme="light"] { --bg:#F2F4F8; --card:#FFFFFF; --tile:#E9EDF3; --tile2:#D7DCE5; --line:#D7DCE5; --text:#18202E; --muted:#4F5B70; --faint:#5F6B80;
-  --accent:#2563EB; --accent-hover:#1D55D6; --accent-text:#1D4ED8; --accent-tint:#E2EBFC; --on-accent:#FFFFFF;
+  --accent:#B85400; --accent-hover:#A04A00; --accent-text:#A34800; --accent-tint:#FFEBD6; --on-accent:#FFFFFF;
   --purple:#6D3FD0; --green:#167A4C; --red:#C53030; --yellow:#E2A800; --blue:#1F6FD1; --cyan:#0E8FA8; color-scheme:light; }
 [data-hub-theme="light"] .card, [data-hub-theme="light"] .hdr { box-shadow:0 1px 3px rgba(20,30,40,.06); }
 [data-hub-theme="light"] .pop { box-shadow:0 14px 40px rgba(20,30,40,.18); }
