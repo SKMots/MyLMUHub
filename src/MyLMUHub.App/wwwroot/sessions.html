@@ -21,7 +21,7 @@
   <!-- the list: every session of yours (result files + the one you drive now), newest first -->
   <section class="card" style="margin-top:14px" id="listCard">
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-      <h2>Sessions</h2><span class="faint" id="count">Reading your result files...</span>
+      <div><div class="clabel">Your sessions</div><h2>Every race, qualifying and practice</h2></div><span class="faint" id="count">Reading your result files...</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px">
       <span class="seg" id="segCls"></span>
@@ -39,8 +39,9 @@
     </div>
     <div class="sub" id="dSub"></div>
     <div class="tiles" id="dTiles"></div>
-    <div class="muted" style="margin:14px 0 8px;font-size:12px">Laps</div>
-    <div id="lapChart"></div>
+    <div class="clabel" style="margin-top:16px">Laps</div>
+    <h2 id="lapTitle">Laps</h2>
+    <div id="lapChart" style="margin-top:8px"></div>
     <div class="scroll" style="margin-top:14px;max-height:520px"><table class="tbl" id="lapTbl"></table></div>
     <div class="actions" id="dActions"></div>
     <div class="faint" id="dRec" style="margin-top:8px"></div>

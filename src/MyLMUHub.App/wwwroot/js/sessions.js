@@ -95,16 +95,18 @@
   function colour(l) { return l.why === '' ? (l.wet ? COL.wet : COL.counted) : (l.why === 'slow' ? COL.slow : (l.why === 'pit' || l.why === 'out' ? COL.pit : COL.dim)); }
   function lapChart(a) {
     var el = $('lapChart'), ls = a.laps.filter(function (l) { return l.t; });
-    if (!ls.length) { el.innerHTML = '<div class="empty">No timed laps.</div>'; return; }
+    if (!ls.length) { $('lapTitle').textContent = 'Laps'; el.innerHTML = '<div class="empty">No timed laps.</div>'; return; }
     var counted = ls.filter(function (l) { return !l.why; }).map(function (l) { return l.t; }), med = M.median(counted.length ? counted : ls.map(function (l) { return l.t; }));
     var lo = Math.min.apply(null, ls.map(function (l) { return l.t; })), y0 = lo - Math.max(1, (med - lo) * 1.5), y1 = med * 1.08;
+    var nc = ls.filter(function (l) { return !l.why; }).length, bl = ls.reduce(function (m, l) { return l.t < m.t ? l : m; });
+    $('lapTitle').textContent = nc + ' of ' + ls.length + ' laps count, your best was lap ' + bl.n + ' (' + F.lap(bl.t) + ')';
     H.chart(el, { h: 240, x0: ls[0].n - 0.5, x1: ls[ls.length - 1].n + 0.5, y0: y0, y1: y1, fmtY: F.lap,
       ticksX: ls.filter(function (l, i) { return i % Math.max(1, Math.ceil(ls.length / 12)) === 0; }).map(function (l) { return [l.n, 'L' + l.n]; }),
       marks: ls.map(function (l) {
         return { kind: 'bar', x: l.n, y: l.t, color: colour(l), tip: '<b>Lap ' + l.n + '</b> <span class="mono">' + F.lap(l.t) + '</span>' + (l.t > y1 ? ' <span class="faint">(off the chart)</span>' : '') +
           '<br>S1 ' + F.sector(l.s[0]) + ' · S2 ' + F.sector(l.s[1]) + ' · S3 ' + F.sector(l.s[2]) + '<br>' + (l.wet ? 'wet tyres · ' : '') + WHY[l.why] + (l.pos ? '<br>P' + l.pos + ' overall' : '') };
       }) });
-    el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:var(--lime)"></i>Counted</span><span><i style="background:var(--blue)"></i>Counted (wet)</span><span><i style="background:#7E8084"></i>Pit / out lap</span><span><i style="background:var(--red)"></i>Too slow (left out)</span></div>');
+    el.insertAdjacentHTML('beforeend', '<div class="how">How to read this: one bar per lap, a shorter bar is a faster lap. Only the counted laps make up the pace.</div><div class="legend"><span><i style="background:var(--lime)"></i>Counted</span><span><i style="background:var(--blue)"></i>Counted (wet)</span><span><i style="background:#7E8084"></i>Pit / out lap</span><span><i style="background:var(--red)"></i>Too slow (left out)</span></div>');
   }
   function lapTable(a) {
     var best = null; a.laps.forEach(function (l) { if (l.t && l.why !== 'pit' && l.why !== 'out' && (!best || l.t < best)) best = l.t; });
