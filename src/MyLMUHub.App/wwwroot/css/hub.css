@@ -127,6 +127,7 @@ tr.click:hover td { background:var(--tile); }
 /* home */
 .feature { display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; }
 .feature .art { position:absolute; right:16px; top:14px; width:44px; opacity:.9; pointer-events:none; }
+.feature .clabel { margin-bottom:-6px; }
 .feature p { margin:0; color:var(--muted); line-height:1.5; max-width:560px; }
 .feature .go { margin-top:auto; display:flex; gap:10px; align-items:center; }
 
