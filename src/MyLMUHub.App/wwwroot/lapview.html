@@ -94,7 +94,7 @@
   </div>
 
   <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;min-height:38px">
       <h2 id="lowTitle">Turns</h2><button class="btn" id="whole" style="display:none">Whole lap</button>
     </div>
     <div class="chips" id="chips" style="margin:8px 0 12px"></div>
@@ -128,9 +128,12 @@
   <!-- leaderboard: the laps of other drivers on this track (team-mates, lap files; the online board comes later) + your fastest; a click lays that lap over lap A -->
   <aside class="lb" id="lb" hidden>
     <div class="lb-h"><div><div class="clabel">Leaderboard</div><b id="lbTitle">This track</b></div><button class="btn quiet" id="lbX" title="close">&times;</button></div>
+    <div class="bar" style="margin:0 0 10px"><span class="seg" id="lbCars"><button data-v="all" class="on">All cars</button><button data-v="car">This car</button></span></div>
     <div class="lb-sum" id="lbSum"></div>
+    <div id="lbTargets"></div>
+    <div class="lb-tip" id="lbTip" hidden></div>
     <div id="lbList"></div>
-    <div class="faint" style="font-size:12px;margin-top:10px">Laps of team-mates and lap files you opened. The online leaderboard comes with the online service.</div>
+    <div class="faint" style="font-size:12px;margin-top:10px" id="lbNote"></div>
   </aside>
 </div>
 <script src="js/format.js"></script>

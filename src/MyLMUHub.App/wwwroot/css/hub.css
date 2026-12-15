@@ -321,11 +321,16 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .wn-vh { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; } .wn-vh b { font-size:16px; } .wn-vh span { color:var(--muted); font-size:13px; }
 .wn-v ul { margin:6px 0 0; padding-left:18px; color:var(--text); line-height:1.5; } .wn-v li { margin:4px 0; }
 .wn-f { padding:12px 22px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; }
-/* lap viewer leaderboard drawer (lapview.js): the fastest laps on this track, a click lays one over lap A */
-.lb { position:fixed; right:14px; top:124px; bottom:14px; width:340px; overflow:auto; z-index:45; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 14px 16px; box-shadow:0 14px 40px rgba(0,0,0,.45); }
+/* lap viewer leaderboard drawer (lapview.js): summary, targets, a tip, the list; a click lays a lap over lap A */
+.lb { position:fixed; right:14px; top:124px; bottom:14px; width:360px; overflow:auto; z-index:45; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 14px 16px; box-shadow:0 14px 40px rgba(0,0,0,.45); }
 .lb[hidden] { display:none; } .lb-h { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; } .lb-h b { font-size:16px; }
-.lb-sum { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; } .lb-sum .v small { font-size:12px; color:var(--muted); font-weight:400; }
-.lb-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; background:var(--tile); margin-bottom:4px; } .lb-row:hover { background:var(--tile2); }
-.lb-row > b { width:24px; color:var(--muted); font-variant-numeric:tabular-nums; } .lb-row > span { flex:1; min-width:0; display:flex; flex-direction:column; } .lb-row i { font-style:normal; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lb-row small { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lb-row em { font-style:normal; font-family:var(--mono); }
-.lb-row.me { box-shadow:inset 0 0 0 1px var(--accent); } .lb-row.on { background:var(--accent-tint); }
+.lb-sum { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .lb-sum .v { font-size:20px; }
+.lb-tg { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; cursor:pointer; background:var(--tile); margin-bottom:4px; font-weight:600; } .lb-tg:hover { background:var(--tile2); }
+.lb-tg i { font-style:normal; width:26px; font-size:12px; } .lb-tg span { flex:1; } .lb-tg b { font-family:var(--mono); } .lb-tg em { font-style:normal; font-family:var(--mono); min-width:78px; text-align:right; }
+.lb-tg.up i, .lb-tg.up b { color:var(--green); } .lb-tg.mid i, .lb-tg.mid b { color:var(--yellow); } .lb-tg.top i, .lb-tg.top b { color:var(--purple); }
+.lb-tip { background:var(--accent-tint); border-radius:10px; padding:12px 14px; margin:10px 0; line-height:1.45; font-size:13px; } .lb-tip .clabel { color:var(--accent-text); }
+.lb-row { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; cursor:pointer; background:var(--tile); margin-bottom:4px; } .lb-row:hover { background:var(--tile2); }
+.lb-row > b { width:24px; color:var(--muted); font-variant-numeric:tabular-nums; } .lb-row > u { text-decoration:none; width:26px; height:26px; border-radius:50%; background:var(--tile2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.lb-row > span { flex:1; min-width:0; display:flex; flex-direction:column; } .lb-row i { font-style:normal; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lb-row small { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lb-row em { font-style:normal; font-family:var(--mono); display:flex; flex-direction:column; align-items:flex-end; }
+.lb-row.first > b { color:var(--yellow); } .lb-row.me { box-shadow:inset 0 0 0 1px var(--accent); } .lb-row.on { background:var(--accent-tint); }
