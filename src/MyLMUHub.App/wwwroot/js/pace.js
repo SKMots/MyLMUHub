@@ -84,7 +84,8 @@
   function ratio(t, base) { return t > 0 && base > 0 ? t / base : null; }
   function paceRatio(c) { return c.ref && c.c.dry.clean >= 5 ? ratio(c.c.dry.pace, c.ref.race[0]) : null; }   // old-only classes / cars too: shown, marked OLD
   function hotRatio(c) { return c.ref ? ratio(c.c.dry.best, c.ref.hot) : null; }
-  function catChip(r) { var k = R.category(r); return k ? '<span class="chip" style="background:' + k.color + ';color:#111">' + esc(k.name.toUpperCase()) + '</span>' : ''; }   // the sheet's colours
+  function catColor(k) { return 'var(--cat' + k.index + ')'; }                          // the sheet's colours, one set per hub theme (hub.css --cat0..5)
+  function catChip(r) { var k = R.category(r); return k ? '<span class="chip" style="background:' + catColor(k) + ';color:var(--cat-ink)">' + esc(k.name.toUpperCase()) + '</span>' : ''; }
 
   function render() {
     if (!data) return;
@@ -93,7 +94,7 @@
       if (hit) cls = clsOf(hit);
     }
     markOld(); classButtons();
-    $('lvlSub').textContent = clsName(cls) + ': race pace compared with the alien times of the LMU laptimes sheet.';
+    $('lvlSub').textContent = clsName(cls) + ': how far you are behind the fastest drivers (the "alien" times of the LMU laptimes sheet). Lower is better.';
     var n = data.sessions.length, laps = 0; data.sessions.forEach(function (s) { laps += s.laps.length; });
     $('srcLine').innerHTML = data.error ? '<span class="red">' + esc(data.error) + '</span>' :
       F.count(n) + ' sessions · ' + F.count(laps) + ' laps as <b>' + esc((data.names || []).join(', ') || 'nobody yet: click your name top right') + '</b>';
@@ -146,14 +147,17 @@
     var pr = [], hr = [], used = 0;
     tracks.forEach(function (t) { t.classes.forEach(function (c) { if (c.old) return; var p = paceRatio(c), b = hotRatio(c); if (p) { pr.push(p); used++; } if (b) hr.push(b); }); });   // old versions never count
     var avg = M.mean(pr), k = R.category(avg), avgQ = M.mean(hr), q = R.category(avgQ);
-    $('lvlPace').textContent = F.pctOver(avg); $('lvlCat').textContent = k ? k.name : '--'; $('lvlCat').style.color = k ? k.color : '';
-    $('lvlHot').textContent = F.pctOver(avgQ); $('lvlCatQ').textContent = q ? q.name : '--'; $('lvlCatQ').style.color = q ? q.color : '';
+    $('lvlPace').textContent = F.pctOver(avg); $('lvlCat').textContent = k ? k.name : '--'; $('lvlCat').style.color = k ? catColor(k) : '';
+    $('lvlHot').textContent = F.pctOver(avgQ); $('lvlCatQ').textContent = q ? q.name : '--'; $('lvlCatQ').style.color = q ? catColor(q) : '';
     $('lvlNh').textContent = hr.length; $('lvlN').textContent = used; $('lvlN2').textContent = used === 1 ? 'track / class with a pace' : 'tracks / classes with a pace';
-    // the sheet's scale in its colours; RACE / QUALI under the category you are in
+    // the scale: each step = its name, how far behind the alien time it is, what it means in words; "Your race pace" / "Your qualifying" under the step you are in
+    var HINT = ['The fastest drivers', 'Close to the top', 'A solid pace', 'Middle of the field', 'Behind the field', 'Far off the pace'];
+    function range(i) { var up = (R.BANDS[i][1] - 1) * 100, lo = i ? (R.BANDS[i - 1][1] - 1) * 100 : 0; return !i ? 'up to +' + up.toFixed(1) + ' %' : up === Infinity ? 'over +' + lo.toFixed(1) + ' %' : '+' + lo.toFixed(1) + ' to +' + up.toFixed(1) + ' %'; }
     $('lvlScale').innerHTML = R.BANDS.map(function (b, i) {
-      var tags = (k && k.index === i ? '<i class="tag">RACE</i>' : '') + (q && q.index === i ? '<i class="tag q">QUALI</i>' : '');
-      return '<div style="--c:' + b[2] + '" class="' + (tags ? 'on' : '') + '"><b>' + esc(b[0]) + '</b>' + ['~100%', '101%', '102-103%', '104-105%', '106%', '107%+'][i] + '<span class="tags">' + tags + '</span></div>';
+      var tags = (k && k.index === i ? '<i class="tag">Your race pace</i>' : '') + (q && q.index === i ? '<i class="tag q">Your qualifying</i>' : '');
+      return '<div style="--c:var(--cat' + i + ')" class="' + (tags ? 'on' : '') + '"><b>' + esc(b[0]) + '</b><span class="rng">' + range(i) + '</span><span class="hint">' + HINT[i] + '</span><span class="tags">' + tags + '</span></div>';
     }).join('');
+    $('lvlTitle').textContent = k ? 'Your ' + paceLabel().toLowerCase() + ' level is ' + k.name + ': ' + Math.abs((avg - 1) * 100).toFixed(1) + ' % ' + (avg >= 1 ? 'behind' : 'ahead of') + ' the alien race pace' : 'Your level';
     $('lvlFoot').innerHTML = 'Reference: <a class="limec" href="#" id="sheetLink">Ohne Speed\'s LMU laptimes sheet</a>' + (refInfo ? ' (' + (refInfo.source === 'app' ? 'copy in the app' : 'downloaded ' + F.day(Date.parse(refInfo.date) / 1000)) + ')' : ' (not loaded)') +
       '. The sheet\'s categories assume you are consistent. ' + paceLabel() + ' from ' + typesText() + (period ? ', last ' + (period === 90 ? '3' : '12') + ' months' : '') +
       '. Only sessions on the sheet\'s game version for that track and class count (mostly ' + (current ? current.toFixed(1) : '1.4') + '+); older ones are left out' + (ver === 'all' ? ' (shown, marked OLD)' : '') + '.';
@@ -179,9 +183,10 @@
   wire('chipSer', function (v) { progSer = v; });
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   // pts = [{ x: time, y: % over the reference }] oldest first; what = 'race pace' / 'fastest lap'; ref = 'alien time' / 'class best'
-  function drawProgress(pts, what, ref, how) {
-    var el = $('progressChart'), ti = $('progTitle'); $('progSub').textContent = how;
-    if (pts.length < 2) { ti.textContent = 'Speed progress'; el.innerHTML = '<div class="empty">Not enough sessions in this period' + (progMode === 'alien' ? ' on tracks in the sheet' : '') + '.</div>'; return; }
+  function drawProgress(pts, what, ref, how, id) {
+    id = id || { c: 'progressChart', t: 'progTitle', s: 'progSub', empty: 'Not enough sessions in this period' + (progMode === 'alien' ? ' on tracks in the sheet' : '') + '.', title: 'Speed progress' };
+    var el = $(id.c), ti = $(id.t); $(id.s).textContent = how;
+    if (pts.length < 2) { ti.textContent = id.title; el.innerHTML = '<div class="empty">' + id.empty + '</div>'; return; }
     var ys = pts.map(function (p) { return p.y; }).sort(function (a, b) { return a - b; }), top = Math.max(1, Math.min(15, ys[Math.floor(ys.length * 0.95)] * 1.15)), bottom = Math.min(0, ys[0]);
     var avg = pts.map(function (p, i) { var w = pts.slice(Math.max(0, i - 4), i + 1); return [p.x, M.mean(w.map(function (q) { return Math.min(q.y, top); }))]; });
     var now = avg[avg.length - 1][1], t0 = pts[0].x, t1 = pts[pts.length - 1].x, n = Math.min(5, pts.length - 1);
@@ -235,40 +240,35 @@
   }
   function tile(k, v, n, cls) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v ' + (cls || '') + '">' + esc(v) + '</div><div class="n">' + esc(n || '') + '</div></div>'; }
 
-  // progress on this track: per session your best lap vs the alien hotlap and your pace vs the alien race pace (of that session's class); without a reference vs the class best
+  // progress on this track (R7): the same clean line as the overview, for this track only: race pace or fastest lap vs the alien times; a track without a reference: fastest lap vs the class best
+  var tSer = 'pace', tG = null;
+  wire('tChipSer', function (v) { tSer = v; if (tG) trackChart(tG); });
   function trackChart(g) {
-    var marks = [], pace = [], vals = [], withRef = g.classes.some(function (c) { return c.ref; });
+    tG = g; var withRef = g.classes.some(function (c) { return c.ref; }), pts = [], hot = tSer === 'hot' || !withRef;
+    $('tChipSer').hidden = !withRef;
     g.sessions.forEach(function (s) {
       if (s.old) return;                                                                                         // old game versions: not compared
-      var a = M.session(s, slow), d = a.dry, rf = refFor(g.sheet, s['class']);
-      var b = rf && rf.hot ? ratio(d.best, rf.hot) : (withRef ? null : ratio(d.best, s.classBest)), p = rf && d.clean >= 3 ? ratio(d.pace, rf.race[0]) : null;
-      var t = '<b>' + F.day(s.time) + '</b> · ' + esc(s.type) + '<br>' + esc(s.car) + '<br>Best <span class="mono purple">' + F.lap(d.best) + '</span> ' + F.pctOver(b) +
-        (p ? '<br>Pace <span class="mono">' + F.lap(d.pace) + '</span> ' + F.pctOver(p) + ' · ' + R.category(p).name : '');
-      if (b) { marks.push({ x: s.time, y: (b - 1) * 100, r: 4, color: COL.best, tip: t, c: s.car }); vals.push((b - 1) * 100); }
-      if (p) { marks.push({ x: s.time, y: (p - 1) * 100, r: 4.5, color: COL.counted, tip: t, c: s.car }); pace.push([s.time, (p - 1) * 100]); vals.push((p - 1) * 100); }
+      var d = M.session(s, slow).dry, rf = refFor(g.sheet, s['class']), r = hot ? (rf && rf.hot ? ratio(d.best, rf.hot) : (withRef ? null : ratio(d.best, s.classBest))) : (rf && d.clean >= 3 ? ratio(d.pace, rf.race[0]) : null);
+      if (r) pts.push({ x: s.time, y: (r - 1) * 100 });
     });
-    $('tProgSub').textContent = withRef ? 'Each session: your best lap vs the alien hotlap (purple) and your pace vs the alien race pace (lime), in %. Lower is better.' :
-      'This track is not in the reference sheet: your best lap vs the fastest lap of your class in each session.';
-    var el = $('tChart');
-    if (!marks.length) { el.innerHTML = '<div class="empty">No laps to compare in this period.</div>'; return; }
-    vals.sort(function (a, b) { return a - b; });
-    var t0 = g.sessions[0].time, t1 = g.sessions[g.sessions.length - 1].time, lo = Math.min(0, vals[0]), hi = Math.max(1, Math.min(vals[vals.length - 1], vals[Math.floor(vals.length * 0.95)] * 1.2));
-    chart(el, { h: 250, x0: t0 - 1, x1: t1 + 1, y0: lo, y1: hi, fmtY: pctAxis, ticksX: monthTicks(t0, t1), lines: [{ pts: pace, color: COL.counted }], marks: marks, click: function (mk) { go(g.key, mk.c); } });
-    el.insertAdjacentHTML('beforeend', '<div class="legend"><span><i style="background:var(--purple)"></i>Best lap</span>' + (withRef ? '<span><i style="background:var(--lime)"></i>Pace</span>' : '') + '<span class="faint">Click a session for its car</span></div>');
+    drawProgress(pts, hot ? 'fastest lap' : paceLabel().toLowerCase(), !withRef ? 'class best' : hot ? 'alien hotlap' : 'alien race pace',
+      withRef ? 'How to read this: each session on this track against the ' + (hot ? 'alien hotlap' : 'alien race pace') + '. 0 % would be the alien time. The line is your average of the last 5 sessions, lower is faster.'
+              : 'This track is not in the reference sheet: your fastest lap in each session against the fastest lap of your class. 0 % = you were the fastest. Lower is faster.',
+      { c: 'tChart', t: 'tProgTitle', s: 'tProgSub', empty: 'Not enough sessions on this track to draw a line yet.', title: 'Speed progress on this track' });
   }
 
   // the sheet's times for this track (the classes you drove), with the column your pace falls in marked
   function refTable(g) {
-    var H_ = ['Hotlap', '100%', '101%', '102%', '103%', '104%', '105%', '106%', '107%'], h = '<thead><tr><th>Class</th>' + H_.map(function (x, i) { return '<th class="num"' + (i ? ' style="color:' + R.COLUMN_COLORS[i - 1] + '"' : '') + '>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var H_ = ['Hotlap', '100%', '101%', '102%', '103%', '104%', '105%', '106%', '107%'], h = '<thead><tr><th>Class</th>' + H_.map(function (x, i) { return '<th class="num"' + (i ? ' style="color:var(--col' + (i - 1) + ')' + '"' : '') + '>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
     var any = false;
     g.classes.forEach(function (c) {
       if (!c.ref) return; any = true;
       var pr = paceRatio(c), col = pr ? Math.max(0, Math.min(7, Math.round((pr - 1) * 100))) : -1;
       h += '<tr><td><b>' + esc(R.className(c.key)) + '</b><span class="two">' + esc(c.ref.car) + (c.ref.patch ? ' · times for game ' + c.ref.patch.toFixed(1) + '+' : '') + '</span></td><td class="num purple">' + F.lap(c.ref.hot) + '</td>' +
-        c.ref.race.map(function (t, i) { var cc = R.COLUMN_COLORS[i]; return '<td class="num" style="' + (i === col ? 'background:' + cc + ';color:#111;font-weight:800' : 'color:' + cc) + '">' + F.lap(t) + '</td>'; }).join('') + '</tr>';
+        c.ref.race.map(function (t, i) { var cc = 'var(--col' + i + ')'; return '<td class="num" style="' + (i === col ? 'background:' + cc + ';color:var(--cat-ink);font-weight:800' : 'color:' + cc) + '">' + F.lap(t) + '</td>'; }).join('') + '</tr>';
       h += '<tr><td class="faint">You</td><td class="num">' + F.lap(c.c.dry.best) + '</td><td colspan="8" class="muted">' + (pr ? paceLabel() + ' ' + F.lap(c.c.dry.pace) + ' = ' + F.pctOver(pr) + ' · ' + R.category(pr).name : 'not enough counted laps for a pace') + '</td></tr>';
     });
-    h += '<tr><td colspan="10" class="faint">~100% Alien · 101% Competitive · 102-103% Good · 104-105% Midpack · 106% Tail-ender · 107% Offline (race pace, if consistent)</td></tr>';
+    h += '<tr><td colspan="10" class="faint">Race pace, if you are consistent: ~100 % Alien · 101 % Competitive · 102-103 % Good · 104-105 % Midpack · 106 % Tail-ender · 107 % or more Offline</td></tr>';
     $('refTbl').innerHTML = any ? h + '</tbody>' : '<tbody><tr><td class="empty">This track is not in the reference sheet.</td></tr></tbody>';
   }
 

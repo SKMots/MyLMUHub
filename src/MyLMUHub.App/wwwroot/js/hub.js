@@ -54,7 +54,7 @@
 
   // ---------- "?" explanations (owner 2026-11-17): a label with data-h="key" gets a small ? button; a click shows what the term means, in plain words ----------
   var HELP = {
-    level: ['Your level', 'Your average clean race lap against the alien race pace of the LMU laptimes sheet, on the same track in the same class. +1.9 % means 1.9 % slower than the aliens. The sheet calls ~100 % Alien, 101 % Competitive, 102-103 % Good, 104-105 % Midpack, 106 % Tail-ender, 107 % or more Offline.'],
+    level: ['Your level', 'Your average clean race lap against the alien race pace of the LMU laptimes sheet, on the same track in the same class. +1.9 % means 1.9 % slower than the aliens. The steps: Alien (up to +0.5 %), Competitive (up to +1.5 %), Good (up to +3.5 %), Midpack (up to +5.5 %), Tail-ender (up to +6.5 %), Offline (more). The sheet assumes you are consistent.'],
     hot: ['Qualifying level', 'Your fastest lap against the alien hotlap of the sheet (their qualifying time), on the same track and class.'],
     ve: ['Virtual energy (VE)', 'The game\'s energy limit for Hypercars, LMP2 and GT3 in endurance races: the percentage you may use per stint. 3.85 % a lap means about 26 laps before you have to stop. Using less a lap (lifting earlier, saving) makes the stint longer but each lap a little slower.'],
     stint: ['Stint', 'The laps between two pit stops, usually with one driver. A stint ends with the in-lap and the next one begins with the out-lap.'],

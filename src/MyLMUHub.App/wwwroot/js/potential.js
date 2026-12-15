@@ -62,7 +62,7 @@
     list.forEach(function (g) {
       var kc = R.category(g.ratio), better = g.gain !== null && g.gain <= 0, alone = g.gain === null;
       h += '<tr class="click" data-href="' + esc(trackLink(g.course, g.layout)) + '"><td>' + esc((labels[tkey(g.course, g.layout)] || {}).name || g.track) + '</td><td>' + esc(g.cls) +
-        '</td><td class="num">' + F.lap(g.pace) + '</td><td class="num" style="color:' + (kc ? kc.color : '') + '">' + F.pctOver(g.ratio) + '</td><td class="num">' + F.pctOver(g.recentRatio) +
+        '</td><td class="num">' + F.lap(g.pace) + '</td><td class="num" style="color:' + (kc ? 'var(--cat' + kc.index + ')' : '') + '">' + F.pctOver(g.ratio) + '</td><td class="num">' + F.pctOver(g.recentRatio) +
         '</td><td class="num ' + (alone ? '' : better ? 'green' : 'red') + '" title="your ' + esc(g.cls) + ' level: ' + F.pctOver(g.level) + '">' + (alone ? '<span class="faint">only track of this class</span>' : better ? 'at or above' : F.pctPts(g.gain)) + '</td><td class="num">' + (better || alone ? '' : F.plusSec(g.gainSec) + ' s') +
         '</td><td>' + F.day(g.last) + ' <span class="faint">(' + g.days + ' d)</span></td><td>' + (g.stale && !better && !alone ? '<span class="chip pit" title="not driven in 30 days: probably behind because you improved since">STALE</span>' : '') + '</td></tr>';
     });

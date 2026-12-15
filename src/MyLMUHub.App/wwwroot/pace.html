@@ -33,11 +33,12 @@
   <div id="ov">
     <div class="grid" style="grid-template-columns:minmax(340px,1fr) minmax(0,2.2fr)">
       <section class="card">
-        <h2>Your level</h2>
-        <div class="sub" id="lvlSub">Race pace compared with the alien times of the LMU laptimes sheet.</div>
+        <div class="clabel">Your level</div>
+        <h2 id="lvlTitle">Your level</h2>
+        <div class="sub" id="lvlSub">How far you are behind the fastest drivers (the "alien" times of the LMU laptimes sheet). Lower is better.</div>
         <div class="tiles">
-          <div class="tile"><div class="k" data-h="level">Race pace <span class="faint">vs the alien race pace</span></div><div class="big mono" id="lvlPace" style="font-style:normal">--</div><div class="big" id="lvlCat" style="font-size:24px">--</div></div>
-          <div class="tile"><div class="k" data-h="hot">Qualifying (fastest lap) <span class="faint">vs the alien hotlap</span></div><div class="big mono purple" id="lvlHot" style="font-style:normal">--</div><div class="big" id="lvlCatQ" style="font-size:24px">--</div></div>
+          <div class="tile"><div class="k" data-h="level">Your race pace</div><div class="big mono" id="lvlPace" style="font-style:normal">--</div><div class="big" id="lvlCat" style="font-size:24px">--</div></div>
+          <div class="tile"><div class="k" data-h="hot">Your qualifying (fastest lap)</div><div class="big mono purple" id="lvlHot" style="font-style:normal">--</div><div class="big" id="lvlCatQ" style="font-size:24px">--</div></div>
         </div>
         <div class="scale" id="lvlScale"></div>
         <div class="tiles" style="margin-top:12px">
@@ -79,9 +80,11 @@
     </section>
     <div class="grid">
       <section class="card">
-        <h2>Speed progress on this track</h2>
-        <div class="sub" id="tProgSub"></div>
+        <div class="clabel">Speed progress on this track</div>
+        <h2 id="tProgTitle">Speed progress on this track</h2>
+        <div class="bar" style="margin:10px 0 6px"><span class="seg" id="tChipSer"><button data-v="pace" class="on">Race pace</button><button data-v="hot">Fastest lap</button></span></div>
         <div id="tChart"></div>
+        <div class="how" id="tProgSub"></div>
       </section>
       <section class="card">
         <h2>Alien reference</h2>

@@ -7,6 +7,9 @@
   --accent:#FF9F43; --accent-hover:#FFB067; --accent-text:#FFB366; --accent-tint:#3B3027; --on-accent:#1A0E00;
   --lime:var(--accent); --lime-ink:var(--on-accent); --lime-dim:var(--accent-tint);
   --purple:#B794FF; --green:#3FCB8B; --red:#F67F7F; --yellow:#F2B84B; --blue:#5AA9FF; --cyan:#35D0E3;
+  /* Race Pace levels (the sheet's colours): --cat0..5 = Alien .. Offline, --col0..7 = the 100 % .. 107 % columns; --cat-ink = text on a filled one */
+  --cat0:#FFFFFF; --cat1:#8AB4F8; --cat2:#93D07E; --cat3:#FFD966; --cat4:#EA8A8A; --cat5:#D7705C; --cat-ink:#111111;
+  --col0:#FFFFFF; --col1:#8AB4F8; --col2:#7FC4D0; --col3:#93D07E; --col4:#FFD966; --col5:#F6B26B; --col6:#EA8A8A; --col7:#D7705C;
   --sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --mono:"Cascadia Mono","JetBrains Mono","Consolas",ui-monospace,monospace;
 }
 * { box-sizing:border-box; }
@@ -157,13 +160,14 @@ tr.click:hover td { background:var(--tile); }
 .pop-row { display:flex; align-items:center; gap:10px; padding:7px 10px; background:var(--tile); border-radius:8px; cursor:pointer; }
 .pop-row input { accent-color:var(--lime); width:16px; height:16px; margin:0; } .pop-row span { flex:1; } .pop-row small { color:var(--faint); }
 .pop .input { min-width:0; width:100%; }
-/* category scale (Race Pace) */
-.scale { display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; margin-top:10px; }
-.scale div { background:var(--tile); border-top:3px solid var(--c, var(--line)); padding:8px 6px 7px; text-align:center; font-size:11px; color:var(--muted); }
-.scale div b { display:block; font-size:12px; color:var(--c, var(--text)); margin-bottom:2px; }
-.scale div.on { background:var(--c); color:#111; } .scale div.on b { color:#111; }
-.scale .tags { display:flex; gap:3px; justify-content:center; margin-top:4px; min-height:15px; }
-.scale .tag { font-style:normal; font-size:9px; font-weight:800; padding:1px 5px; background:#111; color:var(--accent-text); letter-spacing:.04em; } .scale .tag.q { color:var(--purple); }
+/* level scale (Race Pace): six steps, each with its name, how far behind the alien time, a word on what it means; the step you are in is filled */
+.scale { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:6px; margin-top:12px; }
+.scale div { display:flex; flex-direction:column; gap:3px; background:var(--tile); border-top:4px solid var(--c, var(--line)); border-radius:6px; padding:10px 10px 9px; font-size:12px; color:var(--muted); }
+.scale div b { font-size:14px; color:var(--c, var(--text)); }
+.scale .rng { font-variant-numeric:tabular-nums; color:var(--text); font-weight:600; } .scale .hint { font-size:12px; }
+.scale div.on { background:var(--c); color:var(--cat-ink); } .scale div.on b, .scale div.on .rng { color:var(--cat-ink); }
+.scale .tags { display:flex; flex-direction:column; gap:3px; margin-top:4px; min-height:16px; }
+.scale .tag { font-style:normal; font-size:11px; font-weight:700; padding:2px 7px; border-radius:4px; background:var(--bg); color:var(--text); text-align:center; } .scale .tag.q { color:var(--purple); }
 .back { color:var(--muted); font-weight:600; cursor:pointer; } .back:hover { color:var(--accent-text); }
 
 /* strategy planner */
@@ -204,15 +208,14 @@ tr.click:hover td { background:var(--tile); }
 .themeSel { padding:6px 10px; font-size:12px; }
 :root[data-hub-theme="light"] { --bg:#F2F4F8; --card:#FFFFFF; --tile:#E9EDF3; --tile2:#D7DCE5; --line:#D7DCE5; --text:#18202E; --muted:#4F5B70; --faint:#5F6B80;
   --accent:#B85400; --accent-hover:#A04A00; --accent-text:#A34800; --accent-tint:#FFEBD6; --on-accent:#FFFFFF;
+  --cat0:#1F2A44; --cat1:#1D5FD0; --cat2:#1F7A3A; --cat3:#8A6100; --cat4:#C0392B; --cat5:#8B2E1F; --cat-ink:#FFFFFF;
+  --col0:#1F2A44; --col1:#1D5FD0; --col2:#0E7C8A; --col3:#1F7A3A; --col4:#8A6100; --col5:#B45309; --col6:#C0392B; --col7:#8B2E1F;
   --purple:#6D3FD0; --green:#167A4C; --red:#C53030; --yellow:#E2A800; --blue:#1F6FD1; --cyan:#0E8FA8; color-scheme:light; }
 [data-hub-theme="light"] .card, [data-hub-theme="light"] .hdr { box-shadow:0 1px 3px rgba(20,30,40,.06); }
 [data-hub-theme="light"] .pop { box-shadow:0 14px 40px rgba(20,30,40,.18); }
 [data-hub-theme="light"] .tip { box-shadow:0 6px 18px rgba(20,30,40,.15); }
-[data-hub-theme="light"] .scale .tag { background:#18202E; }
 [data-hub-theme="light"] .warnbox { background:rgba(197,48,48,.08); }
 [data-hub-theme="light"] .chip { box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
-/* the reference sheet's own colours (white = Alien, light blue, yellow ...) are made for a dark page: outlined so they read on white */
-[data-hub-theme="light"] #lvlCat, [data-hub-theme="light"] #lvlCatQ, [data-hub-theme="light"] .scale div b { -webkit-text-stroke:.7px rgba(0,0,0,.55); }
 
 @media (max-width: 900px) { .hdr-main { flex-wrap:wrap; } .rule { display:none; } }
 
