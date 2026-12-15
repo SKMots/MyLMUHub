@@ -31,6 +31,8 @@ public sealed class TeamClient
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(12) };
     readonly PaceService pace;
     string url = "", key = "";
+    /// <summary>Online is on (OnlineClient): offline = no call to the team server either.</summary>
+    public Func<bool> IsOnline { get; set; } = () => true;
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public TeamClient(PaceService pace, string dir = null)                                 // dir: a test's own folder (else %AppData%\MyLMUHub)
@@ -58,7 +60,7 @@ public sealed class TeamClient
     {
         var k = key.Length == 0 ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser));
         opts.Url = url; opts.Key = k;
-        Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, JsonSerializer.Serialize(opts));
+        SafeFile.WriteAllText(file, JsonSerializer.Serialize(opts));
     }
 
     /// <summary>"https://lmuhub.example.com" as typed -> its base address; null = not a server address the app will talk to.</summary>
@@ -74,7 +76,7 @@ public sealed class TeamClient
 
     async Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null, bool withKey = true)
     {
-        if (url.Length == 0) return (409, "{\"error\":\"not connected\"}");
+        if (url.Length == 0 || !IsOnline()) return (409, "{\"error\":\"not connected\"}");
         var req = new HttpRequestMessage(m, url + path);
         if (withKey && key.Length > 0) req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
         if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body, Web), Encoding.UTF8, "application/json");
@@ -102,7 +104,7 @@ public sealed class TeamClient
         {
             case "status":
             {
-                if (url.Length == 0) return (200, "{\"connected\":false}");
+                if (url.Length == 0 || !IsOnline()) return (200, "{\"connected\":false,\"liveShare\":\"" + LiveShare + "\"}");
                 var (hc, hb) = await Call(HttpMethod.Get, "/api/v1/health", withKey: false);
                 var h = Parse(hb); bool setup = h?["setup"] is JsonValue sv && sv.TryGetValue<bool>(out var su) && su;
                 if (key.Length == 0) return (200, JsonSerializer.Serialize(new { connected = true, url, reachable = hc == 200, setup, member = false, liveShare = LiveShare, myStats = opts.MyStats }));
@@ -137,7 +139,7 @@ public sealed class TeamClient
             case "removeLogo": return team > 0 ? await Call(HttpMethod.Delete, $"/api/v1/teams/{team}/logo") : (400, "{}");
             case "logo":
             {
-                if (team <= 0 || url.Length == 0) return (400, "{}");
+                if (team <= 0 || url.Length == 0 || !IsOnline()) return (400, "{}");
                 try
                 {
                     var req = new HttpRequestMessage(HttpMethod.Get, url + $"/api/v1/teams/{team}/logo");

@@ -38,7 +38,7 @@
       // not connected / no team yet: a pointer to Settings (where you connect, join or make a team)
       var noTeam = !member || !(s.me.teams || []).length;
       show('noTeamCard', noTeam); show('chips', member);
-      $('noTeamText').textContent = !s.connected ? 'Not connected to a team server yet. Connect in Settings, then join your team with its invite code.'
+      $('noTeamText').textContent = !s.connected ? 'No team here yet. Teams need Online (the button at the top, next to your name); making and joining teams on the new online service comes in the next update.'
         : !s.reachable ? 'The team server (' + s.url.replace(/^https:\/\//, '') + ') cannot be reached right now.'
         : !member ? (s.setup ? 'This server is not set up yet: do it in Settings.' : 'Join your team in Settings, with its invite code.')
         : s.me.admin ? 'You are in no team yet: make one in Settings.' : 'You are in no team yet: join one in Settings, with its invite code.';

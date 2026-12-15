@@ -17,13 +17,66 @@
       menuHtml(active) + '<span class="hdr-gap"></span>' +
       '<div class="rule" id="liveRule">offline</div>' +
       '<span class="upd" id="upd">' + (remembered('pw-ver') ? '<span class="faint">' + esc(remembered('pw-ver')) + '</span>' : '') + '</span>' +
+      '<button class="dsc" id="dsc" type="button" title="Help and community on Discord" aria-label="Help and community on Discord"><svg viewBox="0 0 24 24" aria-hidden="true">' + DISCORD + '</svg></button>' +
       // guest mode: switched on Settings; here only a badge while it is on (owner 2026-11-16: a cleaner header)
       '<a class="btn lime" id="guestBtn" href="settings.html#guest" hidden></a>' +
       // your name: the Settings page (driver names, team server, phone, theme; owner 2026-11-16: one place instead of popups and lists in the header)
+      // Online (B3): dot + Offline / Online; a click opens the small pop-up (onlinePop). Only on the PC the app runs on.
+      (inApp && here ? '<button class="onl' + (remembered('pw-online') ? ' on' : '') + '" id="onl" type="button">' + (remembered('pw-online') ? 'Online' : 'Offline') + '</button>' : '') +
       '<a class="who' + (active === 'settings' ? ' on' : '') + '" id="who" href="settings.html" title="Settings: your names, team server, phone, theme"><span>' + esc(remembered('pw-who') ? remembered('pw-who').trim().charAt(0).toUpperCase() : '?') + '</span><em>' + esc(remembered('pw-who') || 'Your names') + '</em></a></div>' + subNavHtml(active);
     guestState();
-    if (inApp && here) update();                                                          // the update button: only on the PC the app runs on
+    if (inApp && here) { update(); onlineState(); document.getElementById('onl').onclick = onlinePop; }   // the update button + Online: only on the PC the app runs on
+    document.getElementById('dsc').onclick = function () { if (inApp && here) onlineApi('community'); else root.open(COMMUNITY, '_blank'); };
   }
+  // ---------- Online (OnlineClient.cs; owner 2026-12-15: in the top bar next to your name). Offline = the app makes no call to the online service. ----------
+  var COMMUNITY = 'https://discord.gg/56QSkJaJvt';
+  var DISCORD = '<path d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15 15 0 0 0-5.4 0l-.5-1a16.5 16.5 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.8 16.7a16.6 16.6 0 0 0 5 2.5l1.1-1.7-1.7-.8.4-.3a11.8 11.8 0 0 0 10.8 0l.4.3-1.7.8 1.1 1.7a16.6 16.6 0 0 0 5-2.5c.5-4.3-.8-8-2.9-11.4ZM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>';
+  function onlineApi(op, body) {
+    return fetch('api/online?op=' + encodeURIComponent(op), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((j && j.error) || ('error ' + r.status)); return j; }); });
+  }
+  var onlineNow = null, onlineWait = null;
+  // the pill (and anyone listening, e.g. Settings) gets the state; while the browser login runs: asked again every 2 s (local only)
+  function onlineState(s) {
+    (s ? Promise.resolve(s) : onlineApi('status')).then(function (s) {
+      onlineNow = s; try { localStorage.setItem('pw-online', s.online ? (s.name || '1') : ''); } catch (e) {}
+      var b = document.getElementById('onl'); if (b) { b.className = 'onl' + (s.online ? ' on' : ''); b.textContent = s.online ? 'Online' : 'Offline'; b.title = s.online ? 'Online as ' + (s.name || '?') : 'Offline: the app sends nothing'; }
+      document.dispatchEvent(new CustomEvent('pw-online', { detail: s }));
+      if (onlinePopEl) drawPop();
+      clearTimeout(onlineWait); if (s.waiting) onlineWait = setTimeout(function () { onlineState(); }, 2000);
+    }, function () {});
+  }
+  var SENDS = ['Your display name and this PC\'s name (your list of devices)', 'Your race pace per track and car, to your teams', 'Your fastest laps, to your teams and the public leaderboard (change in Settings)', 'While you drive: your car\'s numbers, live to your teams'];
+  var onlinePopEl = null;
+  function onlinePopClose() { if (onlinePopEl) { onlinePopEl.remove(); onlinePopEl = null; } }
+  function drawPop() {
+    var s = onlineNow || {}, p = onlinePopEl;
+    p.innerHTML = s.online
+      ? '<b>Online as ' + esc(s.name || '?') + '</b><span>Your teams, live sharing and the leaderboard are on.</span><div class="row2"><a class="btn" href="settings.html#online">Online settings</a><button class="btn" data-o="logout">Log out</button></div>'
+      : s.waiting
+      ? '<b>Waiting for Discord</b><span>Your browser opened: log in with Discord there and confirm this PC. This closes by itself when it is done.</span><div class="row2"><button class="btn" data-o="cancel">Cancel</button></div>'
+      : '<b>Go online</b><span>Share with your teams, see their pace and live races, and join the leaderboard. Online, the app sends:</span><ul>' + SENDS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+        '<span>Offline, it sends nothing.' + (s.note ? ' <b style="font-size:inherit;color:var(--red)">' + esc(s.note === 'expired' ? 'The last login timed out: try again.' : s.note) + '</b>' : '') + '</span>' +
+        '<div class="row2"><button class="btn lime" data-o="login">Log in with Discord</button></div>';
+  }
+  function onlinePop(e) {
+    if (e) e.stopPropagation();
+    if (onlinePopEl) { onlinePopClose(); return; }
+    var b = document.getElementById('onl'); onlinePopEl = document.createElement('div'); onlinePopEl.className = 'qpop'; onlinePopEl.setAttribute('role', 'dialog');
+    drawPop(); document.body.appendChild(onlinePopEl);
+    var r = b.getBoundingClientRect(), w = Math.min(380, innerWidth - 24);
+    onlinePopEl.style.width = w + 'px'; onlinePopEl.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; onlinePopEl.style.top = (r.bottom + scrollY + 8) + 'px';
+    onlinePopEl.onclick = function (ev) {
+      var o = ev.target.closest('[data-o]'); if (!o) return; ev.stopPropagation();
+      var op = o.getAttribute('data-o');
+      if (op === 'logout' && !confirm('Log out? This PC goes offline and sends nothing until you log in again.')) return;
+      onlineApi(op).then(function (s) { onlineState(s); if (op === 'logout') onlinePopClose(); }, function (err) { alert(err.message); });
+    };
+    onlineState();
+  }
+  document.addEventListener('click', function (e) { if (onlinePopEl && !onlinePopEl.contains(e.target) && e.target.id !== 'onl') onlinePopClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') onlinePopClose(); });
+  root.addEventListener('focus', function () { if (inApp && here && document.getElementById('onl')) onlineState(); });   // back from the browser (Discord)
   // ---------- the menu (owner 2026-11-17: easier to find things): grouped by what you do. A group is a pill that opens its first page; its pages are the tab strip under the pills
   // with each page and a line on what it is for. Home = the logo; Settings = your name (top right).
   var GROUPS = [
@@ -301,5 +354,5 @@
     svg.onmouseleave = hideTip;
     svg.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k !== null && o.click) o.click(o.marks[k]); };
   }
-  P.hub = { loaded: loaded, helpWire: helpWire, esc: esc, json: json, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
+  P.hub = { online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
 })(typeof window !== 'undefined' ? window : globalThis);

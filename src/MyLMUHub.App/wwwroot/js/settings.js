@@ -1,6 +1,5 @@
 // Hub page "Settings" (owner 2026-11-16: "move it to user settings, the app is getting cluttered"): opened from your name in the header. Your driver names and
-// results folder (was the popup under your name), the team server (connect, set up, join, your name in the teams, make a team, disconnect: was on the Team
-// tab), your phone (pairing code, Discord, log out phones) and the hub theme (was a list in the header).
+// results folder, Online (B3: Discord login, your name, sharing switches, your devices; replaced the old team server + phone cards) and the hub theme.
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, H = P.hub, esc = H.esc;
@@ -35,60 +34,41 @@
       .then(function () { $('addName').value = ''; info('Saved.'); H.setWho(list[0]); document.dispatchEvent(new CustomEvent('pw-names')); loadNames(); }, function () { info('Not saved.', true); });
   };
 
-  // ---------- the team server ----------
-  var st = null;
-  function loadServer() {
-    if (!H.inApp) { $('srvState').textContent = 'Open the hub in the app.'; return; }
-    api('status').then(function (s) {
-      st = s; var member = !!(s.connected && s.member && s.me), url = s.connected ? s.url.replace(/^https:\/\//, '') : '';
-      $('srvState').innerHTML = !s.connected ? 'Not connected. A team server shares races, race pace and live races with your team.'
-        : !s.reachable ? '<span class="state bad">Cannot be reached</span> · ' + esc(url)
-        : member ? '<span class="state ok">Connected</span> · ' + esc(url) + ' · ' + (s.me.teams || []).length + ((s.me.teams || []).length === 1 ? ' team' : ' teams') + (s.me.admin ? ' · you own this server' : '')
-        : '<span class="state">Connected</span> · ' + esc(url) + ' · ' + (s.setup ? 'not set up yet' : 'not in a team yet');
-      show('connectBox', !s.connected); show('setupBox', s.connected && !s.member && s.setup); show('joinBox', s.connected && !s.member && !s.setup); show('memberBox', member);
-      $('joinNameField').hidden = false; $('joinSub').textContent = 'Join a team with the invite code from its owner. A code works once.';
-      show('phoneCard', member);
-      if (!member) return;
-      if (document.activeElement !== $('nameIn')) $('nameIn').value = s.me.name || '';
-      show('adminBox', !!s.me.admin); $('liveSel').value = s.liveShare || 'all'; $('myStatsChk').checked = s.myStats !== false;
-      $('siteUrl').textContent = url.replace(/^team\./, '');
-      $('discordBtn').textContent = s.me.discord ? 'Discord: ' + s.me.discord + ' (unlink)' : 'Link my Discord';
-      $('phoneInfo').textContent = s.me.phones ? s.me.phones + (s.me.phones === 1 ? ' phone logged in' : ' phones logged in') : 'No phone logged in.';
-    }, function (e) { $('srvState').textContent = e.message; });
+  // ---------- Online (OnlineClient.cs, hub.js onlineState): log in / out, your name, sharing switches, your devices ----------
+  var SENDS = ['Your display name and this PC\'s name (your list of devices)', 'Your race pace per track and car, to your teams (switch below)', 'Your fastest valid laps, to your teams and the public leaderboard (switch below)', 'While you drive: your car\'s numbers, live to your teams (switch below)'];
+  $('sendsList').innerHTML = SENDS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+  var wasOnline = null;
+  function onlineShow(s) {
+    show('offBox', !s.online); show('onBox', s.online);
+    $('onState').innerHTML = s.online ? '<span class="state ok">Online</span> as ' + esc(s.name || '?')
+      : s.waiting ? 'Waiting for Discord: log in in your browser and confirm this PC.'
+      : 'Offline: the app sends nothing to the online service.' + (s.note ? ' <span class="state bad">' + esc(s.note === 'expired' ? 'The last login timed out: try again.' : s.note) + '</span>' : '');
+    $('loginBtn').disabled = !!s.waiting; $('cancelBtn').style.display = s.waiting ? '' : 'none';   // .btn's display beats [hidden]
+    $('sharePaceChk').checked = s.sharePace !== false; $('sharePublicChk').checked = s.sharePublic !== false;
+    if (s.online && document.activeElement !== $('nameIn')) $('nameIn').value = s.name || '';
+    if (s.online && wasOnline !== true) { devices(); H.online('me').then(function () { H.onlineState(); }, function () {}); api('status').then(function (t) { $('liveSel').value = t.liveShare || 'all'; }, function () {}); }
+    wasOnline = !!s.online;
   }
-  $('connectBtn').onclick = function () { info('Connecting...'); api('connect', { url: $('urlIn').value }).then(function () { info(''); loadServer(); }, function (e) { info(e.message, true); }); };
-  $('setupBtn').onclick = function () { if (!fullName('setupName')) { $('setupName').focus(); return; } api('setup', { setupKey: $('setupIn').value, name: $('setupName').value }).then(function () { info('Done: you own this server. Make your first team below.'); loadServer(); }, function (e) { info(e.message, true); }); };
-  // one word only ("Sam"): ask once; the team finds you by the name the game shows (race results, the strategy plan's drivers)
-  function fullName(id) {
-    var n = $(id).value.trim(); if (!n || /\s/.test(n)) return true;
-    return confirm('Only "' + n + '"? Your team finds you by the name the game shows: your first and last name (e.g. "' + n + ' Lastname").\n\nOK = use "' + n + '" anyway, Cancel = add your last name.');
+  document.addEventListener('pw-online', function (e) { onlineShow(e.detail); });
+  function devices() {
+    H.online('devices').then(function (list) {
+      $('devList').innerHTML = (list || []).map(function (d) {
+        return '<div class="row" style="align-items:center;margin-top:4px"><span style="flex:1">' + esc(d.label || d.kind) + (d.current ? ' <b>(this PC)</b>' : '') +
+          ' <span class="faint">· last seen ' + esc(String(d.lastSeen || '').slice(0, 10)) + '</span></span>' + (d.current ? '' : '<button class="btn" data-dev="' + d.id + '">Sign out</button>') + '</div>';
+      }).join('') || 'None.';
+    }, function (e) { $('devList').textContent = e.message; H.onlineState(); });
   }
-  $('joinBtn').onclick = function () { if (!$('joinNameField').hidden && !fullName('joinName')) { $('joinName').focus(); return; } api('join', { code: $('codeIn').value, name: $('joinName').value }).then(function () { $('codeIn').value = ''; info('Welcome to the team: see the Team tab.'); loadServer(); }, function (e) { info(e.message, true); }); };
-  $('joinMoreBtn').onclick = function () { show('joinBox', true); $('joinNameField').hidden = true; $('joinSub').textContent = 'Another team: its invite code.'; $('codeIn').focus(); };
-  $('nameBtn').onclick = function () { api('rename', { name: $('nameIn').value }).then(function () { info('Saved.'); loadServer(); }, function (e) { info(e.message, true); }); };
-  $('newTeamBtn').onclick = function () { api('createTeam', { name: $('newTeamIn').value }).then(function () { $('newTeamIn').value = ''; info('Team made: invite the others on the Team tab (Members).'); loadServer(); }, function (e) { info(e.message, true); }); };
+  $('devList').onclick = function (e) {
+    var b = e.target.closest('[data-dev]'); if (!b || !confirm('Sign out this device? It goes offline and needs a new Discord login.')) return;
+    H.online('deviceOut', { id: +b.getAttribute('data-dev') }).then(devices, function (err) { info(err.message, true); });
+  };
+  $('loginBtn').onclick = function () { H.online('login').then(H.onlineState, function (e) { info(e.message, true); }); };
+  $('cancelBtn').onclick = function () { H.online('cancel').then(H.onlineState); };
+  $('logoutBtn').onclick = function () { if (confirm('Log out? This PC goes offline and sends nothing until you log in again.')) H.online('logout').then(H.onlineState, function (e) { info(e.message, true); }); };
+  $('nameBtn').onclick = function () { H.online('name', { name: $('nameIn').value }).then(function () { info('Saved.'); H.onlineState(); }, function (e) { info(e.message, true); }); };
+  $('sharePaceChk').onchange = $('sharePublicChk').onchange = function () { H.online('share', { pace: $('sharePaceChk').checked, public: $('sharePublicChk').checked }).then(function () { info('Saved.'); }, function (e) { info(e.message, true); }); };
   $('liveSel').onchange = function () { api('liveShare', { value: this.value }).then(function (r) { info(r.value === 'off' ? 'Your live sessions are not shared.' : 'Saved.'); }, function (e) { info(e.message, true); }); };
-  $('myStatsChk').onchange = function () {
-    var on = this.checked;
-    api('myStats', { value: on }).then(function () { try { localStorage.removeItem('pw-my-pace'); } catch (e) {} info(on ? 'Saved: your stats go up the next time a hub page reads your results.' : 'Your stats were taken off the server.'); }, function (e) { info(e.message, true); });
-  };
-  $('discBtn').onclick = function () { if (confirm('Disconnect from this server? You need a new invite code to come back (your teams keep you as a member).')) api('disconnect').then(loadServer); };
-
-  // ---------- your phone ----------
-  var pairTimer = null;
-  $('pairBtn').onclick = function () {
-    api('pair').then(function (r) {
-      clearInterval(pairTimer); var left = r.seconds || 120;
-      $('pairOut').innerHTML = '<div class="codebox">' + esc(r.code) + '</div><div class="faint" id="pairLeft"></div>';
-      var tick = function () { if (left <= 0) { clearInterval(pairTimer); $('pairOut').innerHTML = '<div class="faint">The code expired. Make a new one.</div>'; return; } $('pairLeft').textContent = 'On your phone: ' + $('siteUrl').textContent + ' > Log in > type this code. Works once, ' + left + ' s left.'; left--; };
-      tick(); pairTimer = setInterval(tick, 1000);
-    }, function (e) { info(e.message, true); });
-  };
-  $('discordBtn').onclick = function () {
-    if (st && st.me && st.me.discord) { if (confirm('Unlink your Discord account (' + st.me.discord + ')? Phones that logged in stay logged in.')) api('discordUnlink').then(loadServer); return; }
-    api('discordLink').then(function () { info('Your browser opened Discord: confirm there, then come back here.'); setTimeout(loadServer, 15000); }, function (e) { info(e.message, true); });
-  };
-  $('phonesOutBtn').onclick = function () { if (confirm('Log out every phone and browser that is logged in?')) api('logoutPhones').then(function (r) { info((r.ended || 0) + ' logged out.'); loadServer(); }, function (e) { info(e.message, true); }); };
+  if (!H.inApp) $('onState').textContent = 'Open the hub in the app.';
 
   // ---------- hub theme ----------
   function themes() {
@@ -129,6 +109,5 @@
   // ---------- guest mode (hub.js: the same panel the header had) ----------
   H.guestPanel($('guestBox'));
 
-  loadNames(); loadServer(); themes();
-  root.addEventListener('focus', loadServer);                                              // back from the browser (Discord): show the link
+  loadNames(); themes();
 })(typeof window !== 'undefined' ? window : globalThis);

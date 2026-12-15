@@ -54,6 +54,8 @@ public sealed class DashServer : IDisposable
     public string HotkeyStatusPath { get; set; }
     /// <summary>The Team page's actions (TeamClient.Do: op, JSON body -> code, JSON).</summary>
     public Func<string, string, Task<(int, string)>> Team { get; set; }
+    /// <summary>The Online pill + Settings card actions (OnlineClient.Do), the same rules as Team.</summary>
+    public Func<string, string, Task<(int, string)>> Online { get; set; }
     /// <summary>/api/stints?file= GET: your car's whole race in that results file (PaceService.CarLaps), 404 = none.</summary>
     public Func<string, object> CarLaps { get; set; }
     /// <summary>/api/race-live GET: the session now, the followed car and its race so far (DataPump.RaceLive).</summary>
@@ -245,14 +247,14 @@ public sealed class DashServer : IDisposable
                 string n = ctx.Request.QueryString["name"], j = n == null ? JsonSerializer.Serialize(TrackStore.Names()) : TrackStore.Load(n);
                 await Send(ctx, j == null ? 404 : 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(j ?? "{}")); return;
             }
-            if (path == "/api/team" && Team != null)
+            if ((path == "/api/team" && Team != null) || (path == "/api/online" && Online != null))
             {
                 // only this PC, only POST with the page's own header (a web page elsewhere cannot send it without the app's say-so), a small body
                 if (!here || ctx.Request.HttpMethod != "POST" || ctx.Request.Headers["X-MLH"] != "1") { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("no")); return; }
                 if (ctx.Request.ContentLength64 > 64 * 1024) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
                 string body; using (var rd = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) body = await rd.ReadToEndAsync();
                 if (body.Length > 64 * 1024) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
-                var (code, json) = await Team(ctx.Request.QueryString["op"] ?? "", body);
+                var (code, json) = await (path == "/api/team" ? Team : Online)(ctx.Request.QueryString["op"] ?? "", body);
                 await Send(ctx, code, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json)); return;
             }
             if (path == "/api/segments" && SegmentLine != null && ctx.Request.QueryString["line"] is string ln)

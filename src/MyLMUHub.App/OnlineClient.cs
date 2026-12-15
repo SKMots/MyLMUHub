@@ -1,0 +1,166 @@
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MyLMUHub.Core;
+
+namespace MyLMUHub.App;
+
+/// <summary>Online (REDESIGN-PLAN 9, step B3): log in with Discord through the system browser, keep the device key, the sharing switches. Online = this PC has
+/// a device key; offline (the default) = no key and NO call to the service at all. The key never reaches a page: it lives in %AppData%\MyLMUHub\online.json,
+/// encrypted for your Windows account (DPAPI), written through a temp file (SafeFile). The pages ask for actions by name (/api/online?op=..., DashServer:
+/// this PC only, with the page's own header).</summary>
+public sealed class OnlineClient
+{
+    public const string Server = "https://staging.mylmuhub.com";   // shortcut: staging until B12 go-live, then https://app.mylmuhub.com
+    public const string Community = "https://discord.gg/56QSkJaJvt";   // the community Discord (built in: works offline)
+
+    sealed class Saved
+    {
+        public string Key { get; set; } = "";              // DPAPI, base64
+        public string Name { get; set; } = "";             // your display name, for the top bar without a call
+        public bool SharePace { get; set; } = true;        // share my race pace with my teams (stored; used from B5)
+        public bool SharePublic { get; set; } = true;      // my fastest laps on the public leaderboard (ONLINE-SERVICE-PLAN 14.4: on by default; used from B7)
+    }
+    Saved opts = new();
+    string key = "";
+    readonly string file;
+    readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(12) };
+    static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    volatile string note = "";                              // the login: "waiting" (browser open), "expired", or why it failed
+    CancellationTokenSource login;
+
+    public bool IsOnline => key.Length > 0;
+
+    public OnlineClient(string dir = null)
+    {
+        file = Path.Combine(dir ?? AppPaths.Dir, "online.json");
+        try
+        {
+            if (File.Exists(file))
+            {
+                opts = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file)) ?? new Saved();
+                key = opts.Key.Length == 0 ? "" : Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(opts.Key), null, DataProtectionScope.CurrentUser));
+            }
+        }
+        catch (Exception) { key = ""; }                                                       // unreadable (another Windows user, a broken file): offline
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub");
+    }
+
+    readonly object gate = new();
+    void Save()
+    {
+        lock (gate)
+        {
+            opts.Key = key.Length == 0 ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser));
+            try { SafeFile.WriteAllText(file, JsonSerializer.Serialize(opts)); } catch (Exception) { }
+        }
+    }
+    void Forget() { key = ""; opts.Name = ""; Save(); }
+
+    async Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null)
+    {
+        if (key.Length == 0) return (409, "{\"error\":\"not online\"}");                     // offline: nothing leaves this PC
+        var req = new HttpRequestMessage(m, Server + path);
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+        if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body, Web), Encoding.UTF8, "application/json");
+        try
+        {
+            using var res = await http.SendAsync(req);
+            var text = await res.Content.ReadAsStringAsync();
+            if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) Forget();          // signed out elsewhere (Your devices, the website): offline here too
+            if (text.Length > 1_000_000) return (502, "{\"error\":\"answer too big\"}");
+            return ((int)res.StatusCode, text.Length == 0 ? "{}" : text);
+        }
+        catch (Exception) { return (502, "{\"error\":\"cannot reach the online service\"}"); }
+    }
+
+    static JsonNode Parse(string body) { try { return JsonNode.Parse(body); } catch (Exception) { return null; } }
+    static string S(JsonNode n, string k) => n?[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    static bool? B(JsonNode n, string k) => n?[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+    static void Open(string url) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+
+    string Status() => JsonSerializer.Serialize(new { online = IsOnline, name = opts.Name, waiting = note == "waiting", note = note == "waiting" ? "" : note,
+        sharePace = opts.SharePace, sharePublic = opts.SharePublic, community = Community });
+
+    /// <summary>One action of a page. body = the page's JSON (small). -> (HTTP code, JSON for the page)</summary>
+    public async Task<(int, string)> Do(string op, string body)
+    {
+        var b = Parse(string.IsNullOrEmpty(body) ? "{}" : body) ?? new JsonObject();
+        switch (op)
+        {
+            case "status": return (200, Status());                                           // local only: drawn on every page, so never a call
+            case "community":
+                try { Open(Community); return (200, "{\"ok\":true}"); } catch (Exception) { return (500, "{\"error\":\"could not open the browser\"}"); }
+            case "login":
+            {
+                if (IsOnline) return (200, Status());
+                login?.Cancel(); login = new CancellationTokenSource();
+                string secret = OnlineLogin.NewSecret();
+                try { Open(OnlineLogin.BrowserUrl(Server, secret, Environment.MachineName)); }
+                catch (Exception) { return (500, "{\"error\":\"could not open the browser\"}"); }
+                note = "waiting"; _ = Poll(secret, login.Token);
+                return (200, Status());
+            }
+            case "cancel": login?.Cancel(); note = ""; return (200, Status());
+            case "logout":
+            {
+                if (IsOnline) await Call(HttpMethod.Post, "/api/v2/logout", new { });          // revoke this device's key on the server; offline here whatever it answers
+                Forget(); return (200, Status());
+            }
+            case "me":
+            {
+                var r = await Call(HttpMethod.Get, "/api/v2/me");
+                var n = r.Code == 200 ? S(Parse(r.Body), "name") : null; if (n != null && n != opts.Name) { opts.Name = n; Save(); }
+                return r;
+            }
+            case "name":
+            {
+                var r = await Call(HttpMethod.Post, "/api/v2/me/name", new { name = S(b, "name") });
+                if (r.Code == 200) await Do("me", null);                                       // the name as the server keeps it
+                return r;
+            }
+            case "devices": return await Call(HttpMethod.Get, "/api/v2/devices");
+            case "deviceOut":
+            {
+                long id = b["id"] is JsonValue v && v.TryGetValue<long>(out var l) ? l : 0;
+                return id > 0 ? await Call(HttpMethod.Delete, "/api/v2/devices/" + id) : (400, "{}");
+            }
+            case "share":
+            {
+                if (B(b, "pace") is bool p) opts.SharePace = p;
+                if (B(b, "public") is bool pub) opts.SharePublic = pub;
+                Save(); return (200, Status());
+            }
+            default: return (404, "{\"error\":\"unknown action\"}");
+        }
+    }
+
+    /// <summary>Every 2 s: is the browser login done? 202 = not yet, 200 = { key, name } (once), 404 = expired / unknown. Gives up after 5 minutes like the server.</summary>
+    async Task Poll(string secret, CancellationToken stop)
+    {
+        var until = DateTime.UtcNow.AddMinutes(5.5);
+        while (!stop.IsCancellationRequested && DateTime.UtcNow < until)
+        {
+            try { await Task.Delay(2000, stop); } catch (TaskCanceledException) { return; }
+            try
+            {
+                using var res = await http.PostAsync(Server + "/api/v2/auth/app/poll", new StringContent(JsonSerializer.Serialize(new { secret }), Encoding.UTF8, "application/json"), stop);
+                int code = (int)res.StatusCode;
+                if (code == 202 || code == 429) continue;
+                if (code == 404) { note = "expired"; return; }
+                if (code != 200) continue;                                                     // a hiccup on the way: ask again
+                var j = Parse(await res.Content.ReadAsStringAsync(stop));
+                var k = S(j, "key");
+                if (k == null || !k.StartsWith("mlh2_", StringComparison.Ordinal) || k.Length > 200) { note = "unexpected answer from the server"; return; }
+                if (stop.IsCancellationRequested) return;
+                key = k; opts.Name = S(j, "name") ?? ""; Save(); note = ""; return;
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception) { }                                                              // no network for a moment: ask again
+        }
+        if (!stop.IsCancellationRequested) note = "expired";
+    }
+}

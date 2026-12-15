@@ -86,6 +86,13 @@ tr.click:hover td { background:var(--tile); }
 .who { max-width:220px; } .who em { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .who { display:flex; align-items:center; gap:8px; padding:5px 12px 5px 5px; border:1px solid var(--line); border-radius:999px; font-weight:600; font-size:13px; background:transparent; cursor:pointer; }
 .who:hover { border-color:var(--lime); } .who em { font-style:normal; }
+/* Online pill (B3): dot + word next to your name; the Discord icon button next to the version */
+.onl { display:flex; align-items:center; gap:7px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); font:inherit; font-weight:600; font-size:13px; cursor:pointer; }
+.onl::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--faint); }
+.onl.on { color:var(--text); } .onl.on::before { background:var(--green); } .onl:hover { border-color:var(--lime); }
+.dsc { display:grid; place-items:center; width:30px; height:30px; padding:0; border:0; border-radius:8px; background:none; color:var(--faint); cursor:pointer; }
+.dsc:hover { color:var(--text); background:var(--tile); } .dsc svg { width:18px; height:18px; fill:currentColor; }
+.qpop ul { margin:0; padding-left:18px; color:var(--muted); } .qpop .row2 { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; } .qpop .row2 .btn { align-self:auto; }
 .who span { width:26px; height:26px; border-radius:50%; background:var(--lime); color:var(--lime-ink); display:grid; place-items:center; font-weight:800; font-size:12px; }
 
 /* cards */
