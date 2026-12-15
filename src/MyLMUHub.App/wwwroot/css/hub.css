@@ -154,7 +154,7 @@ tr.click:hover td { background:var(--tile); }
 .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
 
 /* name panel (header) */
-.pop { position:fixed; top:86px; right:max(20px, calc((100vw - 1560px) / 2 + 20px)); width:400px; max-height:calc(100vh - 110px); overflow:auto; z-index:20; background:var(--card);
+.pop { position:fixed; top:124px; right:max(20px, calc((100vw - 1560px) / 2 + 20px)); width:400px; max-height:calc(100vh - 148px); overflow:auto; z-index:45; background:var(--card);
   border:1px solid var(--line); border-radius:12px; padding:16px 18px; box-shadow:0 14px 40px rgba(0,0,0,.6); }
 .pop-h { font-weight:700; font-size:15px; margin-bottom:6px; }
 .pop-list { display:flex; flex-direction:column; gap:4px; }
@@ -321,3 +321,11 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .wn-vh { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; } .wn-vh b { font-size:16px; } .wn-vh span { color:var(--muted); font-size:13px; }
 .wn-v ul { margin:6px 0 0; padding-left:18px; color:var(--text); line-height:1.5; } .wn-v li { margin:4px 0; }
 .wn-f { padding:12px 22px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; }
+/* lap viewer leaderboard drawer (lapview.js): the fastest laps on this track, a click lays one over lap A */
+.lb { position:fixed; right:14px; top:124px; bottom:14px; width:340px; overflow:auto; z-index:45; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 14px 16px; box-shadow:0 14px 40px rgba(0,0,0,.45); }
+.lb[hidden] { display:none; } .lb-h { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; } .lb-h b { font-size:16px; }
+.lb-sum { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; } .lb-sum .v small { font-size:12px; color:var(--muted); font-weight:400; }
+.lb-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; background:var(--tile); margin-bottom:4px; } .lb-row:hover { background:var(--tile2); }
+.lb-row > b { width:24px; color:var(--muted); font-variant-numeric:tabular-nums; } .lb-row > span { flex:1; min-width:0; display:flex; flex-direction:column; } .lb-row i { font-style:normal; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lb-row small { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lb-row em { font-style:normal; font-family:var(--mono); }
+.lb-row.me { box-shadow:inset 0 0 0 1px var(--accent); } .lb-row.on { background:var(--accent-tint); }

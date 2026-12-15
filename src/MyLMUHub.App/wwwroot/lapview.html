@@ -66,6 +66,7 @@
       <span class="seg" id="views"><button data-v="lap" class="on">Whole lap</button><button data-v="turn">Turn by turn</button></span>
       <button class="btn" id="cmpBtn" title="pick a lap to compare with">Compare with: <b id="cmpName" style="color:var(--lvB)">nothing</b> &#9662;</button>
       <div class="pop" id="cmpPop" hidden><div class="pop-h">Compare with</div><div class="pop-list" id="cmpList"></div></div>
+      <button class="btn" id="lbBtn" title="the fastest laps on this track: pick one to lay over yours">Leaderboard</button>
       <button class="btn" id="export" title="save lap A as a file on your desktop, to send to a friend">Save lap as file</button>
       <input type="file" id="importFile" accept=".lmulap,.gz" hidden>
     </div>
@@ -124,6 +125,13 @@
     </div>
   </section>
   </div>
+  <!-- leaderboard: the laps of other drivers on this track (team-mates, lap files; the online board comes later) + your fastest; a click lays that lap over lap A -->
+  <aside class="lb" id="lb" hidden>
+    <div class="lb-h"><div><div class="clabel">Leaderboard</div><b id="lbTitle">This track</b></div><button class="btn quiet" id="lbX" title="close">&times;</button></div>
+    <div class="lb-sum" id="lbSum"></div>
+    <div id="lbList"></div>
+    <div class="faint" style="font-size:12px;margin-top:10px">Laps of team-mates and lap files you opened. The online leaderboard comes with the online service.</div>
+  </aside>
 </div>
 <script src="js/format.js"></script>
 <script src="js/pace-math.js"></script>

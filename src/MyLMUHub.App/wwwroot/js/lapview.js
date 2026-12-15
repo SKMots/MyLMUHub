@@ -33,7 +33,7 @@
     }, function () {});
   }
   function setHash(o) { var h = Object.assign({}, hash, o), q = new URLSearchParams(); if (h.live) { h.live = '1'; h.f = h.s = ''; } else h.live = ''; ['live', 'f', 's', 'a', 'b', 'v', 't'].forEach(function (k) { if (h[k] !== '' && h[k] != null) q.set(k, h[k]); }); location.hash = q.toString(); }
-  $('back').onclick = function () { location.href = 'sessions.html'; };
+  $('back').onclick = function () { var fromList = false; try { fromList = sessionStorage.getItem('lv-list') === '1'; sessionStorage.removeItem('lv-list'); } catch (e) {} location.href = fromList ? 'lapview.html' : 'sessions.html'; };   // opened from the Lap viewer list: back to that list
 
   // a lap id: a file in this folder, or 'o:<folder>/<file>' = another driver's lap (lap file / team-mate, V4.4)
   function other(id) { var m = /^o:([^/]+)\/(.+)$/.exec(id || ''); return m ? others.filter(function (x) { return x.folder === m[1] && x.id === m[2]; })[0] || null : null; }
@@ -81,7 +81,7 @@
         var p = String(x.track).split('__'), car = (p[1] || '').replace(/-/g, ' ');
         return '<tr class="click" data-h="' + esc(encodeURIComponent(x.track) + '&s=' + x.start) + '"><td>' + F.day(x.start) + ' <span class="faint">' + F.wallClock(x.start * 1000) + '</span></td><td>' + esc(p[0]) + '</td><td>' + esc(car) + '</td><td class="num">' + x.laps + '</td><td class="num">' + x.valid + '</td></tr>';
       }).join('') + '</tbody>';
-      t.onclick = function (e) { var tr = e.target.closest('tr[data-h]'); if (tr) location.hash = 'f=' + tr.getAttribute('data-h'); };
+      t.onclick = function (e) { var tr = e.target.closest('tr[data-h]'); if (tr) { try { sessionStorage.setItem('lv-list', '1'); } catch (e) {} location.hash = 'f=' + tr.getAttribute('data-h'); } };
     }, function () { t.innerHTML = '<tbody><tr><td class="empty">Could not read the recorded laps.</td></tr></tbody>'; });
   }
   window.addEventListener('hashchange', load);
@@ -120,7 +120,7 @@
       o += row('o:' + x.folder + '/' + x.id, (x.driver || 'Another driver') + (x.car !== h0.car ? ' · ' + x.car : '') + (x.src === 'team' ? ' · team' : ' · file'), F.lap(x.time));
     });
     o += '<label class="pop-row" data-b="import"><span>Open a lap file...</span><small>from a friend</small></label>';
-    $('cmpList').innerHTML = o; $('cmpName').textContent = B ? bLabel() : 'nothing';
+    $('cmpList').innerHTML = o; leaderboard(h0, fa, cv); $('cmpName').textContent = B ? bLabel() : 'nothing';
     $('aName').textContent = aLabel(); $('aTime').textContent = F.lap(A.time);
     $('bCard').hidden = !B; if (B) { $('bName').textContent = 'B · ' + bLabel(); $('bTime').textContent = F.lap(B.time); }
     $('gEnd').textContent = B ? F.plusSec(A.time - B.time) : '--'; $('gEnd').style.color = B ? gapCol(A.time - B.time) : '';
@@ -130,13 +130,28 @@
     var t = e.target.closest('[data-b]'); if (t) { e.stopPropagation(); setHash({ b: t.getAttribute('data-b') === hash.a ? 'none' : t.getAttribute('data-b') }); return; }
     var r = e.target.closest('tr[data-id]'); if (r) setHash({ a: r.getAttribute('data-id') });
   };
+  // the leaderboard drawer: your fastest here + every other driver's lap on this track, fastest first; the one you compare with is marked
+  function leaderboard(h0, fa, cv) {
+    var rows = others.map(function (x) { return { v: 'o:' + x.folder + '/' + x.id, name: x.driver || 'Another driver', car: x.car, time: x.time, src: x.src }; });
+    if (fa) rows.push({ v: 'best', name: 'You', car: h0.car, time: fa.time, me: true });
+    rows = rows.filter(function (r) { return r.time > 0; }).sort(function (p, q) { return p.time - q.time; });
+    $('lbTitle').textContent = P.paceRef.trackName(h0.track, '') || h0.track;
+    var mine = rows.map(function (r) { return r.me; }).indexOf(true), top = rows[0];
+    $('lbSum').innerHTML = rows.length ? '<div class="tile"><div class="k">Your place</div><div class="v">' + (mine >= 0 ? (mine + 1) + ' <small>of ' + rows.length + '</small>' : '--') + '</div></div><div class="tile"><div class="k">Fastest here</div><div class="v">' + F.lap(top.time) + '</div></div>' : '';
+    $('lbList').innerHTML = rows.length ? rows.map(function (r, i) {
+      return '<div class="lb-row' + (r.me ? ' me' : '') + (r.v === cv ? ' on' : '') + '" data-b="' + esc(r.v) + '"><b>' + (i + 1) + '</b><span><i>' + esc(r.name) + '</i><small>' + esc(r.car || '') + (r.src ? ' · ' + (r.src === 'team' ? 'team' : 'file') : '') + '</small></span><em class="num">' + F.lap(r.time) + '</em></div>';
+    }).join('') : '<div class="empty">No other laps on this track yet. Team-mates\' laps and lap files you open show up here.</div>';
+  }
+  $('lbBtn').onclick = function (e) { e.stopPropagation(); $('lb').hidden = !$('lb').hidden; };
+  $('lbX').onclick = function () { $('lb').hidden = true; };
+  $('lbList').onclick = function (e) { var r = e.target.closest('[data-b]'); if (r) setHash({ b: r.getAttribute('data-b') }); };
   $('cmpBtn').onclick = function (e) { e.stopPropagation(); $('cmpPop').hidden = !$('cmpPop').hidden; };
   $('cmpList').onclick = function (e) {
     var r = e.target.closest('[data-b]'); if (!r) return; e.preventDefault(); $('cmpPop').hidden = true;
     var v = r.getAttribute('data-b'); if (v === 'import') { $('importFile').click(); return; } setHash({ b: v });
   };
   document.addEventListener('click', function (e) { if (!$('cmpPop').hidden && !e.target.closest('#cmpPop')) $('cmpPop').hidden = true; });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('cmpPop').hidden = true; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('cmpPop').hidden = true; $('lb').hidden = true; } });
   // a friend's lap file: checked and kept by the app (LapFile.Clean), then compared with straight away
   $('importFile').onchange = function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
