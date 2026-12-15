@@ -160,6 +160,9 @@ public sealed class DashServer : IDisposable
         try
         {
             if (!LanOn && !ctx.Request.IsLocal) { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("My LMU Hub: network access is off on that PC")); return; }
+            var rq = ctx.Request;
+            if (!RequestGuard.Allowed(rq.Url.Host, rq.UserHostName ?? "", rq.Headers["Origin"], rq.HttpMethod is not ("GET" or "HEAD") || rq.IsWebSocketRequest, Environment.MachineName))
+            { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("My LMU Hub: request from another website refused")); return; }
             string path = ctx.Request.Url.AbsolutePath;
             if (path == "/ws" && ctx.Request.IsWebSocketRequest) { await Socket(ctx); return; }
             if (path == "/api/layout")
