@@ -1,0 +1,16 @@
+[
+  {
+    "v": "4.0.1",
+    "title": "A calmer look, a tidier top bar and a clearer Race Pace",
+    "items": [
+      "New look: a dark blue-grey hub with the original orange, and a light mode you can switch on in Settings. Buttons, tabs and cards are simpler everywhere.",
+      "A smaller top bar: the menu sits next to the logo, the pages of a group are a tab strip under it, and the game status is on the right. Pages now use the full width of your window, which also gives the lap viewer more room.",
+      "Race Pace: the speed chart is one clean line with a title that gives the answer, and a short line on how to read it. The track pages have the same chart.",
+      "Race Pace, Your level: the scale from Alien to Offline now shows how many % behind each step is, in plain words, and is easy to read in light mode too.",
+      "Sessions: a lap chart with a title that says how many laps count and which was your best, and readable R / Q / P badges in both themes.",
+      "Race Control: the edit toolbar and the side panels have the new look, and there is a new widget theme, Calm (slate with orange). Your own theme stays as it is.",
+      "Removed: the AI Coach, Quick race and Review. The Plan menu is now just Endurance plan and Live. A saved AI key file is deleted when the app starts.",
+      "New: this window. After an update it lists what changed since the version you had before."
+    ]
+  }
+]

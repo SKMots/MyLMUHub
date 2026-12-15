@@ -23,7 +23,7 @@
       <div>
         <div class="big" id="hello">Welcome back</div>
         <div class="muted" id="liveText" style="margin-top:6px">Game not running. Start Le Mans Ultimate and join a session: Race Control fills in by itself.</div>
-        <a class="btn" id="liveLaps" href="lapview.html#live=1" style="margin-top:12px;display:none" title="every lap you finish, against your fastest: speed, throttle, brake, line, turn by turn">Open your live laps</a>
+        <button type="button" class="btn quiet" id="wnLink" style="margin-top:10px">What is new</button> <a class="btn" id="liveLaps" href="lapview.html#live=1" style="margin-top:12px;display:none" title="every lap you finish, against your fastest: speed, throttle, brake, line, turn by turn">Open your live laps</a>
       </div>
       <div class="tiles" id="liveTiles" style="min-width:min(640px,100%)" hidden>
         <div class="tile"><div class="k">Track</div><div class="v" id="lvTrack" style="font-family:var(--sans);font-size:17px">--</div></div>
@@ -79,6 +79,7 @@
 <script src="js/pace-ref.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/pace-week.js"></script>
+<script src="js/whatsnew.js"></script>
 <script src="js/home.js"></script>
 </body>
 </html>

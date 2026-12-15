@@ -7,6 +7,34 @@
   $('openRc').onclick = H.openRaceControl;
   document.addEventListener('pw-names', function () { setTimeout(function () { location.reload(); }, 300); });
 
+  // ---- what is new: after an update, every version you missed, newest first (whatsnew.js, data/whatsnew.json); #whatsnew on the address opens the whole list again
+  (function () {
+    var W = P.whatsNew, KEY = 'pw-whatsnew-seen';
+    function show(list, cur) {
+      var back = document.createElement('div'); back.className = 'wn-back';
+      back.innerHTML = '<div class="wn" role="dialog" aria-modal="true" aria-label="What is new"><div class="wn-h"><div class="clabel">What is new</div><h2>My LMU Hub v' + H.esc(cur) + '</h2></div><div class="wn-list">' +
+        list.map(function (n) { return '<div class="wn-v"><div class="wn-vh"><b>v' + H.esc(n.v) + '</b>' + (n.date ? '<span>' + H.esc(n.date) + '</span>' : '') + '</div>' + (n.title ? '<div>' + H.esc(n.title) + '</div>' : '') +
+          '<ul>' + (n.items || []).map(function (t) { return '<li>' + H.esc(t) + '</li>'; }).join('') + '</ul></div>'; }).join('') +
+        '</div><div class="wn-f"><button class="btn lime" id="wnOk">Got it</button></div></div>';
+      function close() { try { localStorage.setItem(KEY, cur); } catch (e) {} document.removeEventListener('keydown', onKey); back.remove(); }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      back.onclick = function (e) { if (e.target === back) close(); };
+      document.addEventListener('keydown', onKey); document.body.appendChild(back); back.querySelector('#wnOk').onclick = close; back.querySelector('#wnOk').focus();
+    }
+    function open(all) {
+      H.json('api/update').then(function (u) {
+        var cur = u && u.current; if (!cur) return;
+        fetch('data/whatsnew.json').then(function (r) { return r.json(); }).then(function (notes) {
+          var seen = ''; try { seen = localStorage.getItem(KEY) || ''; } catch (e) {}
+          var list = all ? notes.filter(function (n) { return W.cmp(n.v, cur) <= 0; }).sort(function (a, b) { return W.cmp(b.v, a.v); }) : W.pick(notes, seen, cur);
+          if (list.length) show(list, cur); else if (!seen) { try { localStorage.setItem(KEY, cur); } catch (e) {} }
+        }).catch(function () {});
+      }, function () {});
+    }
+    open(location.hash === '#whatsnew');
+    var l = $('wnLink'); if (l) l.onclick = function () { open(true); };
+  })();
+
   H.live(function (s) {
     $('liveTiles').hidden = !s;
     $('liveLaps').style.display = s && s.standings && s.standings.driving ? 'inline-flex' : 'none';                     // V4: while you drive, your laps so far in the lap viewer (live)

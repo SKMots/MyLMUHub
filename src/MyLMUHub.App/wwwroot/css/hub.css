@@ -312,3 +312,12 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 
 /* the header's guest badge only while guest mode is on; Settings shows the guest panel under its own card title (2026-11-16) */
 .hdr [hidden] { display:none !important; } #guestBox > .pop-h:first-child { display:none; }
+/* "What's new" window (Home, whatsnew.js): every missed version in one scrolling list, newest first */
+.wn-back { position:fixed; inset:0; z-index:50; background:rgba(8,11,18,.6); display:flex; align-items:center; justify-content:center; padding:20px; }
+.wn { background:var(--card); border:1px solid var(--line); border-radius:12px; width:min(620px, 100%); max-height:min(720px, calc(100vh - 40px)); display:flex; flex-direction:column; box-shadow:0 12px 40px rgba(0,0,0,.45); }
+.wn-h { padding:18px 22px 10px; } .wn-h h2 { margin:0; font-size:20px; }
+.wn-list { overflow:auto; padding:4px 22px 8px; }
+.wn-v { padding:14px 0; border-top:1px solid var(--line); } .wn-v:first-child { border-top:0; }
+.wn-vh { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; } .wn-vh b { font-size:16px; } .wn-vh span { color:var(--muted); font-size:13px; }
+.wn-v ul { margin:6px 0 0; padding-left:18px; color:var(--text); line-height:1.5; } .wn-v li { margin:4px 0; }
+.wn-f { padding:12px 22px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; }
