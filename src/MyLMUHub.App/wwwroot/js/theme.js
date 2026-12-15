@@ -81,7 +81,14 @@
       redAccent: '#D7263D', limeAccent: '#5E8C00', subtext: '#4D545C', faint: '#A0A7AF', warnLabel: '#C2410C', dmgOk: '#D3D8DE', dmgLight: '#E0A800',
       carBody: '#C7CCD2', noData: '#DCE0E4' } },
     // navy: the original SimHub dashboard's colours (format.js defaults; key 'original' kept so saved layouts still find it)
-    original: { name: 'Navy (the original SimHub look)', font: '', radius: 8, strips: true, look: 'classic', texture: 'none', backdrop: 'plain', icons: 'classic', colors: {} }
+    original: { name: 'Navy (the original SimHub look)', font: '', radius: 8, strips: true, look: 'classic', texture: 'none', backdrop: 'plain', icons: 'classic', colors: {} },
+    // calm: the new hub look (slate blue-grey panels, one orange accent, soft corners, no coloured strips); the hub's own palette, so the dashboard and the hub match
+    calm: { name: 'Calm (slate, orange: the new My LMU Hub look)', font: 'Segoe UI', radius: 12, strips: false, look: 'classic', texture: 'none', backdrop: 'plain', icons: 'line', colors: {
+      bg: '#1B2130', panel: '#232A3A', panelDark: '#2D3548', border: '#364056', white: '#EDF1F7', bright: '#FFFFFF', muted: '#A6B0C3', label: '#8D98AE',
+      dim: '#4A556E', sector: '#DCE2EE', int: '#FFB366', accent: '#FF9F43', marker: '#FF9F43', purple: '#B794FF', green: '#3FCB8B', red: '#F67F7F',
+      yellow: '#F2B84B', blue: '#5AA9FF', ve: '#35D0E3', tyreH: '#FFFFFF', track: '#3A4560', focusRow: '#3B3027', focusMark: '#FF9F43', rowLine: '#2D3548',
+      redAccent: '#F67F7F', limeAccent: '#FF9F43', subtext: '#B9C2D3', faint: '#6B7690', warnLabel: '#FF9A9A', dmgOk: '#2D3548', dmgLight: '#F2B84B',
+      carBody: '#151B28', noData: '#343E55' } }
   };
   var DEFAULT = 'hub';                                                                 // a layout without a saved theme
   var CHOICES = {
