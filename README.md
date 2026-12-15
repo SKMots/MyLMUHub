@@ -16,7 +16,6 @@ One Windows app, no SimHub, no install. Made for endurance racers, and for watch
 - [Make it your own](#make-it-your-own)
 - [Race Control settings in the hub](#race-control-settings-in-the-hub)
 - [The Hub](#the-hub)
-- [AI Coach](#ai-coach)
 - [Strategy](#strategy)
 - [Team](#team)
 - [On your phone](#on-your-phone)
@@ -69,7 +68,7 @@ your changes right away. Edit mode (E) in the dashboard keeps only what is done 
 ![Race Control settings](docs/images/racecontrol.png)
 
 ## The Hub
-The menu is grouped by what you do: **Drive** (Race Control), **Analyse** (Sessions, Race Pace, Improve, AI Coach), **Plan** (Endurance plan, Quick race, Live, Review)
+The menu is grouped by what you do: **Drive** (Race Control), **Analyse** (Sessions, Race Pace, Improve), **Plan** (Endurance plan, Quick race, Live, Review)
 and **Team**; your name (top right) is **Settings**. A group with more pages opens a panel with a line on what each page is for. On the first start, Home shows
 **Get started** (your driver names, your result files, your team), ticked off by itself. A **?** next to terms like race pace level, virtual energy or stint
 explains them in plain words. Pages keep the same layout between tabs, and grey placeholders stand in while your results are read.
@@ -125,16 +124,6 @@ theoretical best, your fastest team-mate or the alien sheet, with the 3 turns wh
 - Scroll to zoom in, drag to move.
 
 ![Improve: Track study with tips from your fastest lap](docs/images/potential.png)
-
-## AI Coach
-Your own AI reads a summary of a session and writes a debrief with a plan for your next session, or answers your questions about it.
-- **Your own API key:** Google Gemini (has a free tier), OpenAI or Anthropic (Claude). My LMU Hub has no AI or server of its own: requests go straight from your PC to that provider, with your key.
-- **Only when you click:** nothing is sent by itself. Before each request you see roughly how big it is and can read exactly what is sent: lap and sector times, track, car, class, your weak spots and how you drive them. No names, no files.
-- **Costs:** a paid key is billed by the provider to your account, usually less than a cent per debrief with a small model. Every answer is saved on your PC, so opening it again is free.
-- **Your key stays on your PC,** stored encrypted for your Windows user.
-
-![AI Coach](docs/images/coach.png)
-
 
 ## Strategy
 ![Strategy](docs/images/strategy.png)

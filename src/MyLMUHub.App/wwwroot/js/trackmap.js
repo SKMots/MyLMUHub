@@ -1,4 +1,4 @@
-// Track maps, shared by the Improve tab (potential.js) and the AI Coach (coach.js): a segment map coloured by time lost with the numbered weak spots,
+// Track maps, used by the Improve tab (potential.js): a segment map coloured by time lost with the numbered weak spots,
 // the big map view (a click on a map: layers, weak spots, every segment), and the game's own outline (saved per track: api/tracks) when there is no timing yet.
 // Maths: potential-math.js (zones, segments, sectorAt, lineSpot). The map view's markup is added to the page the first time it opens.
 // The map view has two modes: where you lose time, and driving lines (two of: your best lap, the optimal lap from your best segments, any of your last 50 laps,
@@ -93,7 +93,7 @@
 
   // ---------- the map view: one track + car big, in two modes. 'Where you lose time' = the track coloured by time lost (layers), the numbered weak spots and
   // their numbers. 'Driving lines' = the track plain grey, two lines compared (Line A purple, Line B yellow: your best lap, your optimal lap or any of your
-  // last 50 laps), their brake points in the chosen spot and one table A vs B. Shown as a pop-up (open: the AI Coach) or inside a page (mount: Improve's
+  // last 50 laps), their brake points in the chosen spot and one table A vs B. Shown as a pop-up (open, not used by any page now) or inside a page (mount: Improve's
   // Track study). key = the segments file (api/segments?key=) for the driving lines.
   var ov = null, LAYERS = [['loss', 'Where you lose time'], ['sd', 'Varies most'], ['bestlap', 'Your best lap']];
   var COL_A = 'var(--purple)', COL_B = 'var(--yellow)';

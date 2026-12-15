@@ -299,23 +299,11 @@ tr.click:hover td { background:var(--tile); }
 .ls-part .ls-what b { font-size:13px; } .ls-part .ls-what small { font-size:11px; }.ls-val { text-align:right; color:var(--red); font-family:var(--mono, monospace); }
 .ls-bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; } .ls-bar i { display:block; height:100%; background:var(--red); border-radius:4px; }
 
-/* AI Coach */
-.coach-terms { max-width:900px; font-size:13px; line-height:1.55; color:var(--muted); margin-left:26px; }
-.coach-terms p { margin:0 0 10px; } .coach-terms b { color:var(--text); }
-.coach-ok { display:flex; gap:10px; align-items:center; margin:14px 0 0 26px; font-weight:600; cursor:pointer; } .coach-ok input { accent-color:var(--lime); width:16px; height:16px; margin:0; }
-.coach-prov { display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); }
-.coach-p { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; background:var(--tile); border:1px solid var(--line); border-radius:10px; cursor:pointer; }
-.coach-p.on { border-color:var(--lime); } .coach-p input { accent-color:var(--lime); margin:3px 0 0; }
-.coach-p small { display:block; color:var(--muted); margin-top:6px; line-height:1.45; }
-.coach-sent { margin:12px 0 0; padding:12px 14px; background:var(--tile); border-radius:10px; font-family:var(--mono); font-size:12px; color:var(--muted); white-space:pre-wrap; max-height:360px; overflow:auto; }
-.coach-ans { margin-top:14px; padding:14px 18px; background:var(--tile); border-left:3px solid var(--lime); border-radius:6px 14px 6px 14px; font-size:14px; line-height:1.55; max-width:980px; }
-.coach-ans h3 { margin:14px 0 4px; font-size:14px; font-style:italic; } .coach-ans p { margin:4px 0; } .coach-ans ul, .coach-ans ol { margin:4px 0; padding-left:22px; } .coach-ans li { margin:2px 0; }
-.coach-ah { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; } .coach-ah .faint { font-size:12px; }
+.chk-ok { display:flex; gap:10px; align-items:center; margin:14px 0 0 26px; font-weight:600; cursor:pointer; } .chk-ok input { accent-color:var(--lime); width:16px; height:16px; margin:0; }
 .nav a { white-space:nowrap; } .rule { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }   /* the menu stays on one line */
 @media (max-width:1700px) { .nav { gap:2px; } .nav a { padding:8px 12px; } }   /* a narrower window: a little less room around the menu items */
 #topBar[hidden], #setClose[hidden], #keyDel[hidden] { display:none; }
 .seg button:disabled { opacity:.4; cursor:default; }
-.coach-map { display:grid; grid-template-columns:minmax(0, 560px) minmax(300px, 1fr); gap:18px; align-items:start; }
 #ovMap svg path, #ovMap svg circle { vector-effect:non-scaling-stroke; } #ovMap svg { touch-action:none; user-select:none; }   /* map view zoom: lines keep their width */
 #ovReset[hidden] { display:none; }
 /* the map view's second row (what colours the track / which two lines), the map view inside a page (Track study), folded explanations */

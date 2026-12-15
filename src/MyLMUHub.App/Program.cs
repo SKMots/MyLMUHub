@@ -80,7 +80,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         server.GuestDo = (what, name) => { if (what == "start") guests.Start(name); else if (what == "stop") guests.Stop(); else if (what == "delete") guests.Delete(name, pace.Folder, pace.HandGiven(name)); };
         server.SessionsInfo = pace.Files; server.SessionsDo = pace.Manage;                   // My sessions page: hide / give to a guest / delete result files
         var team = new TeamClient(pace); server.Team = team.Do; pump.Team = team;                                    // the team server (Team page; your key stays in this app)
-        server.Coach = new CoachService();                                                       // AI Coach: the user's own API key, asked only on a click
+        try { System.IO.File.Delete(System.IO.Path.Combine(AppPaths.Dir, "coach.json")); } catch (Exception) { }   // AI Coach is gone (R-1): delete the old file with the encrypted API key
         var twitch = new TwitchViewers(); server.Twitch = twitch.Get;                            // viewer count for the Twitch chat widget
         var updates = new UpdateService();
         server.UpdateInfo = updates.Info; server.UpdateDo = what => { if (what == "check") _ = updates.Check(); else if (what == "install") updates.Install(); };
