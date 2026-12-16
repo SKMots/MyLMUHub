@@ -253,11 +253,16 @@
   // your race pace to your teams (owner 2026-11-16: it was sent only from the Team tab; v2 B5: ONE sheet for all your teams): per track + car (the Team tab's
   // sheet), sent when it changed. Settings > Online "share my race pace" decides if your teams see it (the app sends the flag with it).
   function teamApi(op, body) { return fetch('api/team?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(r.status); return j; }); }); }
+  // B6: each row also carries the alien race pace of its track + class (the portal's level bars); shortcut: sessions on an older game version are not left out here
   function shareTeams(sessions) {
+    var R = P.paceRef; (R ? json('api/reference').then(function (r) { return R.parse(r.csv); }).catch(function () { return {}; }) : Promise.resolve({})).then(function (ref) { shareTeamsWith(sessions, ref, R); });
+  }
+  function shareTeamsWith(sessions, ref, R) {
     var M = P.paceMath; if (!M) return;
     var rows = M.groups(sessions.filter(function (s) { return !s.live; })).slice(0, 400).map(function (g) {
-      var c = M.combine(g.sessions, 0.05, ['Race']).dry;
-      return { track: g.track, car: g.car, cls: g.cls || '', best: c.best || 0, optimal: c.optimal || 0, pace: c.clean >= 3 ? c.pace : 0, sd: c.clean >= 3 && c.sd > 0 ? c.sd : 0, clean: c.clean || 0, laps: c.laps || 0, last: g.last };
+      var c = M.combine(g.sessions, 0.05, ['Race']).dry, s0 = g.sessions[0], t = R && ref[R.trackName(s0.track, s0.layout)], rf = t && R.className(g.cls) ? t[R.className(g.cls)] : null;
+      return { track: g.track, car: g.car, cls: g.cls || '', best: c.best || 0, optimal: c.optimal || 0, pace: c.clean >= 3 ? c.pace : 0, sd: c.clean >= 3 && c.sd > 0 ? c.sd : 0, clean: c.clean || 0, laps: c.laps || 0, last: g.last,
+        refPace: rf && rf.race && rf.race[0] > 0 ? rf.race[0] : 0, refHot: rf && rf.hot > 0 ? rf.hot : 0 };
     }).filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; });
     if (!rows.length) return;
     var sig = JSON.stringify(rows), h = String(sig.length) + ':' + sig.slice(-200), old = null;
