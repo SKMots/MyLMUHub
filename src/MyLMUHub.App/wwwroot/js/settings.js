@@ -59,12 +59,12 @@
     }, function (e) { $('devList').textContent = e.message; H.onlineState(); });
   }
   $('devList').onclick = function (e) {
-    var b = e.target.closest('[data-dev]'); if (!b || !confirm('Sign out this device? It goes offline and needs a new Discord login.')) return;
-    H.online('deviceOut', { id: +b.getAttribute('data-dev') }).then(devices, function (err) { info(err.message, true); });
+    var b = e.target.closest('[data-dev]'); if (!b) return; var did = +b.getAttribute('data-dev');
+    MyLMUHub.dialog.confirm('Sign out this device? It goes offline and needs a new Discord login.', { ok: 'Sign out', danger: true }).then(function (y) { if (y) H.online('deviceOut', { id: did }).then(devices, function (err) { info(err.message, true); }); });
   };
   $('loginBtn').onclick = function () { H.online('login').then(H.onlineState, function (e) { info(e.message, true); }); };
   $('cancelBtn').onclick = function () { H.online('cancel').then(H.onlineState); };
-  $('logoutBtn').onclick = function () { if (confirm('Log out? This PC goes offline and sends nothing until you log in again.')) H.online('logout').then(H.onlineState, function (e) { info(e.message, true); }); };
+  $('logoutBtn').onclick = function () { MyLMUHub.dialog.confirm('Log out? This PC goes offline and sends nothing until you log in again.', { title: 'Log out', ok: 'Log out', danger: true }).then(function (y) { if (y) H.online('logout').then(H.onlineState, function (e) { info(e.message, true); }); }); };
   $('nameBtn').onclick = function () { H.online('name', { name: $('nameIn').value }).then(function () { info('Saved.'); H.onlineState(); }, function (e) { info(e.message, true); }); };
   $('sharePaceChk').onchange = $('sharePublicChk').onchange = function () { H.online('share', { pace: $('sharePaceChk').checked, public: $('sharePublicChk').checked }).then(function () { info('Saved.'); }, function (e) { info(e.message, true); }); };
   $('liveSel').onchange = function () { api('liveShare', { value: this.value }).then(function (r) { info(r.value === 'off' ? 'Your live sessions are not shared.' : 'Saved.'); }, function (e) { info(e.message, true); }); };

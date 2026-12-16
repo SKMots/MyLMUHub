@@ -112,7 +112,7 @@
     img.onerror = function () { URL.revokeObjectURL(url); info('That file is not a picture this app can read.', true); };
     img.src = url;
   };
-  $('logoDel').onclick = function () { if (team && confirm('Remove the logo of ' + team.name + '?')) api('removeLogo', { team: team.id }).then(function () { info('Logo removed.'); load(); }, function (e) { info(e.message, true); }); };
+  $('logoDel').onclick = function () { if (!team) return; var id = team.id; MyLMUHub.dialog.confirm('Remove the logo of ' + team.name + '?', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('removeLogo', { team: id }).then(function () { info('Logo removed.'); load(); }, function (e) { info(e.message, true); }); }); };
   $('chips').onclick = function (e) { var c = e.target.closest('[data-team]'); if (!c) return; team = teamById(+c.getAttribute('data-team')); paceTrack = null; show('rvArea', false); show('resCard', true); renderChips(); loadTeam(); };
   function setTab(t) {
     tab = t; try { localStorage.setItem('pw-team-tab', t); } catch (e) {}
@@ -239,8 +239,8 @@
   $('results').onclick = function (e) {
     var b = e.target.closest('[data-delres]');
     if (!b) { var c = e.target.closest('[data-race]'); if (c) openRace(+c.getAttribute('data-race')); return; }
-    if (!confirm('Remove this race from the team results?')) return;
-    api('deleteResult', { team: team.id, id: +b.getAttribute('data-delres') }).then(function () { loadTeam(); loadSuggest(); }, function (er) { info(er.message, true); });
+    var rid = +b.getAttribute('data-delres'), tid = team.id;
+    MyLMUHub.dialog.confirm('Remove this race from the team results?', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('deleteResult', { team: tid, id: rid }).then(function () { loadTeam(); loadSuggest(); }, function (er) { info(er.message, true); }); });
   };
 
   // ---------- one race: its review (owner 2026-11-16: "like the review in Strategy"), from the laps sent with it (review-math.js) ----------
@@ -424,8 +424,8 @@
   $('memTbl').onclick = function (e) {
     var b = e.target.closest('[data-remove]'); if (!b) return;
     var m = members.filter(function (x) { return x.id === +b.getAttribute('data-remove'); })[0];
-    if (!m || !confirm('Remove ' + m.name + ' from ' + team.name + '? The races they drove with the team stay.')) return;
-    api('remove', { team: team.id, user: m.id }).then(loadTeam, function (er) { info(er.message, true); });
+    if (!m) return; var tid = team.id;
+    MyLMUHub.dialog.confirm('Remove ' + m.name + ' from ' + team.name + '? The races they drove with the team stay.', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('remove', { team: tid, user: m.id }).then(loadTeam, function (er) { info(er.message, true); }); });
   };
   $('memTbl').onchange = function (e) {
     var c = e.target, u = +(c.getAttribute('data-mgr') || c.getAttribute('data-label')); if (!u) return;
@@ -447,7 +447,9 @@
   };
   // the join link (managers): a new one is shown once and stops the old one
   $('invBtn').onclick = function () {
-    if (tinfo.link && !confirm('Make a new link? The old link stops working.')) return;
+    if (tinfo.link) { MyLMUHub.dialog.confirm('Make a new link? The old link stops working.', { ok: 'Make a new link' }).then(function (y) { if (y) newLink(); }); } else newLink();
+  };
+  function newLink() {
     api('link', { team: team.id }).then(function (r) {
       $('invOut').innerHTML = '<div class="codebox">' + esc(r.url) + '</div><div class="faint">For ' + esc(team.name) + '. Shown only now: copy it and send it in a chat.</div><button class="btn" id="copyCode" style="margin-top:6px">Copy</button>';
       $('copyCode').onclick = function () { try { navigator.clipboard.writeText(r.url); this.textContent = 'Copied'; } catch (e) {} };
@@ -455,8 +457,8 @@
     }, function (e) { info(e.message, true); });
   };
   $('linkOffBtn').onclick = function () {
-    if (!confirm('Turn the join link off? Nobody can join with it any more.')) return;
-    api('linkOff', { team: team.id }).then(function () { $('invOut').innerHTML = ''; info('The join link is off.'); loadTeam(); }, function (e) { info(e.message, true); });
+    var tid = team.id;
+    MyLMUHub.dialog.confirm('Turn the join link off? Nobody can join with it any more.', { ok: 'Turn off', danger: true }).then(function (y) { if (y) api('linkOff', { team: tid }).then(function () { $('invOut').innerHTML = ''; info('The join link is off.'); loadTeam(); }, function (e) { info(e.message, true); }); });
   };
   $('joinMode').onchange = function () { api('joinMode', { team: team.id, join: this.value }).then(function () { info('Saved.'); }, function (e) { info(e.message, true); loadTeam(); }); };
   // make a team / join one with a pasted link: a small form on the page (not the browser's pop-up)
@@ -503,14 +505,19 @@
     H.online('share', { pace: this.checked }).then(function (s) { st.sharePace = s.sharePace; info('Saved.'); loadTeam(); }, function (e) { info(e.message, true); });
   };
   $('renameTeamBtn').onclick = function () {
-    if (!team) return; var nn = prompt('New name for the team "' + team.name + '":', team.name); if (nn === null || !nn.trim() || nn.trim() === team.name) return;
-    api('renameTeam', { team: team.id, name: nn.trim() }).then(function () { info('The team is now called ' + nn.trim() + '.'); load(); }, function (er) { info(er.message, true); });
+    if (!team) return; var tid = team.id, old = team.name;
+    MyLMUHub.dialog.prompt('New name for the team "' + old + '":', old, { title: 'Rename the team', ok: 'Rename' }).then(function (nn) {
+      if (nn === null || !nn.trim() || nn.trim() === old) return;
+      api('renameTeam', { team: tid, name: nn.trim() }).then(function () { info('The team is now called ' + nn.trim() + '.'); load(); }, function (er) { info(er.message, true); });
+    });
   };
   $('leaveBtn').onclick = function () {
-    if (!team || !confirm('Leave "' + team.name + '"? The races you drove with the team stay in its results.' + (members.length === 1 ? ' You are its last member: the team is deleted.' : ''))) return;
+    if (!team) return;
     var me = members.filter(function (m) { return m.me; })[0]; if (!me) return;
-    var name = team.name;
-    api('remove', { team: team.id, user: me.id }).then(function (r) { team = null; load().then(function () { info(r.teamDeleted ? name + ' is deleted.' : 'You left ' + name + '.'); }); }, function (e) { info(e.message, true); });
+    var name = team.name, tid = team.id;
+    MyLMUHub.dialog.confirm('Leave "' + name + '"? The races you drove with the team stay in its results.' + (members.length === 1 ? ' You are its last member: the team is deleted.' : ''), { title: 'Leave the team', ok: 'Leave', danger: true }).then(function (y) {
+      if (y) api('remove', { team: tid, user: me.id }).then(function (r) { team = null; load().then(function () { info(r.teamDeleted ? name + ' is deleted.' : 'You left ' + name + '.'); }); }, function (e) { info(e.message, true); });
+    });
   };
 
   // ---------- team-mates racing now (live sessions: their app's own numbers, every 2 s) ----------

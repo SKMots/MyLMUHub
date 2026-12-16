@@ -57,9 +57,12 @@
   $('newBtn').onclick = function () { var p = blank(); store.plans.push(p); choose(p.id); saveSoon(); };
   $('copyBtn').onclick = function () { var p = JSON.parse(JSON.stringify(plan)); p.id = 'p' + Date.now().toString(36); p.name = plan.name + ' (copy)'; store.plans.push(p); choose(p.id); saveSoon(); };
   $('delBtn').onclick = function () {
-    if (!confirm('Delete the plan "' + plan.name + '"?')) return;
-    store.plans = store.plans.filter(function (p) { return p !== plan; }); if (!store.plans.length) store.plans.push(blank());
-    choose(store.plans[0].id); saveSoon();
+    var dead = plan;
+    MyLMUHub.dialog.confirm('Delete the plan "' + dead.name + '"?', { ok: 'Delete', danger: true }).then(function (y) {
+      if (!y) return;
+      store.plans = store.plans.filter(function (p) { return p !== dead; }); if (!store.plans.length) store.plans.push(blank());
+      choose(store.plans[0].id); saveSoon();
+    });
   };
 
   // ---------- the form (data-k = the plan field: "ve.perLap") ----------

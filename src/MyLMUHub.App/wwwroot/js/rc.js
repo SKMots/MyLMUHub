@@ -116,11 +116,13 @@
     var file = this.files && this.files[0]; if (!file) return;
     var rd = new FileReader();
     rd.onload = function () {
-      var data; try { data = JSON.parse(rd.result); } catch (e) { alert('That is not a layout file.'); return; }
-      if (!data || !data.views) { alert('That is not a layout file.'); return; }
-      var theme = data.theme && confirm('Also use the theme (colours, fonts) of this layout?'), added = [];
-      change(function (w) { added = w.importData(data, theme); }, 'viewInfo');
-      saving.then(function () { alert(added.length ? 'Added: ' + added.join(', ') : 'No views in that file.'); });
+      var data; try { data = JSON.parse(rd.result); } catch (e) { MyLMUHub.dialog.alert('That is not a layout file.'); return; }
+      if (!data || !data.views) { MyLMUHub.dialog.alert('That is not a layout file.'); return; }
+      (data.theme ? MyLMUHub.dialog.confirm('Also use the theme (colours, fonts) of this layout?', { title: 'Import a layout', ok: 'Use the theme' }) : Promise.resolve(false)).then(function (theme) {
+        var added = [];
+        change(function (w) { added = w.importData(data, !!theme); }, 'viewInfo');
+        saving.then(function () { MyLMUHub.dialog.alert(added.length ? 'Added: ' + added.join(', ') : 'No views in that file.'); });
+      });
     };
     rd.readAsText(file);
   };
@@ -181,8 +183,8 @@
   }
   function netDo(what) {
     return H.json('api/net?do=' + what, { method: 'POST' }).then(function (x) {
-      if (x.result === 'setup' && confirm('Windows has to allow this once: an admin prompt follows.\n\nIt lets My LMU Hub use port ' + x.info.port + ' for your home network and opens the firewall for it on PRIVATE networks only (home / work, not public Wi-Fi).')) return netDo('setup');
-      if (x.result && x.result !== 'setup') alert('Network access did not start: ' + x.result);
+      if (x.result === 'setup') return MyLMUHub.dialog.confirm('Windows has to allow this once: an admin prompt follows.\n\nIt lets My LMU Hub use port ' + x.info.port + ' for your home network and opens the firewall for it on PRIVATE networks only (home / work, not public Wi-Fi).', { title: 'Home network access', ok: 'Continue' }).then(function (y) { if (y) return netDo('setup'); netLoad(); });
+      if (x.result) MyLMUHub.dialog.alert('Network access did not start: ' + x.result);
       netLoad();
     });
   }

@@ -166,10 +166,10 @@
   $('importFile').onchange = function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
     f.arrayBuffer().then(function (buf) { return fetch('api/laps?do=import', { method: 'POST', body: buf }).then(function (r) { return r.json(); }); }).then(function (r) {
-      if (!r || r.error) { alert('Could not open this lap file: ' + (r && r.error || 'unknown')); return; }
-      if (r.track !== list[0].track) { alert('Kept: ' + (r.driver || 'a lap') + ' on ' + r.track + '. It is for another track; it shows up there.'); return; }
+      if (!r || r.error) { MyLMUHub.dialog.alert('Could not open this lap file: ' + (r && r.error || 'unknown')); return; }
+      if (r.track !== list[0].track) { MyLMUHub.dialog.alert('Kept: ' + (r.driver || 'a lap') + ' on ' + r.track + '. It is for another track; it shows up there.'); return; }
       others = []; loadedKey = ''; setHash({ b: 'o:' + r.folder + '/' + r.id });
-    }).catch(function (e) { alert('Could not open this lap file: ' + e); });
+    }).catch(function (e) { MyLMUHub.dialog.alert('Could not open this lap file: ' + e); });
   };
   $('export').onclick = function () {
     var btn = this; btn.disabled = true;

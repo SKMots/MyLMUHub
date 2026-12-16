@@ -87,8 +87,8 @@
     }
     function netDo(what) {
       return root.fetch('/api/net?do=' + what, { method: 'POST' }).then(function (r) { return r.json(); }).then(function (x) {
-        if (x.result === 'setup' && root.confirm('Windows has to allow this once: an admin prompt follows.\n\nIt lets My LMU Hub use port ' + x.info.port + ' for your home network and opens the firewall for it on PRIVATE networks only (home / work, not public Wi-Fi).')) return netDo('setup');
-        if (x.result && x.result !== 'setup') root.alert('Network access did not start: ' + x.result);
+        if (x.result === 'setup') return P.dialog.confirm('Windows has to allow this once: an admin prompt follows.\n\nIt lets My LMU Hub use port ' + x.info.port + ' for your home network and opens the firewall for it on PRIVATE networks only (home / work, not public Wi-Fi).', { title: 'Home network access', ok: 'Continue' }).then(function (y) { if (y) return netDo('setup'); netLoad(); });
+        if (x.result) P.dialog.alert('Network access did not start: ' + x.result);
         netLoad();
       });
     }
@@ -181,8 +181,10 @@
     }
     function showLayout() { lm.setLayout(onScreen()); fillShape(); if (made) { made = false; lm.save(); } }
     $('shapeReset').addEventListener('click', function () {
-      if (!root.confirm('Start this ' + P.shapeLabel(kind) + ' layout again from the main layout of "' + ws.file.current + '"?')) return;
-      editor.close(); ws.resetArrangement(kind); showLayout();
+      var k0 = kind;
+      P.dialog.confirm('Start this ' + P.shapeLabel(k0) + ' layout again from the main layout of "' + ws.file.current + '"?', { ok: 'Start again', danger: true }).then(function (y) {
+        if (y) { editor.close(); ws.resetArrangement(k0); showLayout(); }
+      });
     });
     // the window changed size: the canvas follows its shape (another kind of screen: that arrangement)
     var resizeT = null, lastWin = (root.innerWidth || 0) + 'x' + (root.innerHeight || 0);
@@ -197,16 +199,20 @@
     }
     viewSel.addEventListener('change', function () { lm.flush(); if (ws.select(viewSel.value)) show(); });
     $('viewNew').addEventListener('click', function () {
-      var n = root.prompt('Name of the new view (starts as a copy of this one)', ''); if (n === null) return;
-      var why = ws.create(n); if (why) root.alert(why); else show();
+      P.dialog.prompt('Name of the new view (starts as a copy of this one)', '', { title: 'New view', ok: 'Make the view' }).then(function (n) {
+        if (n === null) return; var why = ws.create(n); if (why) P.dialog.alert(why); else show();
+      });
     });
     $('viewRename').addEventListener('click', function () {
-      var n = root.prompt('New name for "' + ws.file.current + '"', ws.file.current); if (n === null || n.trim() === ws.file.current) return;
-      var why = ws.rename(n); if (why) root.alert(why); else { fillViews(); ws.save(); }
+      var cur0 = ws.file.current;
+      P.dialog.prompt('New name for "' + cur0 + '"', cur0, { title: 'Rename the view', ok: 'Rename' }).then(function (n) {
+        if (n === null || n.trim() === cur0) return; var why = ws.rename(n); if (why) P.dialog.alert(why); else { fillViews(); ws.save(); }
+      });
     });
     $('viewDelete').addEventListener('click', function () {
-      if (!root.confirm('Delete the view "' + ws.file.current + '"?')) return;
-      var why = ws.remove(); if (why) root.alert(why); else show();
+      P.dialog.confirm('Delete the view "' + ws.file.current + '"?', { ok: 'Delete', danger: true }).then(function (y) {
+        if (!y) return; var why = ws.remove(); if (why) P.dialog.alert(why); else show();
+      });
     });
     // theme
     function openTheme() {
@@ -273,9 +279,11 @@
     // Auto align: asks the space, then evens out the gaps
     var alignGap = 10;
     $('alignBtn').addEventListener('click', function () {
-      var v = root.prompt('Space between widgets (px on the 2560 x 1440 dashboard):', String(alignGap)); if (v === null) return;
-      var g = parseInt(v, 10); if (!(g >= 0 && g <= 100)) { root.alert('Give a number from 0 to 100.'); return; }
-      alignGap = g; lm.align(g);
+      P.dialog.prompt('Space between widgets (px on the 2560 x 1440 dashboard):', String(alignGap), { title: 'Auto align', ok: 'Align' }).then(function (v) {
+        if (v === null) return;
+        var g = parseInt(v, 10); if (!(g >= 0 && g <= 100)) { P.dialog.alert('Give a number from 0 to 100.'); return; }
+        alignGap = g; lm.align(g);
+      });
     });
     $('gridSel').addEventListener('change', function (e) { lm.setGrid(parseInt(e.target.value, 10) || 1); });
     $('resetBtn').addEventListener('click', function () {

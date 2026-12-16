@@ -69,8 +69,8 @@
     onlinePopEl.onclick = function (ev) {
       var o = ev.target.closest('[data-o]'); if (!o) return; ev.stopPropagation();
       var op = o.getAttribute('data-o');
-      if (op === 'logout' && !confirm('Log out? This PC goes offline and sends nothing until you log in again.')) return;
-      onlineApi(op).then(function (s) { onlineState(s); if (op === 'logout') onlinePopClose(); }, function (err) { alert(err.message); });
+      var run = function () { onlineApi(op).then(function (s) { onlineState(s); if (op === 'logout') onlinePopClose(); }, function (err) { MyLMUHub.dialog.alert(err.message); }); };
+      if (op === 'logout') MyLMUHub.dialog.confirm('Log out? This PC goes offline and sends nothing until you log in again.', { title: 'Log out', ok: 'Log out', danger: true }).then(function (y) { if (y) run(); }); else run();
     };
     onlineState();
   }
@@ -155,7 +155,7 @@
       else html = s.enabled ? '<button class="upd-v" id="updCheck" title="Check for updates now">' + esc(v) + '</button>' : '<span class="faint" title="Dev build: does not update itself">' + esc(v) + ' dev</span>';
       if (u._h !== html) { u.innerHTML = html; u._h = html; }
       var go = document.getElementById('updGo'), re = document.getElementById('updRetry');
-      if (go) go.onclick = function () { if (confirm('Update My LMU Hub to v' + s.latest + '?\n\n' + (s.notes ? 'What is new since your version (v' + s.current + '):\n\n' + s.notes + '\n\n' : '') + 'The app downloads it and restarts (your settings and layouts stay).')) update('install'); };
+      if (go) go.onclick = function () { MyLMUHub.dialog.confirm((s.notes ? 'What is new since your version (v' + s.current + '):\n\n' + s.notes + '\n\n' : '') + 'The app downloads it and restarts (your settings and layouts stay).', { title: 'Update My LMU Hub to v' + s.latest + '?', ok: 'Update' }).then(function (y) { if (y) update('install'); }); };
       if (re) re.onclick = function () { update('check'); setTimeout(function () { update(); }, 3000); };
       var ck = document.getElementById('updCheck'); if (ck) ck.onclick = function () { updAsked = Date.now(); update('check'); };
       clearTimeout(updTimer); updTimer = setTimeout(function () { update(); }, soon);
@@ -213,7 +213,7 @@
           (here ? '<button class="btn lime" data-again="' + esc(x.name) + '" style="padding:4px 10px">Drive again</button><button class="btn" data-del="' + esc(x.name) + '" style="padding:4px 10px">Delete</button>' : '') + '</div>';
       }).join('') + '</div>';
       p.innerHTML = h;
-      function del(name) { return confirm('Delete everything of ' + name + '?\n\nHis result files (from his time at the wheel) go to the Recycle Bin, his segments are removed. Your own data stays.') ? act('do=delete&name=' + encodeURIComponent(name)) : Promise.reject(); }
+      function del(name) { return MyLMUHub.dialog.confirm('His result files (from his time at the wheel) go to the Recycle Bin, his segments are removed. Your own data stays.', { title: 'Delete everything of ' + name + '?', ok: 'Delete', danger: true }).then(function (y) { return y ? act('do=delete&name=' + encodeURIComponent(name)) : Promise.reject(); }); }
       var s = document.getElementById('gStart'), st = document.getElementById('gStop'), d = document.getElementById('gDel');
       if (s) s.onclick = function () { var n = document.getElementById('gName').value.trim(); if (n) act('do=start&name=' + encodeURIComponent(n)).then(done, function () {}); };
       if (st) st.onclick = function () { act('do=stop').then(done, function () {}); };

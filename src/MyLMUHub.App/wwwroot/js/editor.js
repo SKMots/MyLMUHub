@@ -64,7 +64,14 @@
     list.forEach(function (f) { var op = D.el('option', '', font); op.value = f[0]; op.textContent = f[1]; if (f[0] && f[0] !== '?') op.style.fontFamily = '"' + f[0] + '"'; if (f[0] === cur) op.selected = true; });
     font.addEventListener('change', function () {
       var v = font.value;
-      if (v === '?') { v = root.prompt ? root.prompt('Font name (installed on this PC)', cur) : null; if (v === null) { font.value = cur; return; } v = String(v).trim(); }
+      if (v === '?') {
+        var dlg = root.MyLMUHub && root.MyLMUHub.dialog; if (!dlg) { font.value = cur; return; }
+        dlg.prompt('Font name (installed on this PC)', cur, { title: 'Other font', ok: 'Use this font' }).then(function (n) {
+          if (n === null || !String(n).trim()) { font.value = cur; return; }
+          st.font = cur = String(n).trim(); o.onChange();
+        });
+        return;
+      }
       st.font = cur = v; o.onChange();
     });
 

@@ -182,12 +182,12 @@
   $('bRestore').onclick = function () { act('restore'); };
   $('bMine').onclick = function () { act('mine'); };
   $('bGuest').onclick = function () {
-    var g = (files.guests || []), n = prompt('Give the ticked sessions to which guest?' + (g.length ? '\n\nYour guests: ' + g.join(', ') : '') + '\n\nHe sees them when guest mode is on with his name; they are no longer in your data.', g[0] || '');
-    if (n && n.trim()) act('guest', n.trim());
+    var g = (files.guests || []);
+    MyLMUHub.dialog.prompt('Give the ticked sessions to which guest?' + (g.length ? '\n\nYour guests: ' + g.join(', ') : '') + '\n\nHe sees them when guest mode is on with his name; they are no longer in your data.', g[0] || '', { title: 'Give to a guest', ok: 'Give' }).then(function (n) { if (n && n.trim()) act('guest', n.trim()); });
   };
   $('bDelete').onclick = function () {
     var n = picked().length;
-    if (confirm('Delete ' + n + ' result file' + (n === 1 ? '' : 's') + '?\n\nThey go to the Windows Recycle Bin (you can still get them back from there) and leave your data and any guest\'s.')) act('delete');
+    MyLMUHub.dialog.confirm('They go to the Windows Recycle Bin (you can still get them back from there) and leave your data and any guest\'s.', { title: 'Delete ' + n + ' result file' + (n === 1 ? '' : 's') + '?', ok: 'Delete', danger: true }).then(function (y) { if (y) act('delete'); });
   };
   $('segShow').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
