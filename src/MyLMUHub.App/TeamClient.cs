@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,7 +25,37 @@ public sealed class TeamClient
         timer = new Timer(_ => Sync(), null, TimeSpan.FromSeconds(20), TimeSpan.FromMinutes(10));
     }
     readonly Timer timer;
-    void Sync() { if (online.IsOnline) _ = Suggest(true); }
+    readonly HashSet<string> fetchedLaps = new();                                         // team-mates' laps fetched this run (lap id | time)
+    void Sync() { if (online.IsOnline) { _ = Suggest(true); _ = SendLaps(); } }
+
+    /// <summary>B7: your fastest valid dry lap per track + car + game version goes online, once per new best (the server keeps one per track + car + version and
+    /// tells which is faster). The version comes from your results files (LapFile.VersionAt); only the newest two versions are sent, so a first upload stays
+    /// small (~100 laps x ~20 KB). Sent cleaned, without your in-game name or the session's start (the lap's own date and time stay: owner 2026-12-16).
+    /// The server takes 60 an hour: the rest goes in the next rounds (every 10 minutes).</summary>
+    int sendingLaps;
+    async Task SendLaps()
+    {
+        if (Interlocked.Exchange(ref sendingLaps, 1) == 1) return;
+        try
+        {
+            var vers = (pace?.Sessions() ?? new List<PaceSession>()).Where(s => s.Version > 0).Select(s => (s.Time, s.Version)).ToList();
+            var newest = vers.Select(v => v.Version).Distinct().OrderByDescending(v => v).Take(2).ToHashSet();
+            foreach (var b in LapRecorder.Bests(t => LapFile.VersionAt(t, vers)).Where(b => newest.Contains(b.Ver)).OrderByDescending(b => b.Ver))
+            {
+                string k = b.Folder + "|" + b.Ver; if (online.SentLap(k) == b.Id) continue;
+                byte[] raw; try { raw = LapRecorder.Raw(b.Folder, b.Id); } catch (IOException) { continue; }
+                var (gz, _, _) = LapFile.Clean(raw, b.Ver, ""); if (gz == null || gz.Length > 160 * 1024) continue;
+                var (c, _) = await Call(HttpMethod.Post, "/api/v2/me/laps", new { lap = Convert.ToBase64String(gz) });
+                if (c == 200) { online.MarkSent(k, b.Id); LapsSent++; continue; }
+                if (c == 400) { online.MarkSent(k, b.Id); continue; }                             // refused for good (an odd lap): not again
+                return;                                                                           // too many this hour / storage full / server short of space / offline: next round
+            }
+        }
+        catch (Exception) { }
+        finally { Volatile.Write(ref sendingLaps, 0); }
+    }
+    /// <summary>Laps sent since the app started (the Settings status line).</summary>
+    public static int LapsSent;
     Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null) => online.Call(m, path, body);
 
     static JsonNode Parse(string body) { try { return JsonNode.Parse(body); } catch (Exception) { return null; } }
@@ -134,7 +165,26 @@ public sealed class TeamClient
                 }).ToArray() });
             }
             case "live": return (200, "[]");                                                     // shortcut: v2 has no live route yet; the B-live step brings team-mates' live sessions back
-            case "teamLaps": return (200, "{\"got\":0}");                                       // shortcut: v2 has no team laps yet (O5 fastest laps); the lap viewer shows your own laps
+            case "teamLaps":                                                                    // B7: the lap viewer opens a track: team-mates' fastest laps there, fetched into laps-others
+            {
+                string track = S(b, "track"); if (string.IsNullOrEmpty(track) || !online.IsOnline) return (200, "{\"got\":0}");
+                var (mc, mb) = await Call(HttpMethod.Get, "/api/v2/teams"); if (mc != 200) return (200, "{\"got\":0}");
+                int got = 0;
+                foreach (var t in Parse(mb) as JsonArray ?? new JsonArray())
+                {
+                    var (lc, lb) = await Call(HttpMethod.Get, $"/api/v2/teams/{L(t, "id")}/laps?track={Uri.EscapeDataString(track)}"); if (lc != 200) continue;
+                    foreach (var e in Parse(lb) as JsonArray ?? new JsonArray())
+                    {
+                        if (B(e, "me") == true) continue;
+                        string k = L(e, "id") + "|" + D(e, "time"); lock (fetchedLaps) if (!fetchedLaps.Add(k)) continue;       // the same lap in two teams / asked again: once
+                        var gz = await online.Bytes($"/api/v2/laps/{L(e, "id")}/file", 300_000);
+                        var named = gz == null ? null : LapFile.Clean(gz, 0, S(e, "name") ?? "").Gz;    // the file has no name: the team-mate's display name goes in
+                        if (named == null) { lock (fetchedLaps) fetchedLaps.Remove(k); continue; }
+                        try { LapRecorder.Import(named, "team"); got++; } catch (Exception) { }
+                    }
+                }
+                return (200, "{\"got\":" + got + "}");
+            }
             case "liveShare":
             {
                 var v = S(b, "value"); if (v is "events" or "all" or "off") { online.LiveShare = v; if (v == "off") StopLive(); }

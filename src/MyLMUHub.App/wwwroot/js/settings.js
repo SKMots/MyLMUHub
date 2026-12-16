@@ -96,7 +96,10 @@
       var m = d.minute || {}, l = d.last;
       $('lapsBox').innerHTML = '<b>' + (d.driving ? 'Recording: you are driving' : 'Waiting: records when you drive') + '</b><br>' +
         'Laps saved: ' + d.saved + ' this run, ' + d.files + ' in all (' + d.mb + ' MB)' +
-        (l ? '<br>Last lap: ' + esc(l.track) + ' &middot; ' + P.format.lap(l.time) + (l.valid ? '' : ' (invalid)') + (l.pit ? ' (pit)' : '') + ' &middot; ' + l.points + ' points &middot; ' + l.kb + ' KB' : '') +
+        (l ? '<br>Last lap: ' + esc(l.track) + ' &middot; ' + P.format.lap(l.time) + (l.valid ? '' : ' (invalid)') + (l.pit ? ' (pit)' : '') + (l.wet >= 0 ? (l.wet > d.dryMax ? ' (wet)' : ' (dry)') : '') + ' &middot; ' + l.points + ' points &middot; ' + l.kb + ' KB' : '') +
+        // B7 check line: the game version (newest results file), the track's wetness now (also while spectating), fastest laps sent online this run
+        '<br>Game version ' + (d.gameVersion > 0 ? d.gameVersion.toFixed(2) : 'not known yet') + ' &middot; track wetness ' + (d.wetNow >= 0 ? d.wetNow.toFixed(2) + (d.wetNow > d.dryMax ? ' (wet)' : ' (dry)') : 'no game') +
+        ' &middot; fastest laps sent online: ' + (d.lapsSent || 0) +
         (m.readsPerSec != null ? '<br>Last minute: ' + m.readsPerSec + ' readings/s, game updates ' + m.gameUpdatesPerSec + '/s, recorder CPU ' + m.recorderCpuPct + ' %, whole app ' + m.appCpuPct + ' %' : '');
     }, function () {});
   }

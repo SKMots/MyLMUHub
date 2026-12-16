@@ -28,6 +28,10 @@ public sealed class LapRecorder : IDisposable
     public bool Driving { get; private set; }
     public int Saved { get; private set; }
     public object LastLap { get; private set; }
+    /// <summary>B7: the track's wetness now (mAvgPathWetness 0..1; -1 = no game). A lap is dry when its wettest moment is at most DryMax (to be checked live).</summary>
+    public double WetNow { get; private set; } = -1;
+    public const double DryMax = 0.02;
+    double wetMax = -1, LastWet = -1;
 
     public LapRecorder(Catalog catalog) { cat = catalog; }
     public void Start() => new Thread(Loop) { IsBackground = true, Name = "lap recorder" }.Start();
@@ -59,6 +63,7 @@ public sealed class LapRecorder : IDisposable
         var se = cat.Session; var vs = cat.VehScoring; var te = cat.Telem;
         int n = (int)v.Num(se["mNumVehicles"], se.Base + se["mNumVehicles"].Offset);
         if (n <= 0 || n > cat.MaxVehicles) return false;
+        WetNow = v.Num(se["mAvgPathWetness"], se.Base + se["mAvgPathWetness"].Offset);              // B7: also while spectating (the status line on Settings)
         if (scIdx < 0 || scIdx >= n || v.Num(vs["mIsPlayer"], vs.Base + (long)scIdx * vs.Stride + vs["mIsPlayer"].Offset) == 0)
         {
             scIdx = -1;
@@ -78,7 +83,7 @@ public sealed class LapRecorder : IDisposable
         int sid = (int)v.Num(se["mSession"], se.Base + se["mSession"].Offset);
         string track = v.Str(se["mTrackName"], se.Base + se["mTrackName"].Offset).Trim();
         string key = sid + "|" + track;
-        if (key != sessKey) { sessKey = key; sessStart = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)Math.Max(0, et); tracer.Reset(); curFolder = null; curLaps = 0; }   // when the session began (wall clock)
+        if (key != sessKey) { sessKey = key; sessStart = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)Math.Max(0, et); tracer.Reset(); curFolder = null; curLaps = 0; wetMax = -1; }   // when the session began (wall clock)
         var s = new TraceSample
         {
             Et = T(v, "mElapsedTime", teIdx), LapStart = T(v, "mLapStartET", teIdx), Lap = (int)T(v, "mLapNumber", teIdx),
@@ -89,7 +94,8 @@ public sealed class LapRecorder : IDisposable
             Lat = v.Num(vs["mPathLateral"], sc + vs["mPathLateral"].Offset), Edge = v.Num(vs["mTrackEdge"], sc + vs["mTrackEdge"].Offset),   // the game's own track width (V4.6: the road on the map)
             Invalid = T(v, "mLapInvalidated", teIdx) != 0, InPits = v.Num(vs["mInPits"], sc + vs["mInPits"].Offset) != 0,
         };
-        var lap = tracer.Add(s, v.Num(se["mLapDist"], se.Base + se["mLapDist"].Offset));
+        if (WetNow >= 0 && WetNow <= 1) wetMax = Math.Max(wetMax, WetNow);                       // the wettest moment of the lap: a drying track still counts as wet
+        var lap = tracer.Add(s,v.Num(se["mLapDist"], se.Base + se["mLapDist"].Offset));
         if (lap != null)
         {
             string car = v.Str(te["mVehicleModel"], Te(teIdx, "mVehicleModel")).Trim(); if (car.Length == 0) car = v.Str(vs["mVehicleName"], sc + vs["mVehicleName"].Offset).Trim();
@@ -111,14 +117,14 @@ public sealed class LapRecorder : IDisposable
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var o = new
             {
-                v = 1, track, car, cls, driver, session, sessionStart = sessStart, at = now, lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, step = l.Step, length = l.Length, n = l.Count,
+                v = 1, track, car, cls, driver, session, sessionStart = sessStart, at = now, wet = Math.Round(wetMax, 3), lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, step = l.Step, length = l.Length, n = l.Count,
                 ch = new { t = LapTracer.Delta(l.T), x = LapTracer.Delta(l.X), z = LapTracer.Delta(l.Z), v = LapTracer.Delta(l.V), thr = LapTracer.Delta(l.Thr), brk = LapTracer.Delta(l.Brk),
                            str = LapTracer.Delta(l.Str), gear = LapTracer.Delta(l.Gear), rpm = LapTracer.Delta(l.Rpm), lat = LapTracer.Delta(l.Lat), edge = LapTracer.Delta(l.Edge) },
             };
             string f = Path.Combine(dir, sessStart + "-" + now + (l.Valid ? "" : "-x") + ".json.gz");   // the name says the session (its start) and whether the lap was valid: listing needs no unzip
             using (var fs = File.Create(f)) using (var gz = new GZipStream(fs, CompressionLevel.Optimal)) JsonSerializer.Serialize(gz, o, Opt);
-            Saved++; curFolder = Path.GetFileName(dir); curLaps++;
-            LastLap = new { track, car, lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, points = l.Count, kb = Math.Round(new FileInfo(f).Length / 1024.0, 1) };
+            Saved++; curFolder = Path.GetFileName(dir); curLaps++; LastWet = wetMax; wetMax = WetNow;
+            LastLap = new { track, car, lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, wet = Math.Round(LastWet, 3), points = l.Count, kb = Math.Round(new FileInfo(f).Length / 1024.0, 1) };
         }
         catch (Exception) { }
     }
@@ -168,14 +174,14 @@ public sealed class LapRecorder : IDisposable
             return aliveSlow;
         }
     }
-    void Close() { try { acc?.Dispose(); } catch { } try { mmf?.Dispose(); } catch { } acc = null; mmf = null; view = null; scIdx = teIdx = -1; game?.Dispose(); game = null; }
+    void Close() { WetNow = -1; try { acc?.Dispose(); } catch { } try { mmf?.Dispose(); } catch { } acc = null; mmf = null; view = null; scIdx = teIdx = -1; game?.Dispose(); game = null; }
 
     /// <summary>/api/laps: driving now, laps saved this run, the last lap, last minute's rates and CPU, laps on disk and their size.</summary>
-    public object Info()
+    public object Info(double gameVersion = 0, int lapsSent = 0)
     {
         int files = 0; long bytes = 0;
         try { if (Directory.Exists(Dir)) foreach (var f in Directory.EnumerateFiles(Dir, "*.json.gz", SearchOption.AllDirectories)) { files++; bytes += new FileInfo(f).Length; } } catch (Exception) { }
-        return new { driving = Driving, saved = Saved, last = LastLap, minute = status, files, mb = Math.Round(bytes / 1048576.0, 2) };
+        return new { driving = Driving, saved = Saved, last = LastLap, minute = status, files, mb = Math.Round(bytes / 1048576.0, 2), wetNow = Math.Round(WetNow, 3), dryMax = DryMax, gameVersion, lapsSent };   // B7 status line
     }
     /// <summary>/api/laps?live=1 (cheap, polled while you drive): driving now, and the session you are in: its start, lap folder (after the first lap), laps saved.</summary>
     public object Live() => new { driving = Driving, current = sessKey == null ? null : new { start = sessStart, folder = curFolder, laps = curLaps } };
@@ -200,7 +206,7 @@ public sealed class LapRecorder : IDisposable
     }
 
     // the lap files' headers (what / when / time / valid), read once per file (files never change)
-    sealed record Head(string Track, string Car, string Cls, string Driver, long Start, long At, int Lap, double Time, bool Valid, bool Pit, double Length);
+    sealed record Head(string Track, string Car, string Cls, string Driver, long Start, long At, int Lap, double Time, bool Valid, bool Pit, double Length, double Wet);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Head> heads = new();
     static Head HeadOf(string f) => heads.GetOrAdd(f, p =>
     {
@@ -211,7 +217,7 @@ public sealed class LapRecorder : IDisposable
             string S(string k) => r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
             double N(string k) => r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : -1;
             bool B(string k) => r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
-            return new Head(S("track"), S("car"), S("cls"), S("driver"), (long)N("sessionStart"), (long)N("at"), (int)N("lap"), N("time"), B("valid"), B("pit"), N("length"));
+            return new Head(S("track"), S("car"), S("cls"), S("driver"), (long)N("sessionStart"), (long)N("at"), (int)N("lap"), N("time"), B("valid"), B("pit"), N("length"), N("wet"));   // wet -1 = a lap from before B7 (taken as dry, owner 2026-12-16)
         }
         catch (Exception) { return null; }
     });
@@ -313,17 +319,26 @@ public sealed class LapRecorder : IDisposable
     }
 
     /// <summary>V4.4: your fastest valid lap (not a pit lap) per track + car folder: what the team server gets (TeamClient).</summary>
-    public static List<(string Folder, string Id, string Track, string Car, string Cls, double Time)> Bests()
+    /// B7: per track + car folder AND game version (verOf: the session's start in unix s -> version, 0 = not known yet: skipped) your fastest lap that is valid,
+    /// not a pit lap and dry (wettest moment at most DryMax; laps from before B7 have no wetness and count as dry). What goes online (TeamClient.SendLaps).
+    public static List<(string Folder, string Id, double Ver, double Time)> Bests(Func<long, double> verOf)
     {
-        var l = new List<(string, string, string, string, string, double)>();
+        var best = new Dictionary<(string, double), (string Id, double Time)>();
+        var l = new List<(string, string, double, double)>();
         try
         {
             if (Directory.Exists(Dir))
                 foreach (var d in Directory.EnumerateDirectories(Dir))
                 {
-                    (string Id, Head H) best = (null, null);
-                    foreach (var f in Directory.EnumerateFiles(d, "*.json.gz")) { if (f.EndsWith("-x.json.gz")) continue; var h = HeadOf(f); if (h != null && h.Valid && !h.Pit && h.Time > 10 && (best.H == null || h.Time < best.H.Time)) best = (Path.GetFileName(f), h); }
-                    if (best.H != null) l.Add((Path.GetFileName(d), best.Id, best.H.Track, best.H.Car, best.H.Cls, best.H.Time));
+                    best.Clear();
+                    foreach (var f in Directory.EnumerateFiles(d, "*.json.gz"))
+                    {
+                        if (f.EndsWith("-x.json.gz")) continue;
+                        var h = HeadOf(f); if (h == null || !h.Valid || h.Pit || !(h.Time > 10) || h.Wet > DryMax) continue;
+                        double ver = verOf(h.Start > 0 ? h.Start : h.At / 1000); if (!(ver > 0)) continue;
+                        if (!best.TryGetValue((d, ver), out var b) || h.Time < b.Time) best[(d, ver)] = (Path.GetFileName(f), h.Time);
+                    }
+                    foreach (var (k, b) in best) l.Add((Path.GetFileName(d), b.Id, k.Item2, b.Time));
                 }
         }
         catch (Exception) { }

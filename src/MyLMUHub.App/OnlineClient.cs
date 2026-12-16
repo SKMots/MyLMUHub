@@ -24,6 +24,7 @@ public sealed class OnlineClient
         public bool SharePace { get; set; } = true;        // share my race pace with my teams (stored; used from B5)
         public bool SharePublic { get; set; } = true;      // my fastest laps on the public leaderboard (ONLINE-SERVICE-PLAN 14.4: on by default; used from B7)
         public string LiveShare { get; set; } = "all";     // my live sessions to my teams: all | events (2 h+ races) | off (moved here from team.json in B5)
+        public Dictionary<string, string> SentLaps { get; set; } = new();   // B7: lap folder + "|" + game version -> the lap file sent (sent once per new best)
     }
     Saved opts = new();
     string key = "";
@@ -61,7 +62,10 @@ public sealed class OnlineClient
             try { SafeFile.WriteAllText(file, JsonSerializer.Serialize(opts)); } catch (Exception) { }
         }
     }
-    void Forget() { key = ""; opts.Name = ""; lock (etags) etags.Clear(); Save(); }
+    void Forget() { key = ""; opts.Name = ""; lock (gate) opts.SentLaps.Clear(); lock (etags) etags.Clear(); Save(); }   // another account may log in next: send its laps again
+    /// <summary>B7: the lap file last sent for this folder + version ("" = none).</summary>
+    public string SentLap(string k) { lock (gate) return opts.SentLaps.TryGetValue(k, out var v) ? v : ""; }
+    public void MarkSent(string k, string id) { lock (gate) opts.SentLaps[k] = id; Save(); }
 
     // GET answers kept with their ETag: the next GET of the same path sends If-None-Match, a 304 gives the kept answer (lists are asked every 10 minutes)
     readonly Dictionary<string, (string Tag, string Body)> etags = new();
