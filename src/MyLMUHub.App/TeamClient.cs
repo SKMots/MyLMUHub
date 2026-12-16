@@ -129,7 +129,8 @@ public sealed class TeamClient
                 return await Call(HttpMethod.Post, "/api/v2/me/pace", new { share = online.SharePace, rows = rows.Select(r => new
                 {
                     track = S(r, "track"), car = S(r, "car"), cls = S(r, "cls") ?? "", best = D(r, "best"), optimal = D(r, "optimal"), pace = D(r, "pace"), sd = D(r, "sd"),
-                    clean = (int)Math.Max(0, L(r, "clean")), laps = (int)Math.Max(0, L(r, "laps")), last = L(r, "last")
+                    clean = (int)Math.Max(0, L(r, "clean")), laps = (int)Math.Max(0, L(r, "laps")), last = L(r, "last"),
+                    refPace = D(r, "refPace"), refHot = D(r, "refHot")
                 }).ToArray() });
             }
             case "live": return (200, "[]");                                                     // shortcut: v2 has no live route yet; the B-live step brings team-mates' live sessions back

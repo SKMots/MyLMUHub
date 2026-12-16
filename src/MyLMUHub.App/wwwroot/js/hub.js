@@ -269,7 +269,7 @@
     try { old = localStorage.getItem('pw-team-pace'); } catch (e) {}
     if (old === h) return;
     teamApi('status').then(function (st) {
-      if (!(st && st.member && st.me && (st.me.teams || []).length)) return;
+      if (!(st && st.connected && st.reachable)) return;                                // online: the sheet goes up even with no team (the portal's Me page shows it); share = what your teams see
       return teamApi('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} });
     }).catch(function () {});
   }
