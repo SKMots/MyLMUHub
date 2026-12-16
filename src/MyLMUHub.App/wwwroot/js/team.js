@@ -459,19 +459,37 @@
     api('linkOff', { team: team.id }).then(function () { $('invOut').innerHTML = ''; info('The join link is off.'); loadTeam(); }, function (e) { info(e.message, true); });
   };
   $('joinMode').onchange = function () { api('joinMode', { team: team.id, join: this.value }).then(function () { info('Saved.'); }, function (e) { info(e.message, true); loadTeam(); }); };
-  // make a team / join one with a pasted link
-  $('newTeamBtn').onclick = function () {
-    var n = prompt('Name of the new team:'); if (n === null || !n.trim()) return;
-    api('create', { name: n.trim() }).then(function (r) { team = { id: r.id }; info('Team made. Send your team-mates its join link: Members.'); load(); }, function (e) { info(e.message, true); });
-  };
-  $('joinTeamBtn').onclick = function () {
-    var l = prompt('Paste the team link a manager sent you:'); if (l === null || !l.trim()) return;
-    api('joinLook', { link: l }).then(function (t) {
-      if (t.member) { info('You are in ' + t.team + ' already.'); return; }
-      if (t.asked) { info('You asked to join ' + t.team + ' already: a manager will accept you.'); return; }
-      if (!confirm((t.join === 'anyone' ? 'Join ' : 'Ask to join ') + t.team + '?')) return;
-      return api('join', { link: l }).then(function (r) { info(r.result === 'joined' ? 'You are in ' + t.team + '.' : 'You asked to join ' + t.team + ': a manager will accept you.'); load(); });
-    }).catch(function (e) { info(e.message, true); });
+  // make a team / join one with a pasted link: a small form on the page (not the browser's pop-up)
+  var formKind = '', joinLink = '';
+  function openForm(kind) {
+    formKind = kind; joinLink = ''; show('teamBtns', false); show('teamForm', true);
+    $('teamFormLabel').textContent = kind === 'new' ? 'Name of the new team' : 'Paste the team link a manager sent you';
+    $('teamOk').textContent = kind === 'new' ? 'Make the team' : 'Look up the team';
+    $('teamInput').value = ''; $('teamInput').hidden = false; $('teamInput').focus();
+  }
+  function closeForm() { show('teamForm', false); show('teamBtns', true); }
+  $('newTeamBtn').onclick = function () { openForm('new'); };
+  $('joinTeamBtn').onclick = function () { openForm('join'); };
+  $('teamCancel').onclick = closeForm;
+  $('teamInput').onkeydown = function (e) { if (e.key === 'Enter') $('teamOk').click(); else if (e.key === 'Escape') closeForm(); };
+  $('teamOk').onclick = function () {
+    var v = $('teamInput').value.trim();
+    if (formKind === 'new') {
+      if (!v) return;
+      api('create', { name: v }).then(function (r) { closeForm(); team = { id: r.id }; load().then(function () { info('Team made. Send your team-mates its join link: Members.'); }); }, function (e) { info(e.message, true); });
+    } else if (!joinLink) {
+      if (!v) return;
+      api('joinLook', { link: v }).then(function (t) {
+        if (t.member || t.asked) { closeForm(); info(t.member ? 'You are in ' + t.team + ' already.' : 'You asked to join ' + t.team + ' already: a manager will accept you.'); return; }
+        joinLink = v; $('teamInput').hidden = true;                                       // step 2: say which team, one button to join or ask
+        $('teamFormLabel').textContent = t.join === 'anyone' ? 'Join ' + t.team + '? You join at once.' : 'Ask to join ' + t.team + '? A team manager accepts you.';
+        $('teamOk').textContent = t.join === 'anyone' ? 'Join the team' : 'Ask to join';
+      }, function (e) { info(e.message, true); });
+    } else {
+      api('join', { link: joinLink }).then(function (r) {
+        closeForm(); load().then(function () { info(r.result === 'joined' ? 'You are in the team.' : 'You asked to join: a manager will accept you.'); });
+      }, function (e) { info(e.message, true); });
+    }
   };
 
   // ---------- settings ----------
