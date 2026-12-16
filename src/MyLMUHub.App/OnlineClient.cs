@@ -23,6 +23,7 @@ public sealed class OnlineClient
         public string Name { get; set; } = "";             // your display name, for the top bar without a call
         public bool SharePace { get; set; } = true;        // share my race pace with my teams (stored; used from B5)
         public bool SharePublic { get; set; } = true;      // my fastest laps on the public leaderboard (ONLINE-SERVICE-PLAN 14.4: on by default; used from B7)
+        public string LiveShare { get; set; } = "all";     // my live sessions to my teams: all | events (2 h+ races) | off (moved here from team.json in B5)
     }
     Saved opts = new();
     string key = "";
@@ -33,6 +34,8 @@ public sealed class OnlineClient
     CancellationTokenSource login;
 
     public bool IsOnline => key.Length > 0;
+    public bool SharePace => opts.SharePace;
+    public string LiveShare { get => opts.LiveShare is "events" or "off" ? opts.LiveShare : "all"; set { opts.LiveShare = value; Save(); } }
 
     public OnlineClient(string dir = null)
     {
@@ -58,23 +61,47 @@ public sealed class OnlineClient
             try { SafeFile.WriteAllText(file, JsonSerializer.Serialize(opts)); } catch (Exception) { }
         }
     }
-    void Forget() { key = ""; opts.Name = ""; Save(); }
+    void Forget() { key = ""; opts.Name = ""; lock (etags) etags.Clear(); Save(); }
 
-    async Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null)
+    // GET answers kept with their ETag: the next GET of the same path sends If-None-Match, a 304 gives the kept answer (lists are asked every 10 minutes)
+    readonly Dictionary<string, (string Tag, string Body)> etags = new();
+    HttpRequestMessage Req(HttpMethod m, string path)
     {
-        if (key.Length == 0) return (409, "{\"error\":\"not online\"}");                     // offline: nothing leaves this PC
         var req = new HttpRequestMessage(m, Server + path);
         req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+        return req;
+    }
+    /// <summary>One call to the online service with this PC's key (also used by TeamClient). Offline = no call.</summary>
+    public async Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null)
+    {
+        if (key.Length == 0) return (409, "{\"error\":\"not online\"}");                     // offline: nothing leaves this PC
+        var req = Req(m, path);
+        (string Tag, string Body) kept = default;
+        if (m == HttpMethod.Get) lock (etags) if (etags.TryGetValue(path, out kept)) req.Headers.TryAddWithoutValidation("If-None-Match", kept.Tag);
         if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body, Web), Encoding.UTF8, "application/json");
         try
         {
             using var res = await http.SendAsync(req);
             var text = await res.Content.ReadAsStringAsync();
             if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) Forget();          // signed out elsewhere (Your devices, the website): offline here too
+            if (res.StatusCode == System.Net.HttpStatusCode.NotModified && kept.Body != null) return (200, kept.Body);
             if (text.Length > 1_000_000) return (502, "{\"error\":\"answer too big\"}");
+            if (m == HttpMethod.Get && res.IsSuccessStatusCode && res.Headers.ETag != null) lock (etags) etags[path] = (res.Headers.ETag.ToString(), text);
             return ((int)res.StatusCode, text.Length == 0 ? "{}" : text);
         }
         catch (Exception) { return (502, "{\"error\":\"cannot reach the online service\"}"); }
+    }
+    /// <summary>A file (the team logo) with this PC's key; null = none, not reachable or bigger than max.</summary>
+    public async Task<byte[]> Bytes(string path, int max)
+    {
+        if (key.Length == 0) return null;
+        try
+        {
+            using var res = await http.SendAsync(Req(HttpMethod.Get, path));
+            if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > max) return null;
+            var b = await res.Content.ReadAsByteArrayAsync(); return b.Length <= max ? b : null;
+        }
+        catch (Exception) { return null; }
     }
 
     static JsonNode Parse(string body) { try { return JsonNode.Parse(body); } catch (Exception) { return null; } }
@@ -130,9 +157,16 @@ public sealed class OnlineClient
             }
             case "share":
             {
+                bool was = opts.SharePace;
                 if (B(b, "pace") is bool p) opts.SharePace = p;
                 if (B(b, "public") is bool pub) opts.SharePublic = pub;
-                Save(); return (200, Status());
+                Save();
+                if (was != opts.SharePace && IsOnline)                                          // the share flag of my pace sheet on the server: my teams see it or not
+                {
+                    var (c, mine) = await Call(HttpMethod.Get, "/api/v2/me/pace");
+                    if (c == 200 && Parse(mine)?["rows"] is JsonArray rows && rows.Count > 0) await Call(HttpMethod.Post, "/api/v2/me/pace", new { rows, share = opts.SharePace });
+                }
+                return (200, Status());
             }
             default: return (404, "{\"error\":\"unknown action\"}");
         }

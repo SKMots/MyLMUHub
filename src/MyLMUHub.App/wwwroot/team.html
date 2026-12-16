@@ -92,15 +92,15 @@
 
   <section class="card" style="margin-top:14px">
     <h2>Team</h2>
-    <div class="sub" style="margin-bottom:0">Your teams: the races you drove together, everyone's race pace, the members. The team server, your phone and Discord: Settings (click your name).</div>
+    <div class="sub" style="margin-bottom:0">Your teams: the races you drove together, everyone's race pace, the members. Teams need Online (the button at the top, next to your name).</div>
     <div class="tchips" id="chips" hidden></div>
+    <div id="teamBtns" hidden style="margin-top:10px"><button class="btn" id="newTeamBtn">Make a team</button> <button class="btn" id="joinTeamBtn">Join with a link</button></div>
     <div class="livebar" id="liveBar"></div>
     <div class="faint" id="info" style="margin-top:8px"></div>
   </section>
 
   <section class="card" style="margin-top:14px" id="noTeamCard" hidden>
     <div id="noTeamText" class="sub" style="margin:0"></div>
-    <a class="btn lime" href="settings.html" style="margin-top:10px">Open Settings</a>
   </section>
 
   <!-- a team-mate racing now: their app's own numbers, little by default, more on demand -->
@@ -184,14 +184,15 @@
       <section class="card" style="margin-top:14px">
         <h2>Members</h2>
         <div class="sub">Click a driver card for their profile: tracks, where they are fastest in the team, their steadiest car, their team races.</div>
+        <div id="asksBox" hidden style="margin-top:14px"><h2 style="font-size:15px">Asking to join</h2><div class="scroll"><table class="tbl" id="asksTbl"></table></div></div>
         <div class="pcards" id="memCards"></div>
         <div class="scroll" style="margin-top:14px"><table class="tbl" id="memTbl"></table></div>
         <div id="inviteBox" hidden style="margin-top:16px">
-          <h2 style="font-size:15px">Invite someone</h2>
+          <h2 style="font-size:15px">Join link</h2>
+          <div class="sub" style="margin-left:0">Send the link in a chat: whoever opens it logs in with Discord and asks to join (or joins at once, if you pick that). Shown once: a new link stops the old one.</div>
           <div class="form" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
-            <div class="roles" id="invRoles"><label><input type="checkbox" value="driver" checked> Driver</label><label><input type="checkbox" value="engineer"> Engineer</label><label><input type="checkbox" value="owner"> Owner</label></div>
-            <label class="field">Valid for<select class="sel" id="invDays"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></label>
-            <button class="btn lime" id="invBtn">Make an invite code</button>
+            <label class="field">Who can join<select class="sel" id="joinMode"><option value="ask">They ask, a manager accepts</option><option value="anyone">Anyone with the link</option></select></label>
+            <button class="btn lime" id="invBtn">Make a new link</button><button class="btn" id="linkOffBtn" hidden>Turn the link off</button>
           </div>
           <div id="invOut" style="margin-top:10px"></div>
         </div>
@@ -206,7 +207,7 @@
     <div data-pane="settings" hidden>
       <section class="card" style="margin-top:14px">
         <h2>Settings for this team</h2>
-        <label class="switch"><input type="checkbox" id="shareChk"><div><b>Share my race pace with this team</b><span>Your best lap, optimal lap and race pace per track and car, sent when you open this page. Deleted from the team when you leave it.</span></div></label>
+        <label class="switch"><input type="checkbox" id="shareChk"><div><b>Share my race pace with my teams</b><span>Your best lap, optimal lap and race pace per track and car, for all your teams (the same switch as in Settings &gt; Online). Sent when it changes.</span></div></label>
         <div id="logoBox" hidden>
           <div class="logo-edit"><span class="tlogo big" id="logoPrev"></span>
             <div><b>Team logo</b><div class="faint" style="font-size:12.5px;margin:2px 0 8px">A picture (PNG, JPG, ...): made 256 × 256 here, and the server keeps only its pixels.</div>

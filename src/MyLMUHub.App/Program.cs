@@ -80,7 +80,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         server.GuestDo = (what, name) => { if (what == "start") guests.Start(name); else if (what == "stop") guests.Stop(); else if (what == "delete") guests.Delete(name, pace.Folder, pace.HandGiven(name)); };
         server.SessionsInfo = pace.Files; server.SessionsDo = pace.Manage;                   // My sessions page: hide / give to a guest / delete result files
         var online = new OnlineClient(); server.Online = online.Do;                                // Online (top bar + Settings): Discord login, device key
-        var team = new TeamClient(pace) { IsOnline = () => online.IsOnline }; server.Team = team.Do; pump.Team = team;   // the old team server: only while Online (B5 moves the Team page to v2)
+        var team = new TeamClient(pace, online); server.Team = team.Do; pump.Team = team;   // the Team page on /api/v2 (B5), through the Online login
         try { System.IO.File.Delete(System.IO.Path.Combine(AppPaths.Dir, "coach.json")); } catch (Exception) { }   // AI Coach is gone (R-1): delete the old file with the encrypted API key
         var twitch = new TwitchViewers(); server.Twitch = twitch.Get;                            // viewer count for the Twitch chat widget
         var updates = new UpdateService();

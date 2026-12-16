@@ -168,7 +168,7 @@
   };
   $('addTeamDrv').onclick = function () {
     var have = plan.drivers.map(function (d) { var m = memberFor(d.name); return m ? m.id : null; });
-    teamMembers.filter(function (m) { return m.roles.indexOf('driver') >= 0 && have.indexOf(m.id) < 0; }).forEach(function (m) {
+    teamMembers.filter(function (m) { return m.roles.indexOf('engineer') < 0 && have.indexOf(m.id) < 0; }).forEach(function (m) {
       var p = paceFor(m.name), first = plan.drivers[0];
       if (plan.drivers.length === 1 && first && !first.name) { first.name = m.name; if (p) first.lap = Math.round(p.pace * 1000) / 1000; }
       else plan.drivers.push({ name: m.name, lap: p ? Math.round(p.pace * 1000) / 1000 : (first ? first.lap : 0), maxStints: 0, maxTime: 0, minTime: 0 });

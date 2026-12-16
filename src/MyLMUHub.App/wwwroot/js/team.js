@@ -1,16 +1,15 @@
-// Hub page "Team" (owner 2026-11-16): the team server. Connect, set it up (server owner) or join with an invite code. Then:
+// Hub page "Team" (owner 2026-11-16; on the online service /api/v2 since B5): make a team or join one with a link (needs Online). Then:
 //  - NEW RACES FOR YOUR TEAMS (all teams): your races of the last 60 days and which team each was for (TeamClient.Suggest: the car's team name in the
 //    results file, the team's earlier races, team-mates in the car); send with one click or skip ("not a team race"); a team can send its races by itself.
-//  - one tab per team: Overview (numbers + race results showcase), Race pace (every member's sheet per track + car), Members (+ invites), Settings.
-//  - Account: your name, join another team, disconnect; the server owner makes teams.
-// Every action goes through the app (api/team?op=..., TeamClient.cs): the member key stays in the app. Text from the server is shown as text (esc), never HTML.
+//  - one tab per team: Overview (numbers + race results showcase), Race pace (every member's sheet per track + car), Members (+ join link, join asks), Settings.
+// Every action goes through the app (api/team?op=..., TeamClient.cs): the device key stays in the app. Text from the server is shown as text (esc), never HTML.
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, H = P.hub, F = P.format, R = P.paceRef, PM = P.paceMath, esc = H.esc;
   var $ = function (id) { return document.getElementById(id); };
   H.header('team');
   if (H.inApp) H.json('api/pace?light=1').then(function (i) { H.setWho(i.names && i.names[0]); }, function () {});
-  var st = null, team = null, tab = 'overview', members = [], results = [], pace = [], sug = { races: [], teams: [] }, mySessions = null, paceTrack = null, cls = '';
+  var st = null, team = null, tab = 'overview', members = [], tinfo = {}, results = [], pace = [], sug = { races: [], teams: [] }, mySessions = null, paceTrack = null, cls = '';
   try { tab = new URLSearchParams(location.search).get('tab') || localStorage.getItem('pw-team-tab') || 'overview'; } catch (e) {}
   if (tab === 'profile') tab = 'members';                                                // a profile is opened from Members, not kept
 
@@ -22,8 +21,8 @@
   function tile(k, v, n) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div><div class="n">' + (n || '') + '</div></div>'; }
   function day(t) { return new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
   function trackName(t) { return (R && R.trackName(t, '')) || t || ''; }
-  function roleWords(r) { return (r || []).map(function (x) { return x === 'owner' ? 'Owner' : x === 'engineer' ? 'Engineer' : 'Driver'; }).join(' + '); }
-  function isOwner() { return !!team && (team.roles || []).indexOf('owner') >= 0; }
+  function roleWords(r) { return (r || []).map(function (x) { return x === 'manager' ? 'Manager' : x === 'engineer' ? 'Engineer' : 'Driver'; }).join(' + ') || 'Member'; }
+  function isOwner() { return !!team && !!team.manager; }
   function teams() { return (st && st.me && st.me.teams) || []; }
   function teamById(id) { return teams().filter(function (t) { return t.id === id; })[0]; }
   function show(id, on) { $(id).hidden = !on; }
@@ -32,16 +31,15 @@
   // ---------- load ----------
   function load() {
     if (!H.inApp) { info('Open this page in the app.'); return; }
-    api('status').then(function (s) {
+    return api('status').then(function (s) {
       st = s;
       var member = !!(s.connected && s.member && s.me);
-      // not connected / no team yet: a pointer to Settings (where you connect, join or make a team)
+      // offline / no team yet: what to do (Online at the top; then make a team or paste a team-mate's join link)
       var noTeam = !member || !(s.me.teams || []).length;
-      show('noTeamCard', noTeam); show('chips', member);
-      $('noTeamText').textContent = !s.connected ? 'No team here yet. Teams need Online (the button at the top, next to your name); making and joining teams on the new online service comes in the next update.'
-        : !s.reachable ? 'The team server (' + s.url.replace(/^https:\/\//, '') + ') cannot be reached right now.'
-        : !member ? (s.setup ? 'This server is not set up yet: do it in Settings.' : 'Join your team in Settings, with its invite code.')
-        : s.me.admin ? 'You are in no team yet: make one in Settings.' : 'You are in no team yet: join one in Settings, with its invite code.';
+      show('noTeamCard', noTeam); show('chips', member); show('teamBtns', member);
+      $('noTeamText').textContent = !s.connected ? 'Teams need Online: click the Offline button at the top, next to your name, and log in with Discord.'
+        : !s.reachable ? 'The online service cannot be reached right now.'
+        : 'You are in no team yet: make one, or join your team with the link a team manager sends you.';
       info('');
       if (!member) { show('teamArea', false); show('newCard', false); return; }
       var keep = team && teamById(team.id); team = keep || teams()[0] || null;
@@ -60,10 +58,11 @@
     $('teamName').textContent = team.name; $('teamInfo').textContent = 'You: ' + roleWords(team.roles) + ' · ' + teams().length + (teams().length === 1 ? ' team' : ' teams'); loadLogos(); paintLogo();
     show('inviteBox', isOwner()); setTab(tab);
     var id = team.id;
-    Promise.all([api('members', { team: id }), api('results', { team: id }), api('pace', { team: id }).catch(function () { return []; })]).then(function (a) {
+    Promise.all([api('team', { team: id }), api('results', { team: id }), api('pace', { team: id }).catch(function () { return []; })]).then(function (a) {
       if (!team || team.id !== id) return;
-      members = a[0] || []; results = a[1] || []; pace = a[2] || [];
-      if (!pace.some(function (p) { return p.me; })) { try { localStorage.removeItem('pw-team-pace-' + id); } catch (e) {} sharePace(); }   // none of yours there: send it again
+      tinfo = a[0] || {}; members = tinfo.members || []; results = a[1] || []; pace = a[2] || [];
+      if (st.sharePace && !pace.some(function (p) { return p.me; })) { try { localStorage.removeItem('pw-team-pace'); } catch (e) {} sharePace(); }   // none of yours there: send it again
+      renderAsks();
       renderSummary(); renderResults(); renderMembers(); renderPace(); renderSettings(); renderTeamPace(); renderNews(); renderCards(); H.loaded();
     }, function (e) { info(e.message, true); });
   }
@@ -90,7 +89,7 @@
   function paintLogo() { if (!team) return; $('teamLogo').innerHTML = logoHtml(team, true); $('logoPrev').innerHTML = logoHtml(team, true); show('logoDel', !!(team.logo)); }
   function renderChips() {
     $('chips').innerHTML = teams().map(function (t) {
-      return '<button class="tchip' + (team && t.id === team.id ? ' on' : '') + '" data-team="' + t.id + '"><span class="tlogo">' + logoHtml(t) + '</span><span><b>' + esc(t.name) + '</b><small>' + esc(roleWords(t.roles)) + '</small></span></button>';
+      return '<button class="tchip' + (team && t.id === team.id ? ' on' : '') + '" data-team="' + t.id + '"><span class="tlogo">' + logoHtml(t) + '</span><span><b>' + esc(t.name) + '</b><small>' + esc(roleWords(t.roles)) + (t.asks ? ' · <b style="color:var(--yellow)">' + t.asks + ' asking to join</b>' : '') + '</small></span></button>';
     }).join('');
   }
   // the owner: a picture -> 256 x 256 PNG here (canvas: only its pixels leave this PC) -> the server (which checks and rebuilds it)
@@ -393,7 +392,7 @@
   $('trkTbl').onclick = function (e) { var r = e.target.closest('[data-trk]'); if (r) { paceTrack = r.getAttribute('data-trk'); renderPace(); window.scrollTo(0, $('pTrack').offsetTop - 20); } };
   $('pBack').onclick = function () { paceTrack = null; renderPace(); };
 
-  // my sheet: per track + car from my result files (the Race Pace numbers), sent to every team that has sharing on, when it changed
+  // my sheet: per track + car from my result files (the Race Pace numbers), ONE sheet for all my teams (v2), sent when it changed
   function myRows() {
     if (!mySessions) return null;
     return PM.groups(mySessions).slice(0, 400).map(function (g) {
@@ -402,79 +401,98 @@
     }).filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; });
   }
   function sharePace() {
-    var rows = myRows(); if (!rows) return;
-    var sig = JSON.stringify(rows);
-    (sug.teams || []).forEach(function (t) {
-      if (!t.share) return;
-      var k = 'pw-team-pace-' + t.id, old = null; try { old = localStorage.getItem(k); } catch (e) {}
-      var h = String(sig.length) + ':' + sig.slice(-200);
-      if (old === h) return;
-      api('sharePace', { team: t.id, rows: rows }).then(function () { try { localStorage.setItem(k, h); } catch (e) {} if (team && team.id === t.id) loadTeam(); }, function () {});
-    });
+    var rows = myRows(); if (!rows || !st || !st.member || !teams().length) return;
+    var sig = JSON.stringify(rows), h = String(sig.length) + ':' + sig.slice(-200), old = null;
+    try { old = localStorage.getItem('pw-team-pace'); } catch (e) {}
+    if (old === h) return;
+    api('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} if (team) loadTeam(); }, function () {});
   }
 
-  // ---------- members ----------
+  // ---------- members (v2: a manager or not, and a label Driver / Engineer; names come from each account) ----------
   function renderMembers() {
     var own = isOwner();
-    $('memTbl').innerHTML = '<thead><tr><th>Name</th><th>Role</th><th class="num">Tracks shared</th><th>Since</th><th></th></tr></thead><tbody>' + members.map(function (m) {
+    $('memTbl').innerHTML = '<thead><tr><th>Name</th><th>Manager</th><th>Role</th><th class="num">Tracks shared</th><th>Since</th><th></th></tr></thead><tbody>' + members.map(function (m) {
       var n = {}; pace.forEach(function (p) { if (p.user === m.id) n[p.track] = 1; });
-      var roles = own ? '<span class="roles">' + ['driver', 'engineer', 'owner'].map(function (r) { return '<label><input type="checkbox" data-role="' + r + '" data-user="' + m.id + '"' + (m.roles.indexOf(r) >= 0 ? ' checked' : '') + '> ' + r.charAt(0).toUpperCase() + r.slice(1) + '</label>'; }).join('') + '</span>' : esc(roleWords(m.roles));
-      return '<tr><td>' + esc(m.name) + (m.me ? ' <span class="faint">(you)</span>' : '') + '</td><td>' + roles + '</td><td class="num">' + Object.keys(n).length + '</td><td class="faint">' + day(m.joined) + '</td>' +
-        '<td style="text-align:right;white-space:nowrap">' + (own ? '<button class="btn sm" data-rename="' + m.id + '">Rename</button> ' : '') + (own && !m.me ? '<button class="btn sm" data-remove="' + m.id + '">Remove</button>' : '') + '</td></tr>';
+      var mgr = own ? '<input type="checkbox" data-mgr="' + m.id + '"' + (m.manager ? ' checked' : '') + '>' : m.manager ? 'Manager' : '';
+      var label = own || m.me ? '<select class="sel" data-label="' + m.id + '">' + [['', '--'], ['driver', 'Driver'], ['engineer', 'Engineer']].map(function (o) { return '<option value="' + o[0] + '"' + ((m.label || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+        : esc(m.label === 'engineer' ? 'Engineer' : m.label === 'driver' ? 'Driver' : '');
+      return '<tr><td>' + esc(m.name) + (m.me ? ' <span class="faint">(you)</span>' : '') + '</td><td>' + mgr + '</td><td>' + label + '</td><td class="num">' + Object.keys(n).length + '</td><td class="faint">' + day(m.joined) + '</td>' +
+        '<td style="text-align:right;white-space:nowrap">' + (own && !m.me ? '<button class="btn sm" data-remove="' + m.id + '">Remove</button>' : '') + '</td></tr>';
     }).join('') + '</tbody>';
+    show('inviteBox', own); if (own) { $('joinMode').value = tinfo.join || 'ask'; show('linkOffBtn', !!tinfo.link); }
   }
   $('memTbl').onclick = function (e) {
-    var rn = e.target.closest('[data-rename]');
-    if (rn) {                                                                                     // the owner: a member's name (best: first and last name, as in the game)
-      var who = members.filter(function (x) { return x.id === +rn.getAttribute('data-rename'); })[0]; if (!who) return;
-      var nn = prompt('Name of ' + who.name + ' in the team (first and last name, as in the game):', who.name); if (nn === null || !nn.trim() || nn.trim() === who.name) return;
-      api('renameMember', { team: team.id, user: who.id, name: nn.trim() }).then(function () { info('Renamed to ' + nn.trim() + '.'); loadTeam(); }, function (er) { info(er.message, true); });
-      return;
-    }
     var b = e.target.closest('[data-remove]'); if (!b) return;
     var m = members.filter(function (x) { return x.id === +b.getAttribute('data-remove'); })[0];
-    if (!m || !confirm('Remove ' + m.name + ' from ' + team.name + '? Their personal data in this team (race pace) is deleted; the races they drove with the team stay.')) return;
+    if (!m || !confirm('Remove ' + m.name + ' from ' + team.name + '? The races they drove with the team stay.')) return;
     api('remove', { team: team.id, user: m.id }).then(loadTeam, function (er) { info(er.message, true); });
   };
   $('memTbl').onchange = function (e) {
-    var c = e.target; if (!c.hasAttribute('data-role')) return;
-    var u = +c.getAttribute('data-user'), roles = [].slice.call(document.querySelectorAll('#memTbl input[data-user="' + u + '"]:checked')).map(function (x) { return x.getAttribute('data-role'); });
-    if (!roles.length) { c.checked = true; info('A member keeps at least one role.', true); return; }
-    api('roles', { team: team.id, user: u, roles: roles }).then(function () { info('Saved.'); load(); }, function (er) { info(er.message, true); loadTeam(); });
+    var c = e.target, u = +(c.getAttribute('data-mgr') || c.getAttribute('data-label')); if (!u) return;
+    var body = c.hasAttribute('data-mgr') ? { team: team.id, user: u, manager: c.checked } : { team: team.id, user: u, label: c.value || null };
+    if (body.label === null) { info('Pick Driver or Engineer.', true); loadTeam(); return; }                    // the server sets a label, it does not clear one
+    api('member', body).then(function () { info('Saved.'); load(); }, function (er) { info(er.message, true); loadTeam(); });
   };
+  // join asks (managers): accept or decline
+  function renderAsks() {
+    var asks = tinfo.asks || []; show('asksBox', isOwner() && asks.length > 0);
+    $('asksTbl').innerHTML = '<tbody>' + asks.map(function (a) {
+      return '<tr><td><b>' + esc(a.name) + '</b></td><td class="faint">' + esc(agoText(a.at)) + '</td><td style="text-align:right;white-space:nowrap"><button class="btn sm lime" data-ask="' + a.id + '" data-ok="1">Accept</button> <button class="btn sm" data-ask="' + a.id + '">Decline</button></td></tr>';
+    }).join('') + '</tbody>';
+    if (isOwner() && asks.length) info(asks.length + (asks.length === 1 ? ' person asks' : ' people ask') + ' to join ' + team.name + ': see Members.');
+  }
+  $('asksTbl').onclick = function (e) {
+    var b = e.target.closest('[data-ask]'); if (!b) return;
+    api('answer', { team: team.id, user: +b.getAttribute('data-ask'), accept: b.hasAttribute('data-ok') }).then(function () { info(''); load(); }, function (er) { info(er.message, true); });
+  };
+  // the join link (managers): a new one is shown once and stops the old one
   $('invBtn').onclick = function () {
-    var roles = [].slice.call(document.querySelectorAll('#invRoles input:checked')).map(function (x) { return x.value; });
-    if (!roles.length) { info('Pick at least one role.', true); return; }
-    api('invite', { team: team.id, roles: roles, days: +$('invDays').value }).then(function (r) {
-      $('invOut').innerHTML = '<div class="codebox">' + esc(r.code) + '</div><div class="faint">For ' + esc(team.name) + '. Works once, for ' + r.days + (r.days === 1 ? ' day' : ' days') +
-        '. Send it with the server address: ' + esc(st.url.replace(/^https:\/\//, '')) + '</div><button class="btn" id="copyCode" style="margin-top:6px">Copy</button>';
-      $('copyCode').onclick = function () { try { navigator.clipboard.writeText(r.code); this.textContent = 'Copied'; } catch (e) {} };
+    if (tinfo.link && !confirm('Make a new link? The old link stops working.')) return;
+    api('link', { team: team.id }).then(function (r) {
+      $('invOut').innerHTML = '<div class="codebox">' + esc(r.url) + '</div><div class="faint">For ' + esc(team.name) + '. Shown only now: copy it and send it in a chat.</div><button class="btn" id="copyCode" style="margin-top:6px">Copy</button>';
+      $('copyCode').onclick = function () { try { navigator.clipboard.writeText(r.url); this.textContent = 'Copied'; } catch (e) {} };
+      tinfo.link = true; show('linkOffBtn', true);
     }, function (e) { info(e.message, true); });
+  };
+  $('linkOffBtn').onclick = function () {
+    if (!confirm('Turn the join link off? Nobody can join with it any more.')) return;
+    api('linkOff', { team: team.id }).then(function () { $('invOut').innerHTML = ''; info('The join link is off.'); loadTeam(); }, function (e) { info(e.message, true); });
+  };
+  $('joinMode').onchange = function () { api('joinMode', { team: team.id, join: this.value }).then(function () { info('Saved.'); }, function (e) { info(e.message, true); loadTeam(); }); };
+  // make a team / join one with a pasted link
+  $('newTeamBtn').onclick = function () {
+    var n = prompt('Name of the new team:'); if (n === null || !n.trim()) return;
+    api('create', { name: n.trim() }).then(function (r) { team = { id: r.id }; info('Team made. Send your team-mates its join link: Members.'); load(); }, function (e) { info(e.message, true); });
+  };
+  $('joinTeamBtn').onclick = function () {
+    var l = prompt('Paste the team link a manager sent you:'); if (l === null || !l.trim()) return;
+    api('joinLook', { link: l }).then(function (t) {
+      if (t.member) { info('You are in ' + t.team + ' already.'); return; }
+      if (t.asked) { info('You asked to join ' + t.team + ' already: a manager will accept you.'); return; }
+      if (!confirm((t.join === 'anyone' ? 'Join ' : 'Ask to join ') + t.team + '?')) return;
+      return api('join', { link: l }).then(function (r) { info(r.result === 'joined' ? 'You are in ' + t.team + '.' : 'You asked to join ' + t.team + ': a manager will accept you.'); load(); });
+    }).catch(function (e) { info(e.message, true); });
   };
 
   // ---------- settings ----------
   function renderSettings() {
     if (!team) return;
     show('renameTeamBtn', isOwner()); show('logoBox', isOwner()); paintLogo();
-    var t = (sug.teams || []).filter(function (x) { return x.id === team.id; })[0];
-    $('shareChk').checked = !t || t.share !== false;
+    $('shareChk').checked = !!(st && st.sharePace);
   }
+  // the account-wide switch (Settings > Online): off = the server keeps my sheet but my teams do not see it
   $('shareChk').onchange = function () {
-    var on = this.checked, id = team.id;
-    // off: first take my sheet back from the team (an empty sheet), then switch sharing off
-    (on ? Promise.resolve() : api('sharePace', { team: id, rows: [] }).catch(function () {})).then(function () { return api('settings', { team: id, share: on }); }).then(function () {
-      try { localStorage.removeItem('pw-team-pace-' + id); } catch (e) {}
-      loadSuggest(); loadTeam();
-    });
+    H.online('share', { pace: this.checked }).then(function (s) { st.sharePace = s.sharePace; info('Saved.'); loadTeam(); }, function (e) { info(e.message, true); });
   };
   $('renameTeamBtn').onclick = function () {
     if (!team) return; var nn = prompt('New name for the team "' + team.name + '":', team.name); if (nn === null || !nn.trim() || nn.trim() === team.name) return;
     api('renameTeam', { team: team.id, name: nn.trim() }).then(function () { info('The team is now called ' + nn.trim() + '.'); load(); }, function (er) { info(er.message, true); });
   };
   $('leaveBtn').onclick = function () {
-    if (!team || !confirm('Leave "' + team.name + '"? Your personal data in this team (race pace) is deleted; the races you drove with the team stay in its results.')) return;
+    if (!team || !confirm('Leave "' + team.name + '"? The races you drove with the team stay in its results.' + (members.length === 1 ? ' You are its last member: the team is deleted.' : ''))) return;
     var me = members.filter(function (m) { return m.me; })[0]; if (!me) return;
-    api('remove', { team: team.id, user: me.id }).then(function () { team = null; load(); }, function (e) { info(e.message, true); });
+    var name = team.name;
+    api('remove', { team: team.id, user: me.id }).then(function (r) { team = null; load().then(function () { info(r.teamDeleted ? name + ' is deleted.' : 'You left ' + name + '.'); }); }, function (e) { info(e.message, true); });
   };
 
   // ---------- team-mates racing now (live sessions: their app's own numbers, every 2 s) ----------

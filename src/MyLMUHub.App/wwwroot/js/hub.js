@@ -250,9 +250,8 @@
     }, function (e) { done({ error: String(e), sessions: [], names: [], candidates: [] }); });
   }
 
-  // your race pace to each of your teams (owner 2026-11-16: a team showed only a team-mate's pace; it was sent only from the Team tab): per track + car (the
-  // Team tab's sheet), sent when it changed, or when the team has none of yours on the server (a lost one comes back). A team with sharing off answers
-  // { off: true } (TeamClient) and gets nothing.
+  // your race pace to your teams (owner 2026-11-16: it was sent only from the Team tab; v2 B5: ONE sheet for all your teams): per track + car (the Team tab's
+  // sheet), sent when it changed. Settings > Online "share my race pace" decides if your teams see it (the app sends the flag with it).
   function teamApi(op, body) { return fetch('api/team?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(r.status); return j; }); }); }
   function shareTeams(sessions) {
     var M = P.paceMath; if (!M) return;
@@ -261,58 +260,20 @@
       return { track: g.track, car: g.car, cls: g.cls || '', best: c.best || 0, optimal: c.optimal || 0, pace: c.clean >= 3 ? c.pace : 0, sd: c.clean >= 3 && c.sd > 0 ? c.sd : 0, clean: c.clean || 0, laps: c.laps || 0, last: g.last };
     }).filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; });
     if (!rows.length) return;
-    var sig = JSON.stringify(rows), h = String(sig.length) + ':' + sig.slice(-200);
+    var sig = JSON.stringify(rows), h = String(sig.length) + ':' + sig.slice(-200), old = null;
+    try { old = localStorage.getItem('pw-team-pace'); } catch (e) {}
+    if (old === h) return;
     teamApi('status').then(function (st) {
-      ((st && st.member && st.me && st.me.teams) || []).forEach(function (t) {
-        var k = 'pw-team-pace-' + t.id, old = null; try { old = localStorage.getItem(k); } catch (e) {}
-        teamApi('pace', { team: t.id }).catch(function () { return []; }).then(function (have) {
-          var mine = (have || []).some(function (p) { return p.me; });
-          if (old === h && mine) return;
-          return teamApi('sharePace', { team: t.id, rows: rows }).then(function (r) { if (r && !r.off) try { localStorage.setItem(k, h); } catch (e) {} });
-        }).catch(function () {});
-      });
-    }, function () {});
+      if (!(st && st.member && st.me && (st.me.teams || []).length)) return;
+      return teamApi('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} });
+    }).catch(function () {});
   }
-
-  // My stats on the website (2026-11-16): the Race Pace page's overview (pace.js, its default view: race sessions, all time, current game version), one row
-  // per track (every layout its own track) and class, with the alien race pace and hotlap of the reference sheet; the car = your fastest car there.
-  // Sent to the team server only when it changed (Settings: on by default; only you see it there).
-  // Not while a guest drives (the pages then show his files). Pages without the pace maths (pace-ref.js, pace-math.js) send nothing.
+  // not while a guest drives (the pages then show his files)
   var mineBusy = false;
   function shareMine(data) {
-    var R = P.paceRef, M = P.paceMath;
-    if (!inApp || mineBusy || !R || !M || !data || !data.sessions || !data.sessions.length) return;
+    if (!inApp || mineBusy || !data || !data.sessions || !data.sessions.length) return;
     mineBusy = true;
-    Promise.all([json('api/guest').catch(function () { return {}; }), json('api/reference').catch(function () { return null; })]).then(function (a) {
-      if (a[0] && a[0].current) return;
-      var ref = a[1] && a[1].csv ? R.parse(a[1].csv) : {};
-      var refFor = function (s, cls) { var t = ref[R.trackName(s.track, s.layout)], c = R.className(cls); return t && c ? t[c] || null : null; };
-      var all = data.sessions, cur = null;
-      all.forEach(function (s) { var m = R.major(s.version); if (m && (!cur || m > cur)) cur = m; });
-      var list = all.filter(function (s) { var rf = refFor(s, s['class']); return !R.isOld(s.version, rf && rf.patch, cur); });
-      var by = function (l, kf) { var m = {}, out = []; l.forEach(function (s) { var k = kf(s); if (!m[k]) { m[k] = { key: k, sessions: [], last: 0, laps: 0 }; out.push(m[k]); } m[k].sessions.push(s); m[k].last = Math.max(m[k].last, s.time); m[k].laps += s.laps.length; }); return out; };
-      var tracks = by(list, function (s) { return R.trackKey(s.track, s.layout); }), per = {};
-      tracks.forEach(function (t) { var s0 = t.sessions[t.sessions.length - 1]; t.base = R.trackName(s0.track, s0.layout) || s0.track; t.layout = s0.layout; per[t.base] = (per[t.base] || 0) + 1; });
-      var rows = [];
-      tracks.forEach(function (t) {
-        var name = per[t.base] > 1 && t.layout ? t.base + ' · ' + R.variantLabel(t.base, t.layout) : t.base;
-        by(t.sessions, function (s) { return s['class']; }).forEach(function (c) {
-          var d = M.combine(c.sessions, 0.05, ['Race']).dry, rf = refFor(c.sessions[0], c.key), bc = null;
-          by(c.sessions, function (s) { return s.car; }).forEach(function (k) { k.best = M.combine(k.sessions, 0.05, ['Race']).dry.best; if (k.best && (!bc || k.best < bc.best)) bc = k; });
-          var nc = {}; c.sessions.forEach(function (s) { nc[s.car] = 1; });
-          rows.push({ track: name.slice(0, 80), car: (bc ? bc.key : c.sessions[0].car || '?').slice(0, 80), cls: c.key || '', best: d.best || 0, optimal: d.optimal || 0, pace: d.pace || 0, sd: d.sd > 0 ? d.sd : 0,
-                      clean: d.clean || 0, laps: c.laps, last: c.last, refPace: rf && rf.race && rf.race[0] > 0 ? rf.race[0] : 0, refHot: rf && rf.hot > 0 ? rf.hot : 0, sessions: c.sessions.length, cars: Object.keys(nc).length });
-        });
-      });
-      rows = rows.filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; }).sort(function (a, b) { return b.last - a.last; }).slice(0, 400);
-      var sig = JSON.stringify(rows), h = sig.length + ':' + sig.slice(-300), old2 = null;
-      try { old2 = localStorage.getItem('pw-my-pace'); } catch (e) {}
-      shareTeams(data.sessions);                                                        // your race pace to your teams too (below)
-      if (old2 === h) return;
-      return fetch('api/team?op=myPace', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify({ rows: rows }) }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok && !j.off) try { localStorage.setItem('pw-my-pace', h); } catch (e) {} });
-      });
-    }).catch(function () {}).then(function () { mineBusy = false; });
+    json('api/guest').catch(function () { return {}; }).then(function (g) { if (!(g && g.current)) shareTeams(data.sessions); }).then(function () { mineBusy = false; });
   }
 
   // keeps a page's Race Pace data up to date: every 5 s a tiny check of the change number (gen: a new / changed result file, other names, a lap you just

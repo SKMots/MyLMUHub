@@ -18,6 +18,13 @@ public static class OnlineLogin
     /// <summary>The page the system browser opens: server/auth/app?c=challenge&amp;pc=this PC's name.</summary>
     public static string BrowserUrl(string server, string secret, string pc) =>
         server.TrimEnd('/') + "/auth/app?c=" + Challenge(secret) + "&pc=" + Uri.EscapeDataString(pc ?? "");
+
+    /// <summary>A pasted team join link (https://.../j/CODE) or the bare code -> the code (letters, digits, - and _ only: it goes into the server path); null = not one.</summary>
+    public static string LinkCode(string s)
+    {
+        s = (s ?? "").Trim().TrimEnd('/'); s = s[(s.LastIndexOf('/') + 1)..];
+        return s.Length is > 0 and <= 64 && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? s : null;
+    }
 }
 
 /// <summary>Writes a file so a crash or a full disk never leaves it half written (audit item 3): a temp file next to it, then a swap.</summary>
