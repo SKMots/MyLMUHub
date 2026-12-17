@@ -36,7 +36,7 @@
       var member = !!(s.connected && s.member && s.me);
       // offline / no team yet: what to do (Online at the top; then make a team or paste a team-mate's join link)
       var noTeam = !member || !(s.me.teams || []).length;
-      show('noTeamCard', noTeam); show('chips', member); show('teamBtns', member);
+      show('noTeamCard', noTeam); show('chips', member); show('teamMenuBtn', member); show('teamBtns', btnsShown());
       $('noTeamText').textContent = !s.connected ? 'Teams need Online: click the Offline button at the top, next to your name, and log in with Discord.'
         : !s.reachable ? 'The online service cannot be reached right now.'
         : 'You are in no team yet: make one, or join your team with the link a team manager sends you.';
@@ -469,7 +469,11 @@
     $('teamOk').textContent = kind === 'new' ? 'Make the team' : 'Look up the team';
     $('teamInput').value = ''; $('teamInput').hidden = false; $('teamInput').focus();
   }
-  function closeForm() { show('teamForm', false); show('teamBtns', true); }
+  // the make / join buttons hide behind a small "+ Team" button (open by themselves while you have no team)
+  var menuOpen = false;
+  function btnsShown() { var m = st && st.connected && st.member && st.me; return !!m && (!(st.me.teams || []).length || menuOpen); }
+  $('teamMenuBtn').onclick = function () { menuOpen = !menuOpen; show('teamBtns', btnsShown()); };
+  function closeForm() { show('teamForm', false); show('teamBtns', btnsShown()); }
   $('newTeamBtn').onclick = function () { openForm('new'); };
   $('joinTeamBtn').onclick = function () { openForm('join'); };
   $('teamCancel').onclick = closeForm;

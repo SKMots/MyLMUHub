@@ -211,6 +211,10 @@
     }
     var r = e.target.closest('[data-b]'); if (r) pickRow(r);
   };
+  // the laps + times panel on the right: shown by default, a button hides it (remembered)
+  var panelOff = false; try { panelOff = localStorage.getItem('pw-lv-panel') === 'off'; } catch (e) {}
+  $('lvLayout').classList.toggle('nopanel', panelOff);
+  $('panelBtn').onclick = function () { panelOff = !panelOff; $('lvLayout').classList.toggle('nopanel', panelOff); try { localStorage.setItem('pw-lv-panel', panelOff ? 'off' : 'on'); } catch (e) {} };
   $('cmpBtn').onclick = function (e) { e.stopPropagation(); $('cmpPop').hidden = !$('cmpPop').hidden; };
   $('cmpList').onclick = function (e) {
     var r = e.target.closest('[data-b]'); if (!r) return; e.preventDefault(); $('cmpPop').hidden = true;
@@ -275,8 +279,7 @@
     $('lapView').hidden = hash.v !== 'lap'; $('turnView').hidden = hash.v !== 'turn';
     // whole lap: the map next to the traces (sticky); turn by turn: back at the top
     var mb = $('mapBlock'), side = hash.v === 'lap';
-    if (side && mb.parentNode !== $('sideSlot')) $('sideSlot').appendChild(mb); else if (!side && mb.parentNode !== $('topRight')) $('topRight').insertBefore(mb, $('topRight').firstChild);
-    $('topRight').classList.toggle('nomap', side);
+    if (side && mb.parentNode !== $('sideSlot')) $('sideSlot').appendChild(mb); else if (!side && mb.parentNode !== $('turnMap')) $('turnMap').appendChild(mb);
     $('lowTitle').textContent = hash.v === 'turn' ? 'Turn by turn' : 'Traces';
     $('whole').style.display = range && hash.v === 'lap' ? '' : 'none';
     chips(tk);

@@ -90,11 +90,13 @@
 <div class="wrap">
   <header id="hdr"></header>
 
-  <section class="card" style="margin-top:14px">
-    <h2>Team</h2>
-    <div class="sub" style="margin-bottom:0">Your teams: the races you drove together, everyone's race pace, the members. Teams need Online (the button at the top, next to your name).</div>
-    <div class="tchips" id="chips" hidden></div>
-    <div id="teamBtns" hidden style="margin-top:10px"><button class="btn" id="newTeamBtn">Make a team</button> <button class="btn" id="joinTeamBtn">Join with a link</button></div>
+  <section class="card" style="margin-top:14px;padding-top:10px;padding-bottom:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <h2 style="margin:0" title="Your teams: the races you drove together, everyone's race pace, the members. Teams need Online (the button at the top, next to your name).">Team</h2>
+      <div class="tchips" id="chips" hidden style="margin-top:0"></div>
+      <button class="btn" id="teamMenuBtn" hidden title="Make a team, or join one with a link">+ Team</button>
+      <span id="teamBtns" hidden><button class="btn" id="newTeamBtn">Make a team</button> <button class="btn" id="joinTeamBtn">Join with a link</button></span>
+    </div>
     <div id="teamForm" hidden style="margin-top:10px"><label class="field" id="teamFormLabel" style="display:block">-</label>
       <input class="input" id="teamInput" style="min-width:320px" maxlength="300"> <button class="btn lime" id="teamOk">OK</button> <button class="btn" id="teamCancel">Cancel</button></div>
     <div class="livebar" id="liveBar"></div>

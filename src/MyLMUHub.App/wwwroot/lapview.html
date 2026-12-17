@@ -10,21 +10,22 @@
   /* fixed colours per channel (mockup 2A): your lap in the channel's colour, the lap you compare with always orange */
   :root { --lvA:#35C8C0; --lvB:#F2994A; --lvSpeed:#35C8C0; --lvThr:#3FD07A; --lvBrk:#FF6B6B; --lvStr:#7FB2FF; --lvGear:#F2C94C; --lvDelta:#C9A2FF; --lvBad:#FF8A6B; --lvGood:#3FD07A; }
   .lv-head { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-  .lv-top { display:grid; grid-template-columns:minmax(360px,440px) 1fr; gap:14px; margin-top:14px; }
-  @media (max-width:1100px) { .lv-top { grid-template-columns:1fr; } }
   .lv-laps td, .lv-laps th { padding:6px 6px; } .lv-laps tr.a td { background:color-mix(in srgb, var(--lvA) 16%, transparent); } .lv-laps .chip { font-size:10px; padding:1px 5px; }
   .lv-laps .ab { display:inline-flex; gap:4px; } .lv-laps .ab b { display:inline-block; width:20px; text-align:center; border-radius:4px; font-size:11px; cursor:pointer; color:var(--faint); border:1px solid var(--line); }
   .lv-laps .ab b.on.A { background:var(--lvA); color:#06201E; border-color:var(--lvA); } .lv-laps .ab b.on.B { background:var(--lvB); color:#231203; border-color:var(--lvB); }
-  .lv-right { display:grid; grid-template-columns:1fr minmax(230px,280px); gap:14px; }
-  @media (max-width:900px) { .lv-right { grid-template-columns:1fr; } }
+  .lv-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; margin-top:14px; align-items:start; }
+  .lv-layout.nopanel { grid-template-columns:minmax(0,1fr); } .lv-layout.nopanel .lv-panel { display:none; }
+  .lv-main > .card { margin-top:0; }
+  .lv-panel { position:sticky; top:96px; max-height:calc(100vh - 110px); overflow:auto; display:flex; flex-direction:column; gap:14px; }
+  .lv-cards { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; align-content:start; }
+  @media (max-width:1000px) { .lv-layout { grid-template-columns:minmax(0,1fr); } .lv-panel { position:static; max-height:none; } }
   .lv-mapbox { position:relative; background:var(--tile2); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
   #map svg { width:100%; height:440px; display:block; cursor:grab; touch-action:none; } #map svg.drag { cursor:grabbing; }
   .lv-maptools { position:absolute; right:8px; top:8px; display:flex; gap:6px; } .lv-maptools button { font:inherit; font-size:12px; padding:4px 9px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
-  .lv-whole { display:grid; grid-template-columns:minmax(0,1fr) minmax(360px,34%); gap:14px; align-items:start; }
+  .lv-whole { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:14px; align-items:start; }
   .lv-whole[hidden] { display:none; }
   .lv-side { position:sticky; top:96px; } .lv-side #map svg { height:min(620px, calc(100vh - 170px)); }   /* top: below the sticky hub header */
   @media (max-width:1100px) { .lv-whole { grid-template-columns:1fr; } .lv-side { position:static; } }
-  .lv-right.nomap { grid-template-columns:1fr; } .lv-right.nomap .lv-cards { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; align-content:start; }
   .lv-legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); padding:6px 2px 0; } .lv-legend b { font-weight:900; }
   .lv-card { border-radius:12px; padding:10px 12px; margin-bottom:8px; background:var(--tile); border:1px solid var(--line); } .lv-card .k { font-size:12px; color:var(--muted); } .lv-card .v { font-family:var(--mono); font-size:21px; font-weight:700; }
   .lv-card.A { border-color:var(--lvA); background:color-mix(in srgb, var(--lvA) 10%, var(--tile)); } .lv-card.B { border-color:var(--lvB); background:color-mix(in srgb, var(--lvB) 10%, var(--tile)); }
@@ -66,6 +67,7 @@
       <span class="seg" id="views"><button data-v="lap" class="on">Whole lap</button><button data-v="turn">Turn by turn</button></span>
       <button class="btn" id="cmpBtn" title="pick a lap to compare with">Compare with: <b id="cmpName" style="color:var(--lvB)">nothing</b> &#9662;</button>
       <div class="pop" id="cmpPop" hidden><div class="pop-h">Compare with</div><div class="pop-list" id="cmpList"></div></div>
+      <button class="btn" id="panelBtn" title="show or hide the laps and times on the right">Laps &amp; times</button>
       <button class="btn" id="lbBtn" title="the fastest laps on this track: pick one to lay over yours">Leaderboard</button>
       <button class="btn" id="export" title="save lap A as a file on your desktop, to send to a friend">Save lap as file</button>
       <button class="btn" id="shareBtn" title="a link anyone can open for 3 days (needs Online)">Share &#9662;</button>
@@ -76,27 +78,9 @@
     <div class="sub" id="sub" style="margin:6px 0 0">Loading...</div>
   </section>
 
-  <div class="lv-top">
-    <section class="card">
-      <h2>Laps</h2>
-      <div class="sub">Click a lap to look at it. B = the lap to compare with.</div>
-      <div class="scroll" style="max-height:470px"><table class="tbl lv-laps" id="laps"></table></div>
-    </section>
-    <section class="card lv-right" id="topRight">
-      <div id="mapBlock">
-        <div class="lv-mapbox"><div id="map"></div><div class="lv-maptools"><button id="fit" title="the whole track (or double-click the map)">Fit</button></div></div>
-        <div class="lv-legend" id="legend"></div>
-      </div>
-      <div class="lv-cards">
-        <div class="lv-card A"><div class="k" id="aName">You</div><div class="v" id="aTime">--</div></div>
-        <div class="lv-card B" id="bCard"><div class="k" id="bName">Compare</div><div class="v" id="bTime">--</div></div>
-        <div class="lv-card"><div class="k">Gap at the line</div><div class="v" id="gEnd">--</div></div>
-        <div class="lv-card"><div class="k" id="curWhere">--</div><div class="v" id="curGap" style="font-size:19px">--</div><div class="k">gap at this point</div></div>
-      </div>
-    </section>
-  </div>
-
-  <section class="card" style="margin-top:14px">
+  <div class="lv-layout" id="lvLayout">
+  <div class="lv-main">
+  <section class="card">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;min-height:38px">
       <h2 id="lowTitle">Turns</h2><button class="btn" id="whole" style="display:none">Whole lap</button>
     </div>
@@ -109,11 +93,15 @@
       <label class="scrub"><span class="muted" style="white-space:nowrap">Where on the lap</span><input type="range" id="scrub" min="0" max="1000" value="0"><span class="mono" id="scrubM" style="white-space:nowrap">0 m</span></label>
       <div class="faint" style="margin-top:8px">Delta: + = your lap (A) is behind at that point. Move over the traces, drag the bar or click the map to move along the track; click a turn to zoom in.</div>
       </div>
-      <div class="lv-side" id="sideSlot"></div>   <!-- whole lap: the map sits here, next to the traces, and stays in view while you scroll -->
+      <div class="lv-side" id="sideSlot"><div id="mapBlock">
+        <div class="lv-mapbox"><div id="map"></div><div class="lv-maptools"><button id="fit" title="the whole track (or double-click the map)">Fit</button></div></div>
+        <div class="lv-legend" id="legend"></div>
+      </div></div>   <!-- whole lap: the map sits here, next to the traces, and stays in view while you scroll -->
     </div>
 
     <!-- turn by turn (V4.3, mockup 2B): the map above zooms to the turn -->
     <div id="turnView" hidden>
+      <div id="turnMap" style="margin-bottom:12px"></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr));align-items:start">
         <div>
           <div class="tip-card"><div class="muted" id="tHead">--</div><div style="font-size:28px;font-weight:800;margin-top:4px" id="tGap">--</div></div>
@@ -127,6 +115,23 @@
       </div>
     </div>
   </section>
+  </div>
+  <aside class="lv-panel">
+    <section class="card" id="topRight">
+      <div class="lv-cards">
+        <div class="lv-card A"><div class="k" id="aName">You</div><div class="v" id="aTime">--</div></div>
+        <div class="lv-card B" id="bCard"><div class="k" id="bName">Compare</div><div class="v" id="bTime">--</div></div>
+        <div class="lv-card"><div class="k">Gap at the line</div><div class="v" id="gEnd">--</div></div>
+        <div class="lv-card"><div class="k" id="curWhere">--</div><div class="v" id="curGap" style="font-size:19px">--</div><div class="k">gap at this point</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Laps</h2>
+      <div class="sub">Click a lap to look at it. B = the lap to compare with.</div>
+      <div class="scroll" style="max-height:max(220px,calc(100vh - 420px))"><table class="tbl lv-laps" id="laps"></table></div>
+    </section>
+  </aside>
+  </div>
   </div>
   <!-- leaderboard: the laps of other drivers on this track (online board, team-mates, lap files) + your fastest; a click lays that lap over lap A -->
   <aside class="lb" id="lb" hidden>
