@@ -340,3 +340,7 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .lb-row > span { flex:1; min-width:0; display:flex; flex-direction:column; } .lb-row i { font-style:normal; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lb-row small { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lb-row em { font-style:normal; font-family:var(--mono); display:flex; flex-direction:column; align-items:flex-end; }
 .lb-row.first > b { color:var(--yellow); } .lb-row.me { box-shadow:inset 0 0 0 1px var(--accent); } .lb-row.on { background:var(--accent-tint); }
+.lb-rep { margin:-2px 0 6px; padding:8px 10px; border-radius:8px; background:var(--tile2); font-size:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .lb-rep .btn { padding:3px 10px; font-size:12px; }
+.lb-row > .btn.quiet { padding:2px 8px; font-size:11px; opacity:.7; } .lb-row:hover > .btn.quiet { opacity:1; }
+#lbOn select { background:var(--tile); color:var(--text); border:1px solid var(--line, transparent); border-radius:8px; padding:4px 8px; max-width:100%; }
+#lbSrcBar[hidden], #lbOn[hidden] { display:none; }

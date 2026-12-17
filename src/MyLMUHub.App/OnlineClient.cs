@@ -124,7 +124,12 @@ public sealed class OnlineClient
         {
             case "status": return (200, Status());                                           // local only: drawn on every page, so never a call
             case "community":
-                try { Open(Community); return (200, "{\"ok\":true}"); } catch (Exception) { return (500, "{\"error\":\"could not open the browser\"}"); }
+                try
+                {
+                    string link = Community;                                                   // the owner can change the invite on the server (admin page); built-in when offline / unreachable
+                    if (IsOnline && (await Call(HttpMethod.Get, "/api/v2/community")) is (200, var cb) && S(Parse(cb), "link") is string l
+                        && (l.StartsWith("https://discord.gg/", StringComparison.Ordinal) || l.StartsWith("https://discord.com/invite/", StringComparison.Ordinal)) && l.Length < 100) link = l;
+                    Open(link); return (200, "{\"ok\":true}"); } catch (Exception) { return (500, "{\"error\":\"could not open the browser\"}"); }
             case "login":
             {
                 if (IsOnline) return (200, Status());
@@ -153,6 +158,28 @@ public sealed class OnlineClient
                 if (r.Code == 200) await Do("me", null);                                       // the name as the server keeps it
                 return r;
             }
+            case "board":                                                                      // B8.3: the online leaderboard of a track (the page's filters; the server picks defaults)
+            {
+                string track = S(b, "track"); if (string.IsNullOrEmpty(track) || track.Length > 100) return (400, "{\"error\":\"track\"}");
+                string q = "?track=" + Uri.EscapeDataString(track);
+                if (b["ver"] is JsonValue vv && vv.TryGetValue<double>(out var ver) && ver > 0) q += "&ver=" + ver.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (S(b, "cls") is { Length: > 0 and < 60 } cls) q += "&cls=" + Uri.EscapeDataString(cls);
+                if (S(b, "car") is { Length: > 0 and < 100 } car) q += "&car=" + Uri.EscapeDataString(car);
+                return await Call(HttpMethod.Get, "/api/v2/leaderboard" + q);
+            }
+            case "boardLap":                                                                   // a row clicked: the lap file -> cleaned -> laps-others (like a team-mate's lap) -> { folder, id } for lap B
+            {
+                long id = b["id"] is JsonValue iv && iv.TryGetValue<long>(out var il) ? il : 0; if (id <= 0) return (400, "{}");
+                var gz = await Bytes($"/api/v2/laps/{id}/file", 300_000); if (gz == null) return (502, "{\"error\":\"could not download this lap\"}");
+                var (named, _, err) = LapFile.Clean(gz, 0, S(b, "name") ?? "");                // the file has no name: the display name goes in
+                if (named == null) return (502, JsonSerializer.Serialize(new { error = err ?? "not a lap file" }));
+                return (200, JsonSerializer.Serialize(LapRecorder.Import(named, "online"), Web));
+            }
+            case "report":
+            {
+                long id = b["id"] is JsonValue iv && iv.TryGetValue<long>(out var il) ? il : 0; if (id <= 0) return (400, "{}");
+                return await Call(HttpMethod.Post, $"/api/v2/laps/{id}/report", new { reason = S(b, "reason") });
+            }
             case "devices": return await Call(HttpMethod.Get, "/api/v2/devices");
             case "deviceOut":
             {
@@ -161,10 +188,11 @@ public sealed class OnlineClient
             }
             case "share":
             {
-                bool was = opts.SharePace;
+                bool was = opts.SharePace, wasPub = opts.SharePublic;
                 if (B(b, "pace") is bool p) opts.SharePace = p;
                 if (B(b, "public") is bool pub) opts.SharePublic = pub;
                 Save();
+                if (wasPub != opts.SharePublic) await SendPublic();                              // B8.3: off = my laps leave the public lists at once
                 if (was != opts.SharePace && IsOnline)                                          // the share flag of my pace sheet on the server: my teams see it or not
                 {
                     var (c, mine) = await Call(HttpMethod.Get, "/api/v2/me/pace");
@@ -175,6 +203,9 @@ public sealed class OnlineClient
             default: return (404, "{\"error\":\"unknown action\"}");
         }
     }
+
+    /// <summary>B8.3: my public-leaderboard switch to the server (login + when changed). A failure is not retried: it goes again at the next login / change.</summary>
+    Task SendPublic() => IsOnline ? Call(HttpMethod.Post, "/api/v2/me/public", new { @public = opts.SharePublic }) : Task.CompletedTask;
 
     /// <summary>Every 2 s: is the browser login done? 202 = not yet, 200 = { key, name } (once), 404 = expired / unknown. Gives up after 5 minutes like the server.</summary>
     async Task Poll(string secret, CancellationToken stop)
@@ -194,7 +225,7 @@ public sealed class OnlineClient
                 var k = S(j, "key");
                 if (k == null || !k.StartsWith("mlh2_", StringComparison.Ordinal) || k.Length > 200) { note = "unexpected answer from the server"; return; }
                 if (stop.IsCancellationRequested) return;
-                key = k; opts.Name = S(j, "name") ?? ""; Save(); note = ""; return;
+                key = k; opts.Name = S(j, "name") ?? ""; Save(); note = ""; await SendPublic(); return;   // the switch may have been changed while offline
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
             catch (Exception) { }                                                              // no network for a moment: ask again

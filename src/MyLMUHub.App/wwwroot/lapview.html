@@ -125,9 +125,11 @@
     </div>
   </section>
   </div>
-  <!-- leaderboard: the laps of other drivers on this track (team-mates, lap files; the online board comes later) + your fastest; a click lays that lap over lap A -->
+  <!-- leaderboard: the laps of other drivers on this track (online board, team-mates, lap files) + your fastest; a click lays that lap over lap A -->
   <aside class="lb" id="lb" hidden>
     <div class="lb-h"><div><div class="clabel">Leaderboard</div><b id="lbTitle">This track</b></div><button class="btn quiet" id="lbX" title="close">&times;</button></div>
+    <div class="bar" style="margin:0 0 10px" id="lbSrcBar" hidden><span class="seg" id="lbSrc"><button data-v="on" class="on">Online</button><button data-v="local">Team &amp; files</button></span></div>
+    <div class="bar" style="margin:0 0 10px;flex-wrap:wrap;gap:8px" id="lbOn" hidden></div>
     <div class="bar" style="margin:0 0 10px"><span class="seg" id="lbCars"><button data-v="all" class="on">All cars</button><button data-v="car">This car</button></span></div>
     <div class="lb-sum" id="lbSum"></div>
     <div id="lbTargets"></div>

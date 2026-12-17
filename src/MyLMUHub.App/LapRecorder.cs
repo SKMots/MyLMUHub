@@ -293,9 +293,9 @@ public sealed class LapRecorder : IDisposable
         string dir = Path.Combine(OthersDir, Safe(info.Track + "__" + info.Car)); Directory.CreateDirectory(dir);
         string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(gz))[..12].ToLowerInvariant();
         var old = Directory.EnumerateFiles(dir, "*-" + hash + "-*.json.gz").FirstOrDefault();
-        if (old == null && from == "team")                                                    // a team-mate's new fastest lap replaces their older one
-            foreach (var t in Directory.EnumerateFiles(dir, "*-team.json.gz")) { var h = HeadOf(t); if (h != null && h.Driver == info.Driver && h.Car == info.Car) { try { File.Delete(t); } catch (IOException) { } } }
-        string f = old ?? Path.Combine(dir, info.At + "-" + hash + "-" + (from == "team" ? "team" : "file") + ".json.gz");
+        if (old == null && from is "team" or "online")                                        // a team-mate's / online driver's new fastest lap replaces their older one
+            foreach (var t in Directory.EnumerateFiles(dir, "*-" + from + ".json.gz")) { var h = HeadOf(t); if (h != null && h.Driver == info.Driver && h.Car == info.Car) { try { File.Delete(t); } catch (IOException) { } } }
+        string f = old ?? Path.Combine(dir, info.At + "-" + hash + "-" + (from is "team" or "online" ? from : "file") + ".json.gz");
         if (old == null) File.WriteAllBytes(f, gz);
         return new { folder = Path.GetFileName(dir), id = Path.GetFileName(f), track = info.Track, car = info.Car, driver = info.Driver, time = info.Time };
     }
@@ -311,7 +311,7 @@ public sealed class LapRecorder : IDisposable
                 {
                     var h = HeadOf(f); if (h == null || h.Track != track) continue;
                     list.Add(new { folder = Path.GetFileName(Path.GetDirectoryName(f)), id = Path.GetFileName(f), driver = h.Driver, car = h.Car, time = h.Time, at = h.At, length = h.Length,
-                                   src = f.EndsWith("-team.json.gz") ? "team" : "file" });
+                                   src = f.EndsWith("-team.json.gz") ? "team" : f.EndsWith("-online.json.gz") ? "online" : "file" });
                 }
         }
         catch (Exception) { }

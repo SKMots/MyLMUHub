@@ -45,7 +45,7 @@
   function fastest(l, but) { var b = null; l.forEach(function (x) { if (x.valid && !x.pit && x.id !== but && x.time > 0 && (!b || x.time < b.time)) b = x; }); return b; }
   function bId() { if (hash.b === 'none') return null; if (hash.b === 'best') { var f = fastest(all, hash.a); return f && f.id; } return hash.b; }
   function headOf(id) { return all.filter(function (x) { return x.id === id; })[0] || list.filter(function (x) { return x.id === id; })[0]; }
-  function bLabel() { var b = bId(), o = other(b); if (o) return (o.driver || 'Another driver') + (o.car !== list[0].car ? ' · ' + o.car : '') + (o.src === 'team' ? ' (team)' : ' (file)'); var h = b && headOf(b); if (!h) return 'B'; return hash.b === 'best' ? 'Your fastest (lap ' + h.lap + (String(h.start) !== hash.s ? ', ' + F.day(h.start) : '') + ')' : 'Lap ' + h.lap; }
+  function bLabel() { var b = bId(), o = other(b); if (o) return (o.driver || 'Another driver') + (o.car !== list[0].car ? ' · ' + o.car : '') + ' (' + srcName(o.src) + ')'; var h = b && headOf(b); if (!h) return 'B'; return hash.b === 'best' ? 'Your fastest (lap ' + h.lap + (String(h.start) !== hash.s ? ', ' + F.day(h.start) : '') + ')' : 'Lap ' + h.lap; }
   function aLabel() { var h = headOf(hash.a); return 'You · lap ' + (h ? h.lap : '?'); }
   function bShort() { var b = bId(), o = other(b); if (o) return (o.driver || 'they').split(' ')[0]; var h = b && headOf(b); return h ? 'lap ' + h.lap : 'B'; }   // in sentences: "lap 3 brakes 9 m later"
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -67,7 +67,7 @@
       return Promise.all([lap(hash.a), b ? lap(b) : null, U.ready]); }).then(function (x) {
         A = x[0]; B = x[1]; loadedKey = hash.f + '|' + hash.s + '|' + hash.a + '|' + hash.b;
         g = B ? V.gap(A, B) : null; recA = V.rec(A); turns = U.turns(recA) || []; gaps = g ? V.turnGaps(turns, g, A.step, A.length) : null; cur = 0;
-        top(); view(); teamLaps();
+        top(); view(); teamLaps(); onlineStatus();
       });
     }).catch(function (e) { $('sub').textContent = 'Could not read the laps: ' + e; });
   }
@@ -117,7 +117,7 @@
     list.forEach(function (x) { if (x.id !== hash.a) o += row(x.id, 'Lap ' + x.lap + (x.valid ? '' : ' (invalid)'), F.lap(x.time)); });
     o += head('Other drivers');
     others.slice().sort(function (p, q) { return p.time - q.time; }).forEach(function (x) {
-      o += row('o:' + x.folder + '/' + x.id, (x.driver || 'Another driver') + (x.car !== h0.car ? ' · ' + x.car : '') + (x.src === 'team' ? ' · team' : ' · file'), F.lap(x.time));
+      o += row('o:' + x.folder + '/' + x.id, (x.driver || 'Another driver') + (x.car !== h0.car ? ' · ' + x.car : '') + ' · ' + srcName(x.src), F.lap(x.time));
     });
     o += '<label class="pop-row" data-b="import"><span>Open a lap file...</span><small>from a friend</small></label>';
     $('cmpList').innerHTML = o; leaderboard(h0, fa, cv); $('cmpName').textContent = B ? bLabel() : 'nothing';
@@ -132,10 +132,39 @@
   };
   // the leaderboard drawer: your fastest here + every other driver's lap on this track, fastest first. Summary (top %, behind the fastest), targets (the next place,
   // the podium, the fastest: what it takes), the list; a click lays that lap over lap A. The online board will feed the same rows.
-  var lbCars = 'all';
+  // B8.3: logged in, the drawer shows the ONLINE board (GET leaderboard: one row per driver, class buttons, version, car; the server picks the defaults) or "Team & files"
+  // (the local list). A click on an online row downloads the lap (boardLap -> laps-others, src online) and makes it lap B.
+  var lbCars = 'all', lbSrc = 'on', lbOnline = false, lbAsked = false, lbSel = { cls: '', ver: 0, car: null }, lbBoard = null, lbKey = '', lbErr = '', lbGot = {}, lbRep = null;   // lbSel.car: null = auto (your car when 2+ drivers have it), '' = all
+  var REASONS = ['impossible time', 'wrong car or class', 'rude name', 'other'];
+  function srcName(s) { return s === 'team' ? 'team' : s === 'online' ? 'online' : 'file'; }
+  function onlineStatus() { if (lbAsked) return; lbAsked = true; H.online('status').then(function (s) { lbOnline = !!(s && s.online); $('lbSrcBar').hidden = !lbOnline; if (lbOnline && list[0]) top(); }, function () {}); }
+  function boardFetch(h0) {
+    var key = [h0.track, lbSel.cls, lbSel.ver, lbSel.car].join('|'); if (key === lbKey) return; lbKey = key; lbErr = '';
+    H.online('board', { track: h0.track, cls: lbSel.cls, ver: lbSel.ver, car: lbSel.car || '' }).then(function (r) {
+      if (key !== lbKey) return;   // a newer ask is on its way
+      lbBoard = r; lbSel.cls = r.cls || ''; lbSel.ver = r.ver || 0;
+      if (lbSel.car === null) { var c = (r.cars || []).filter(function (x) { return x.name === h0.car; })[0]; lbSel.car = c && c.drivers >= 2 ? h0.car : ''; }
+      if (list[0]) top();
+    }, function (e) { if (key !== lbKey) return; lbBoard = null; lbErr = 'Could not reach the online leaderboard (' + e.message + ').'; if (list[0]) top(); });
+  }
+  function boardControls(h0) {
+    var b = lbBoard, el = $('lbOn'); if (!b) { el.innerHTML = ''; return; }
+    el.innerHTML = '<span class="seg">' + (b.classes || []).map(function (c) { return '<button data-cls="' + esc(c.name) + '"' + (c.name === b.cls ? ' class="on"' : '') + ' title="' + c.drivers + ' drivers">' + esc(c.name) + '</button>'; }).join('') + '</span>' +
+      '<select data-sel="ver" title="game version">' + (b.vers || []).map(function (v) { return '<option value="' + v + '"' + (v === b.ver ? ' selected' : '') + '>Game ' + esc(String(v)) + '</option>'; }).join('') + '</select>' +
+      '<select data-sel="car" title="car"><option value="">All cars</option>' + (b.cars || []).map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.name === lbSel.car ? ' selected' : '') + '>' + esc(c.name) + ' (' + c.drivers + ')</option>'; }).join('') + '</select>';
+  }
   function leaderboard(h0, fa, cv) {
-    var rows = others.filter(function (x) { return lbCars === 'all' || x.car === h0.car; }).map(function (x) { return { v: 'o:' + x.folder + '/' + x.id, name: x.driver || 'Another driver', car: x.car, time: x.time, src: x.src }; });
-    if (fa) rows.push({ v: 'best', name: 'You', car: h0.car, time: fa.time, me: true });
+    var on = lbOnline && lbSrc === 'on';
+    $('lbOn').hidden = !on; $('lbCars').parentNode.hidden = on;
+    var rows;
+    if (on) {
+      if (!$('lb').hidden) boardFetch(h0);
+      boardControls(h0);
+      rows = ((lbBoard && lbBoard.rows) || []).map(function (x) { return { v: x.me && fa ? 'best' : 'ol:' + x.id, id: x.id, name: x.name, car: x.car, time: x.time, src: 'online', me: !!x.me }; });
+    } else {
+      rows = others.filter(function (x) { return x.src !== 'online' && (lbCars === 'all' || x.car === h0.car); }).map(function (x) { return { v: 'o:' + x.folder + '/' + x.id, name: x.driver || 'Another driver', car: x.car, time: x.time, src: x.src }; });
+      if (fa) rows.push({ v: 'best', name: 'You', car: h0.car, time: fa.time, me: true });
+    }
     rows = rows.filter(function (r) { return r.time > 0; }).sort(function (p, q) { return p.time - q.time; });
     $('lbTitle').textContent = P.paceRef.trackName(h0.track, '') || h0.track;
     var mi = rows.map(function (r) { return r.me; }).indexOf(true), me = rows[mi], n = rows.length;
@@ -144,17 +173,44 @@
     // targets: the next place up, the podium, the fastest (only the ones above you)
     var tg = [], seen = {};
     [[mi - 1, '+1 place', 'up'], [2, 'Podium', 'mid'], [0, 'Fastest', 'top']].forEach(function (t) { if (mi > 0 && t[0] >= 0 && t[0] < mi && !seen[t[0]]) { seen[t[0]] = 1; tg.push({ r: rows[t[0]], label: t[1], kind: t[2] }); } });
-    $('lbTargets').innerHTML = tg.map(function (t) { return '<div class="lb-tg ' + t.kind + '" data-b="' + esc(t.r.v) + '" title="lay this lap over yours"><i>' + (t.kind === 'up' ? '&#9650;' : t.kind === 'mid' ? '&#9650;&#9650;' : '&#9733;') + '</i><span>' + t.label + '</span><b class="num">' + F.plusSec(t.r.time - me.time) + '</b><em class="num">' + F.lap(t.r.time) + '</em></div>'; }).join('');
+    $('lbTargets').innerHTML = tg.map(function (t) { return '<div class="lb-tg ' + t.kind + '" data-b="' + esc(t.r.v) + '" data-name="' + esc(t.r.name) + '" title="lay this lap over yours"><i>' + (t.kind === 'up' ? '&#9650;' : t.kind === 'mid' ? '&#9650;&#9650;' : '&#9733;') + '</i><span>' + t.label + '</span><b class="num">' + F.plusSec(t.r.time - me.time) + '</b><em class="num">' + F.lap(t.r.time) + '</em></div>'; }).join('');
     $('lbList').innerHTML = n ? rows.map(function (r, i) {
-      return '<div class="lb-row' + (r.me ? ' me' : '') + (i === 0 ? ' first' : '') + (r.v === cv ? ' on' : '') + '" data-b="' + esc(r.v) + '"><b>' + (i + 1) + '</b><u>' + esc((r.name || '?').charAt(0).toUpperCase()) + '</u><span><i>' + esc(r.name) + '</i><small>' + esc(r.car || '') + (r.src ? ' · ' + (r.src === 'team' ? 'team' : 'file') : '') + '</small></span><em class="num">' + F.lap(r.time) + (me && !r.me ? '<small>' + F.plusSec(r.time - me.time) + '</small>' : '') + '</em></div>';
-    }).join('') : '<div class="empty">No other laps on this track yet. Team-mates\' laps and lap files you opened show up here.</div>';
-    $('lbNote').textContent = 'Team-mates\' laps and lap files you opened. Updated ' + F.wallClock(Date.now()) + '. The online leaderboard comes with the online service.';
+      return '<div class="lb-row' + (r.me ? ' me' : '') + (i === 0 ? ' first' : '') + (r.v === cv || lbGot[r.id] === cv ? ' on' : '') + '" data-b="' + esc(r.v) + '" data-name="' + esc(r.name) + '"><b>' + (i + 1) + '</b><u>' + esc((r.name || '?').charAt(0).toUpperCase()) + '</u><span><i>' + esc(r.name) + '</i><small>' + esc(r.car || '') + (r.src && !on ? ' · ' + srcName(r.src) : '') + '</small></span>' +
+        (on && !r.me ? '<button class="btn quiet" data-rep="' + r.id + '" title="report this lap">Report</button>' : '') +
+        '<em class="num">' + F.lap(r.time) + (me && !r.me ? '<small>' + F.plusSec(r.time - me.time) + '</small>' : '') + '</em></div>' +
+        (on && lbRep === r.id ? '<div class="lb-rep">Report this lap:' + REASONS.map(function (x) { return ' <button class="btn" data-reason="' + esc(x) + '" data-id="' + r.id + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '');
+    }).join('') : '<div class="empty">' + esc(on ? (lbErr || (lbBoard ? 'No online laps on this track yet. Your fastest dry laps go up while you are online.' : 'Loading...')) : 'No other laps on this track yet. Team-mates\' laps and lap files you opened show up here.') + '</div>';
+    $('lbNote').textContent = on ? 'Each driver\'s fastest dry lap in this class and game version. Click a lap to lay it over yours. Updated ' + F.wallClock(Date.now()) + '.'
+      : 'Team-mates\' laps and lap files you opened. Updated ' + F.wallClock(Date.now()) + '.' + (lbOnline ? '' : ' Log in (top right) to see the online leaderboard.');
   }
+  $('lbSrc').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); lbSrc = b.getAttribute('data-v'); if (list[0]) top(); };
+  $('lbOn').onclick = function (e) { var b = e.target.closest('button[data-cls]'); if (!b) return; lbSel.cls = b.getAttribute('data-cls'); lbSel.car = null; if (list[0]) top(); };   // a new class: the car filter starts again
+  $('lbOn').onchange = function (e) { var s = e.target.closest('select'); if (!s) return; if (s.getAttribute('data-sel') === 'ver') lbSel.ver = +s.value; else lbSel.car = s.value; if (list[0]) top(); };
+  // an online row: download the lap, then it is lap B like any other driver's lap
+  function pickOnline(v, name) {
+    var id = +v.slice(3); $('lbNote').textContent = 'Downloading the lap...';
+    H.online('boardLap', { id: id, name: name }).then(function (r) {
+      if (!r || r.error) throw new Error(r && r.error || 'no answer');
+      if (r.track !== list[0].track) throw new Error('it is for another track');
+      var nb = 'o:' + r.folder + '/' + r.id; lbGot[id] = nb;
+      if (hash.b === nb) { loadedKey = ''; load(); } else setHash({ b: nb });
+    }).catch(function (e) { top(); MyLMUHub.dialog.alert('Could not open this lap: ' + e.message); });
+  }
+  function pickRow(r) { var v = r.getAttribute('data-b'); if (/^ol:/.test(v)) pickOnline(v, r.getAttribute('data-name') || ''); else setHash({ b: v }); }
   $('lbCars').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); lbCars = b.getAttribute('data-v'); if (list[0]) top(); };
-  $('lbTargets').onclick = function (e) { var r = e.target.closest('[data-b]'); if (r) setHash({ b: r.getAttribute('data-b') }); };
-  $('lbBtn').onclick = function (e) { e.stopPropagation(); $('lb').hidden = !$('lb').hidden; };
+  $('lbTargets').onclick = function (e) { var r = e.target.closest('[data-b]'); if (r) pickRow(r); };
+  $('lbBtn').onclick = function (e) { e.stopPropagation(); $('lb').hidden = !$('lb').hidden; if (!$('lb').hidden) { lbKey = ''; if (list[0]) top(); } };   // opening it asks again (the server answers 304 when nothing changed)
   $('lbX').onclick = function () { $('lb').hidden = true; };
-  $('lbList').onclick = function (e) { var r = e.target.closest('[data-b]'); if (r) setHash({ b: r.getAttribute('data-b') }); };
+  $('lbList').onclick = function (e) {
+    var rp = e.target.closest('[data-rep]'); if (rp) { lbRep = lbRep === +rp.getAttribute('data-rep') ? null : +rp.getAttribute('data-rep'); top(); return; }
+    var rs = e.target.closest('[data-reason]');
+    if (rs) {
+      H.online('report', { id: +rs.getAttribute('data-id'), reason: rs.getAttribute('data-reason') }).then(function (r) { lbRep = null; top(); MyLMUHub.dialog.alert(r && r.result === 'dup' ? 'You reported this lap before.' : 'Thank you. The report is sent; the owner will look at it.'); },
+        function (err) { MyLMUHub.dialog.alert('Could not send the report: ' + err.message); });
+      return;
+    }
+    var r = e.target.closest('[data-b]'); if (r) pickRow(r);
+  };
   $('cmpBtn').onclick = function (e) { e.stopPropagation(); $('cmpPop').hidden = !$('cmpPop').hidden; };
   $('cmpList').onclick = function (e) {
     var r = e.target.closest('[data-b]'); if (!r) return; e.preventDefault(); $('cmpPop').hidden = true;
