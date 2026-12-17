@@ -98,7 +98,7 @@ A self-built exe doesn't update itself. Without .NET, open `src/MyLMUHub.App/www
 - **`MyLMUHub.Core`** (C#, no UI): reads the game's shared memory and turns it into numbers: standings, gaps, stints, pace, flags.
 - **`MyLMUHub.App`** (WPF + WebView2): the windows, a small local web server, auto-update and settings.
 - **`wwwroot`** (plain JavaScript, no build step): every page and widget.
-- The online service (website, teams, leaderboard) is a separate project; the app works fully without it.
+- The online service (website, teams, leaderboard) is a separate project; the app works fully without it. How the app talks to it: [docs/ONLINE-API.md](docs/ONLINE-API.md).
 
 ## Ideas, bugs and contributions
 Open an [issue](https://github.com/SKMots/MyLMUHub/issues) for a bug or an idea. Pull requests are welcome: please keep them focused and keep the app light on CPU.
