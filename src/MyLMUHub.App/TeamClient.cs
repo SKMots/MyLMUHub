@@ -74,7 +74,7 @@ public sealed class TeamClient
             if (x is JsonObject o)
             {
                 var r = new JsonArray(); if (B(o, "manager") == true) r.Add("manager");
-                if (S(o, "label") is "driver" or "engineer") r.Add(S(o, "label"));
+                foreach (var w in (S(o, "label") ?? "").Split(',')) if (w is "driver" or "engineer") r.Add(w);        // the label can hold both: "driver,engineer"
                 o["roles"] = r;
             }
     }
@@ -126,6 +126,7 @@ public sealed class TeamClient
                 string label = S(b, "label"); bool? mgr = B(b, "manager");
                 return await Call(HttpMethod.Post, T + "/members/" + user, new { manager = mgr, label });
             }
+            case "owner": return team > 0 && user > 0 ? await Call(HttpMethod.Post, T + "/owner", new { user }) : (400, "{}");   // hand the team over (the owner only)
             case "remove": return team > 0 && user > 0 ? await Call(HttpMethod.Delete, T + "/members/" + user) : (400, "{}");   // leave (yourself) or remove (a manager)
             // the team logo (managers set / remove it; the server keeps a PNG rebuilt from its pixels only); "logo" = the picture for the page (base64, PNG only)
             case "setLogo": return team > 0 ? await Call(HttpMethod.Post, T + "/logo", new { png = S(b, "png") }) : (400, "{}");

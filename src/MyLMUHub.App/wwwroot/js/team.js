@@ -408,29 +408,36 @@
     api('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} if (team) loadTeam(); }, function () {});
   }
 
-  // ---------- members (v2: a manager or not, and a label Driver / Engineer; names come from each account) ----------
+  // ---------- members (v2: a manager or not, Driver and / or Engineer (both can be on), and one owner who can hand the team over) ----------
   function renderMembers() {
-    var own = isOwner();
+    var own = isOwner(), meM = members.filter(function (m) { return m.me; })[0], canHand = own && meM && (!tinfo.owner || tinfo.owner === meM.id);
     $('memTbl').innerHTML = '<thead><tr><th>Name</th><th>Manager</th><th>Role</th><th class="num">Tracks shared</th><th>Since</th><th></th></tr></thead><tbody>' + members.map(function (m) {
       var n = {}; pace.forEach(function (p) { if (p.user === m.id) n[p.track] = 1; });
       var mgr = own ? '<input type="checkbox" data-mgr="' + m.id + '"' + (m.manager ? ' checked' : '') + '>' : m.manager ? 'Manager' : '';
-      var label = own || m.me ? '<select class="sel" data-label="' + m.id + '">' + [['', '--'], ['driver', 'Driver'], ['engineer', 'Engineer']].map(function (o) { return '<option value="' + o[0] + '"' + ((m.label || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
-        : esc(m.label === 'engineer' ? 'Engineer' : m.label === 'driver' ? 'Driver' : '');
-      return '<tr><td>' + esc(m.name) + (m.me ? ' <span class="faint">(you)</span>' : '') + '</td><td>' + mgr + '</td><td>' + label + '</td><td class="num">' + Object.keys(n).length + '</td><td class="faint">' + day(m.joined) + '</td>' +
-        '<td style="text-align:right;white-space:nowrap">' + (own && !m.me ? '<button class="btn sm" data-remove="' + m.id + '">Remove</button>' : '') + '</td></tr>';
+      var role = own || m.me ? ['driver', 'Driver', 'engineer', 'Engineer'].reduce(function (h, x, i, a) { return i % 2 ? h : h + '<label class="chk"><input type="checkbox" data-role="' + m.id + '" value="' + x + '"' + (m.roles.indexOf(x) >= 0 ? ' checked' : '') + '> ' + a[i + 1] + '</label> '; }, '')
+        : esc(m.roles.filter(function (x) { return x !== 'manager'; }).map(function (x) { return x === 'engineer' ? 'Engineer' : 'Driver'; }).join(' + '));
+      return '<tr><td>' + esc(m.name) + (m.me ? ' <span class="faint">(you)</span>' : '') + (tinfo.owner === m.id ? ' <span class="chip dim">Owner</span>' : '') + '</td><td>' + mgr + '</td><td>' + role + '</td><td class="num">' + Object.keys(n).length + '</td><td class="faint">' + day(m.joined) + '</td>' +
+        '<td style="text-align:right;white-space:nowrap">' + (canHand && !m.me ? '<button class="btn sm" data-owner="' + m.id + '" title="Make this member the owner of the team">Make owner</button> ' : '') + (own && !m.me ? '<button class="btn sm" data-remove="' + m.id + '">Remove</button>' : '') + '</td></tr>';
     }).join('') + '</tbody>';
     show('inviteBox', own); if (own) { $('joinMode').value = tinfo.join || 'ask'; show('linkOffBtn', !!tinfo.link); }
   }
   $('memTbl').onclick = function (e) {
+    var ob = e.target.closest('[data-owner]');
+    if (ob) {
+      var om = members.filter(function (x) { return x.id === +ob.getAttribute('data-owner'); })[0]; if (!om) return; var otid = team.id;
+      MyLMUHub.dialog.confirm('Make ' + om.name + ' the owner of ' + team.name + '? They become a manager too. You stay a manager until you step down.', { ok: 'Make owner' }).then(function (y) { if (y) api('owner', { team: otid, user: om.id }).then(function () { info('Saved.'); loadTeam(); }, function (er) { info(er.message, true); }); });
+      return;
+    }
     var b = e.target.closest('[data-remove]'); if (!b) return;
     var m = members.filter(function (x) { return x.id === +b.getAttribute('data-remove'); })[0];
     if (!m) return; var tid = team.id;
     MyLMUHub.dialog.confirm('Remove ' + m.name + ' from ' + team.name + '? The races they drove with the team stay.', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('remove', { team: tid, user: m.id }).then(loadTeam, function (er) { info(er.message, true); }); });
   };
   $('memTbl').onchange = function (e) {
-    var c = e.target, u = +(c.getAttribute('data-mgr') || c.getAttribute('data-label')); if (!u) return;
-    var body = c.hasAttribute('data-mgr') ? { team: team.id, user: u, manager: c.checked } : { team: team.id, user: u, label: c.value || null };
-    if (body.label === null) { info('Pick Driver or Engineer.', true); loadTeam(); return; }                    // the server sets a label, it does not clear one
+    var c = e.target, u = +(c.getAttribute('data-mgr') || c.getAttribute('data-role')); if (!u) return;
+    var body;
+    if (c.hasAttribute('data-mgr')) body = { team: team.id, user: u, manager: c.checked };
+    else body = { team: team.id, user: u, label: [].filter.call($('memTbl').querySelectorAll('[data-role="' + u + '"]'), function (x) { return x.checked; }).map(function (x) { return x.value; }).join(',') };   // "" = no role
     api('member', body).then(function () { info('Saved.'); load(); }, function (er) { info(er.message, true); loadTeam(); });
   };
   // join asks (managers): accept or decline

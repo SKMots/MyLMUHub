@@ -22,7 +22,13 @@
   .tchip b { display:block; font-size:16px; } .tchip small { display:block; color:var(--faint); font-size:12px; margin-top:2px; } .tchip.on small { color:var(--muted); }
   /* the top row: no card around it, just the team buttons (as before) and a small + Team button */
   .tbar { padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
-  .tbar > div { gap:10px !important; } .tbar h2 { font-size:13px !important; margin-right:4px !important; } .tbar .tchips { gap:10px; }
+  .tbar > div { gap:10px !important; } .tbar .tchips { gap:10px; }
+  /* the selected team's button: the same height as the + Team button (one line: logo, name, role) */
+  .tbar .tchip { min-width:0; gap:8px; padding:4px 14px 4px 5px; border-radius:10px; align-items:center; }
+  .tbar .tchip .tlogo { width:28px; height:28px; border-radius:7px; font-size:14px; }
+  .tbar .tchip > span:last-child { display:flex; align-items:baseline; gap:8px; } .tbar .tchip b, .tbar .tchip small { display:inline; margin:0; } .tbar .tchip b { font-size:14px; } .tbar .tchip small { font-size:12px; }
+  .tbar .livebar:empty, .tbar #info:empty { display:none; }   /* empty = no gap under the row */
+  .chk { white-space:nowrap; margin-right:8px; font-size:13px; }
   .tbar #teamBtns:not([hidden]) { display:flex; gap:10px; }
   .tlogo { flex:none; width:44px; height:44px; border-radius:10px; display:grid; place-items:center; background:var(--tile2); color:var(--lime); font-weight:800; font-size:18px; overflow:hidden; }
   .tlogo img { width:100%; height:100%; object-fit:contain; }
@@ -96,7 +102,6 @@
 
   <section class="card tbar" style="margin-top:14px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-      <h2 style="margin:0" title="Your teams: the races you drove together, everyone's race pace, the members. Teams need Online (the button at the top, next to your name).">Team</h2>
       <div class="tchips" id="chips" hidden style="margin-top:0"></div>
       <button class="btn" id="teamMenuBtn" hidden title="Make a team, or join one with a link">+ Team</button>
       <span id="teamBtns" hidden><button class="btn" id="newTeamBtn">Make a team</button> <button class="btn" id="joinTeamBtn">Join with a link</button></span>
