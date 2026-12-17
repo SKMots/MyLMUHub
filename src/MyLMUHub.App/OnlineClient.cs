@@ -14,7 +14,7 @@ namespace MyLMUHub.App;
 /// this PC only, with the page's own header).</summary>
 public sealed class OnlineClient
 {
-    public const string Server = "https://staging.mylmuhub.com";   // shortcut: staging until B12 go-live, then https://app.mylmuhub.com
+    public const string Server = "https://app.mylmuhub.com";
     public const string Community = "https://discord.gg/56QSkJaJvt";   // the community Discord (built in: works offline)
 
     sealed class Saved
