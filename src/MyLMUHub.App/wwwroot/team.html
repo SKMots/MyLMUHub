@@ -20,6 +20,12 @@
   .tchip:hover { border-color:var(--muted); }
   .tchip.on { border-color:var(--lime); background:var(--lime-dim); box-shadow:inset 0 0 0 1px var(--lime); }
   .tchip b { display:block; font-size:16px; } .tchip small { display:block; color:var(--faint); font-size:12px; margin-top:2px; } .tchip.on small { color:var(--muted); }
+  /* the top row: one slim grey line, the teams as small pills (the team's own card with logo and tabs is below) */
+  .tbar { padding:6px 10px !important; background:var(--tile) !important; border:0 !important; }
+  .tbar h2 { font-size:13px !important; } .tbar .tchips { gap:6px; }
+  .tbar .tchip { min-width:0; gap:6px; padding:3px 12px; border-radius:999px; align-items:baseline; } .tbar .tchip .tlogo { display:none; }
+  .tbar .tchip b, .tbar .tchip small { display:inline; font-size:13px; margin:0; } .tbar .tchip.on { box-shadow:none; }
+  .tbar .btn { padding:3px 12px; font-size:13px; }
   .tlogo { flex:none; width:44px; height:44px; border-radius:10px; display:grid; place-items:center; background:var(--tile2); color:var(--lime); font-weight:800; font-size:18px; overflow:hidden; }
   .tlogo img { width:100%; height:100%; object-fit:contain; }
   .tlogo.big { width:72px; height:72px; border-radius:16px; font-size:30px; }
@@ -90,7 +96,7 @@
 <div class="wrap">
   <header id="hdr"></header>
 
-  <section class="card" style="margin-top:14px;padding-top:10px;padding-bottom:10px">
+  <section class="card tbar" style="margin-top:14px">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
       <h2 style="margin:0" title="Your teams: the races you drove together, everyone's race pace, the members. Teams need Online (the button at the top, next to your name).">Team</h2>
       <div class="tchips" id="chips" hidden style="margin-top:0"></div>

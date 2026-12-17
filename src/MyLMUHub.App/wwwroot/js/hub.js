@@ -15,7 +15,7 @@
     h.className = 'hdr';
     h.innerHTML = '<div class="hdr-main"><a class="brand" href="home.html"><img src="assets/logo.svg" alt=""><b><i>my</i>lmu<i>hub</i></b></a>' +
       menuHtml(active) + '<span class="hdr-gap"></span>' +
-      '<div class="rule" id="liveRule">offline</div>' +
+      '<div class="rule" id="liveRule">&hellip;</div>' +
       '<span class="upd" id="upd">' + (remembered('pw-ver') ? '<span class="faint">' + esc(remembered('pw-ver')) + '</span>' : '') + '</span>' +
       '<button class="dsc" id="dsc" type="button" title="Help and community on Discord" aria-label="Help and community on Discord"><svg viewBox="0 0 24 24" aria-hidden="true">' + DISCORD + '</svg></button>' +
       // guest mode: switched on Settings; here only a badge while it is on (owner 2026-11-16: a cleaner header)
@@ -24,7 +24,7 @@
       // Online (B3): dot + Offline / Online; a click opens the small pop-up (onlinePop). Only on the PC the app runs on.
       (inApp && here ? '<button class="onl' + (remembered('pw-online') ? ' on' : '') + '" id="onl" type="button">' + (remembered('pw-online') ? 'Online' : 'Offline') + '</button>' : '') +
       '<a class="who' + (active === 'settings' ? ' on' : '') + '" id="who" href="settings.html" title="Settings: your names, online, theme"><span>' + esc(remembered('pw-who') ? remembered('pw-who').trim().charAt(0).toUpperCase() : '?') + '</span><em>' + esc(remembered('pw-who') || 'Your names') + '</em></a></div>' + subNavHtml(active);
-    guestState();
+    guestState(); live();
     if (inApp && here) { update(); onlineState(); document.getElementById('onl').onclick = onlinePop; }   // the update button + Online: only on the PC the app runs on
     document.getElementById('dsc').onclick = function () { if (inApp && here) onlineApi('community'); else root.open(COMMUNITY, '_blank'); };
   }
@@ -225,6 +225,8 @@
   }
 
   // the game's state every 3 s (cheap: the last message the dashboard got). cb(state or null). The header line shows LIVE + track + session.
+  // ONE timer for the page, started by the header (every hub page shows the game line); a page may ask for the state too: cb(state or null), at once with the last one
+  var liveTimer = null, liveCbs = [], liveLast;
   function live(cb) {
     function tick() {
       if (!inApp) { show(null); return; }
@@ -233,9 +235,10 @@
     function show(s) {
       var on = !!(s && s.standings), r = document.getElementById('liveRule');
       if (r) { r.className = 'rule' + (on ? ' live' : ''); r.textContent = on ? 'live · ' + ((s.track && s.track.name) || '') + (s.top && s.top.session >= 0 ? ' · ' + F.sessionName(s.top.session).toLowerCase() : '') : 'game not running'; }
-      if (cb) cb(on ? s : null);
+      liveLast = on ? s : null; liveCbs.forEach(function (f) { f(liveLast); });
     }
-    tick(); setInterval(tick, 3000);
+    if (cb) { liveCbs.push(cb); if (liveTimer) cb(liveLast); }
+    if (!liveTimer) { tick(); liveTimer = setInterval(tick, 3000); }
   }
 
   // the Race Pace data (api/pace). While the app is still reading result files: progress(info) every second, then done(info with sessions).
