@@ -1,5 +1,13 @@
 [
   {
+    "v": "5.0.1",
+    "title": "Your fastest laps now reach the leaderboard",
+    "items": [
+      "Fixed: the online service refused every lap, so nobody's fastest laps showed on the leaderboard. That is fixed on the server, and the app sends your best laps again once.",
+      "If a lap is ever refused, the reason is now written to laps\\upload-log.txt in the app's data folder."
+    ]
+  },
+  {
     "v": "5.0.0",
     "title": "A calmer look, online teams and a leaderboard",
     "items": [
