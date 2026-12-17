@@ -86,6 +86,16 @@
   }
   window.addEventListener('hashchange', load);
   if (/(^|[#&])live=1/.test(location.hash) && H.inApp) { livePoll(); setInterval(livePoll, 4000); }
+  // a session you open while you are still driving it (not #live): a lap you finish is added by itself (your picked A and B stay)
+  var openSeen = null;
+  function sessionPoll() {
+    if (document.hidden || !hash.f || !hash.s || hash.live) { openSeen = null; return; }
+    H.json('api/laps?live=1').then(function (r) {
+      var c = r && r.current; if (!c || String(c.start) !== String(hash.s)) { openSeen = null; return; }
+      var k = c.folder + '|' + c.laps; if (openSeen !== null && k !== openSeen) { loadedKey = ''; load(); } openSeen = k;
+    }, function () {});
+  }
+  if (H.inApp) setInterval(sessionPoll, 4000);
   // team-mates' fastest laps on this track (team server, V4.4): fetched once per track in the background; new ones appear under "Other drivers"
   var teamAsked = {};
   function teamLaps() {
