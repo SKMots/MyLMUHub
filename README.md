@@ -17,8 +17,7 @@ One Windows app, no SimHub, no install. Made for endurance racers, and for watch
 - [Race Control settings in the hub](#race-control-settings-in-the-hub)
 - [The Hub](#the-hub)
 - [Strategy](#strategy)
-- [Team](#team)
-- [On your phone](#on-your-phone)
+- [Team and online](#team-and-online)
 - [Settings](#settings)
 - [Guest mode and your result files](#guest-mode-and-your-result-files)
 - [Everything else](#everything-else)
@@ -52,7 +51,7 @@ game doesn't give a spectator. A **LIVE: name** tag in the corner says so; witho
 Press **E** and you're in edit mode:
 - **Moving and sizing:** drag, resize, push or swap widgets; they snap to each other and the edges. **Auto align** tidies up, and **Reset layout** starts over.
 - **Per-widget settings:** colours, font, text size, opacity, what it shows, and **Float on top** (lies over the others).
-- **Themes:** Lime, Teal, Daylight and Navy, and car logos in one colour or full colour.
+- **Themes:** Calm, Lime, Teal, Daylight and Navy, and car logos in one colour or full colour.
 - **Views:** several named views ("Race", "Qualifying", ...). Switch between them with keyboard shortcuts that work while the game has focus, or with buttons on your wheel or button box.
 - **Any screen shape:** on 16:9, 4:3, ultrawide or super ultrawide your dashboard shows as you made it, scaled to fit the window; switching between a window and full screen never changes it. A portrait monitor gets
   its own arrangement, laid out from your main layout the first time; what you change there stays for that screen only.
@@ -151,60 +150,40 @@ theoretical best, your fastest team-mate or the alien sheet, with the 3 turns wh
 
 ![Live strategy](docs/images/live.png)
 
-## Team
-Your teams on a **team server**: invite codes, members with roles (driver, engineer, owner), one card per team with its logo.
-- **Overview:** the team's pace on the last race's track, **team news** (who joined, which races came in), the race results.
-- **Driver cards and profiles:** click a member for their roles, tracks, where they are fastest in the team, their steadiest car, their race pace per track
-  (one class at a time, the cars of that class together) and their team races.
-- **Team races, by themselves:** the app finds your special events (the game's scheduled endurance events, solo or with team-mates) in your result files and
-  sends each to its team, recognised by the car's team name, the team's earlier races and team-mates in the car. A race left and rejoined several times is
-  put back together from all its files. A race a team-mate already sent is not added twice.
-- **Race results:** every team race as a card; click one for its **review** (stints, stops, tyres, drivers, what worked, what if).
-- **Race pace:** everyone's race pace from all their sessions, by class and car: per track the best pace, the average team pace, the best quali lap and
-  yours; per driver their average over their cars and which car was fastest, most consistent and best in race pace. A track you never raced together
-  still shows what each of you drives there. Your app sends yours to each team by itself when it reads your results (and again when a team has none of it).
-- **Strategy:** pick the team an event is for, then its drivers from a list (or type a name) with their lap times from the team race pace.
-- When someone leaves, their personal data (race pace) goes; the races they drove with the team stay.
-- **Live:** when a team-mate is racing, the Team tab says "Sam is in a race · View": their position, lap times, stint and virtual energy, with the car
-  (every body part coloured by its damage, flat / missing tyres, suspension per wheel, a list of what is wrong) and the stints and laps of the session one click away. Your own sessions are shared with your teams by
-  default (all of them); only team events (races of 2 h or more) or off in Settings. Your race pace and your stats are shared by default too.
-- Connecting to a team server, joining a team with its invite code and your first and last name as in the game: on the **Settings** page.
-- **Team owners** rename the team (Team tab, Settings) and its members (Members: **Rename**), e.g. a first name only to the full name the game shows.
-- **Team logo:** the owner picks a picture (Team tab, Settings); it shows on the team cards, next to the team's name and on the website. The app makes it a
-  256 × 256 PNG, and the server checks it and keeps only its pixels (a new file made from them), so nothing hidden in a picture gets through.
-- **Strategy plans** find a member's race pace by the name you type: the full name from the race results finds the member even when they joined with only a first name.
+## Team and online
+Everything online is **optional and off until you log in**. Click **Offline** in the top bar, **Log in with Discord**, confirm in the browser, and the pill says **Online**.
+Log out and nothing is sent any more. Your login key stays in the app, encrypted on your PC. What is sent, and what never is, is listed on
+[mylmuhub.com/sends](https://mylmuhub.com/sends/).
 
-![A team-mate racing, live](docs/images/team-live.png)
+**Teams**
+- A team is made on the website (**Me / Team**) or in the app (Team tab): you get an invite link, members join with it and have a role (owner, engineer, driver).
+- **Overview:** the team's pace on the last race's track, who joined, the team's races. Click a member for their tracks, cars and race pace.
+- **Team races:** the app finds your endurance events in your result files and adds them to your team, each once. Click one for its **review**
+  (stints, stops, tyres, drivers, what worked, what if).
+- **Race pace:** everyone's pace per track, one class at a time; a track you never raced together still shows what each of you drives there.
+- **Live:** when a team-mate is racing, the Team tab shows their position, lap times, stint, virtual energy and fuel, and the car with every body part coloured by its
+  damage. A summary goes out every 30 s; the full numbers only while someone is watching (every 2 s). Nothing is stored: it fades when they stop.
+  You choose what you share in **Settings**.
+- **Spectating:** pick a team-mate and the dashboard follows their car with their own live numbers (exact tyres, fuel, virtual energy, damage).
+- When someone leaves a team their personal data goes; the races they drove with the team stay.
 
-The team server is optional and you host it yourself (Docker behind a Cloudflare tunnel: [server/](server/README.md)). It only accepts invited members
-and strictly checked numbers and short text, never files. Your login stays in the app, encrypted on your PC.
+**Online laps and the leaderboard**
+- Your fastest valid dry lap per track, car and game version goes online (Settings: switch it off any time, and *Make my laps public* is your choice).
+- In the lap viewer, the **Leaderboard** drawer shows the best laps of everyone, by class, game version and car. Click a row to lay that lap over yours.
+  The website has the same board; times only, no files, and a **Report** button for anything wrong.
+- **Share:** send one lap, or a whole session, as a link. Whoever opens it sees the traces and the map. **Settings > Online** lists your links; **Stop sharing** ends them.
+
+**Website and phone**
+The website, **app.mylmuhub.com**, is made for phones and computers. Log in with Discord.
+- **Me:** your level per class, personal bests, last sessions and race pace against the alien times. **Team:** your teams, members and races.
+- **Live:** appears when a team-mate is driving, with position, laps, stint, virtual energy, fuel and the car. **Leaderboard** and **Shared** links too.
+- **Settings:** your devices (sign one out any time), what you share, your name, **export** all your data and **delete** your account.
+- The website only looks; changes are made in the desktop app (you can leave or make a team on the website).
 
 ![Team](docs/images/team.png)
 
-## On your phone
-The team server is also a website, a **team portal** (e.g. **mylmuhub.com**), made for computers and phones. On a computer it has a sidebar (Home, Races,
-Race pace, Live, Team, My stats) and Home is a dashboard: the last race, your level with a bar per track, the team's pace on the last race's track and the
-team news; every member has a profile. On a phone it feels like an app: install it (Me page: **Install the app**,
-or Share → Add to Home Screen on an iPhone) and it opens full screen with its own icon. Cards instead of wide tables, pull down to refresh, back returns to
-where you were, and it opens without a connection too (it then says it's offline).
-- **Log in with Discord** (link your Discord account once, in Settings) or with a **pairing code** from the desktop app (works once, for 2 minutes).
-- **Home:** your team at a glance: the latest race, your race pace against the team's best on your last tracks. More than one team: pick it in the top bar.
-- **Races:** every team race with its full review (stints, laps, what we see, what if). **Race pace:** everyone's pace per track and car. **Team:** the members and their profiles.
-- **Live:** when a team-mate is racing, a banner says so on every page; tap it for their position, lap times, stint, virtual energy, the car and the laps.
-  The car shows exactly what is wrong: every body part coloured by its damage, a flat or missing tyre, suspension damage per wheel, and a list ("Front left tyre flat", "Front left suspension 76 % damaged").
-- **Me, your own stats:** the desktop app's Race Pace overview: per class, every track with your best lap and race pace against the alien times (Competitive, Good, ...), your level, cars, sessions and laps.
-  Only you see them. The desktop app keeps them up to date by itself (Settings: *Keep my stats on the website*; off = deleted from the server).
-- **The website can only look:** changes are only made in the desktop app. Log out every phone from Settings at any time.
-
-<p align="center"><img src="docs/images/phone.png" width="260" alt="My LMU Hub on a phone"> &nbsp; <img src="docs/images/phone-race.png" width="260" alt="A race review on a phone"> &nbsp; <img src="docs/images/phone-live.png" width="260" alt="A team-mate racing, on a phone"></p>
-
-![The team portal on a computer](docs/images/web-portal.png)
-
-![Your own stats on the website](docs/images/web-stats.png)
-
 ## Settings
-Click your name in the top right: your **driver names** and results folder, the **team server** (connect, join a team, your name in the
-team, sharing your live sessions, your stats on the website), **your phone** (pairing code, Discord, log out all phones), **guest mode**, the **hub theme**
+Click your name in the top right: your **driver names** and results folder, **Online** (log in with Discord, your teams, what you share, your shared links, your devices), **guest mode**, the **hub theme**
 and **Windows**: **start with Windows** (on by default: quietly in the tray, no window, so it reads the game, keeps your team up to date and shares your live
 data from the first lap) and **closing the window**: quit the app, or keep it running in the tray (next to the clock: it keeps reading the game, sharing your
 live data and listening to your hotkeys; click its icon to open it again, right-click to quit).
@@ -221,7 +200,7 @@ live data and listening to your hotkeys; click its icon to open it again, right-
 - **Light on your PC:** the game's data is read straight from LMU's shared memory, with no SimHub or plugins. Only what changed is sent and redrawn, and nothing animates continuously.
 - **Your names:** several driver names for yourself (the game shows them slightly differently sometimes), and your team-mates' names for spectator mode.
 - **Network access:** the dashboard on other devices at home, on private networks only, after one Windows permission. Each view has its own address.
-- **Hub themes:** Lime, Teal, Daylight and Navy (Settings).
+- **Hub look:** a calm dark blue-grey, or light mode (Settings). The dashboard widgets keep their own themes.
 - **Updates itself:** when a new version is out, the hub shows an update button with everything new since your version. Click the version number (top right) to look now. It downloads, checks and restarts; your settings and layouts stay.
 
 ## Getting started
@@ -253,7 +232,7 @@ A self-built exe doesn't update itself. **No .NET at all?** Open `src/MyLMUHub.A
 - **`MyLMUHub.Core`** (C#, no UI): reads the game's shared memory and turns it into numbers: standings, gaps, stints, pace and flags.
 - **`MyLMUHub.App`** (WPF + WebView2): the windows, a small local web server with a WebSocket, auto-update and settings.
 - **`wwwroot`** (plain JavaScript, no build step, no npm): every page and widget. All text formatting lives in `js/format.js`.
-- **`server/`** (C#, .NET 10, optional): the team server.
+- The online service (website, teams, leaderboard) is a separate, private project; the app works fully without it.
 
 "MyLMUHub" is the internal code name from the first version.
 
