@@ -25,11 +25,13 @@ public sealed class OnlineClient
         public bool SharePublic { get; set; } = true;      // my fastest laps on the public leaderboard (ONLINE-SERVICE-PLAN 14.4: on by default; used from B7)
         public string LiveShare { get; set; } = "all";     // my live sessions to my teams: all | events (2 h+ races) | off (moved here from team.json in B5)
         public Dictionary<string, string> SentLaps { get; set; } = new();   // B7: lap folder + "|" + game version -> the lap file sent (sent once per new best)
+        public Dictionary<long, string> ShareCodes { get; set; } = new();   // B8b: my share links (server id -> code; the server keeps only the code's hash)
     }
     Saved opts = new();
     string key = "";
     readonly string file;
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(12) };
+    readonly HttpClient slow = new() { Timeout = TimeSpan.FromMinutes(2) };          // B8b: a shared session is up to 2 MB
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     volatile string note = "";                              // the login: "waiting" (browser open), "expired", or why it failed
     CancellationTokenSource login;
@@ -50,7 +52,7 @@ public sealed class OnlineClient
             }
         }
         catch (Exception) { key = ""; }                                                       // unreadable (another Windows user, a broken file): offline
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub"); slow.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub");
     }
 
     readonly object gate = new();
@@ -62,7 +64,7 @@ public sealed class OnlineClient
             try { SafeFile.WriteAllText(file, JsonSerializer.Serialize(opts)); } catch (Exception) { }
         }
     }
-    void Forget() { key = ""; opts.Name = ""; lock (gate) opts.SentLaps.Clear(); lock (etags) etags.Clear(); Save(); }   // another account may log in next: send its laps again
+    void Forget() { key = ""; opts.Name = ""; lock (gate) { opts.SentLaps.Clear(); opts.ShareCodes.Clear(); } lock (etags) etags.Clear(); Save(); }   // another account may log in next: send its laps again
     /// <summary>B7: the lap file last sent for this folder + version ("" = none).</summary>
     public string SentLap(string k) { lock (gate) return opts.SentLaps.TryGetValue(k, out var v) ? v : ""; }
     public void MarkSent(string k, string id) { lock (gate) opts.SentLaps[k] = id; Save(); }
@@ -76,7 +78,7 @@ public sealed class OnlineClient
         return req;
     }
     /// <summary>One call to the online service with this PC's key (also used by TeamClient). Offline = no call.</summary>
-    public async Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null)
+    public async Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null, bool big = false)
     {
         if (key.Length == 0) return (409, "{\"error\":\"not online\"}");                     // offline: nothing leaves this PC
         var req = Req(m, path);
@@ -85,7 +87,7 @@ public sealed class OnlineClient
         if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body, Web), Encoding.UTF8, "application/json");
         try
         {
-            using var res = await http.SendAsync(req);
+            using var res = await (big ? slow : http).SendAsync(req);
             var text = await res.Content.ReadAsStringAsync();
             if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) Forget();          // signed out elsewhere (Your devices, the website): offline here too
             if (res.StatusCode == System.Net.HttpStatusCode.NotModified && kept.Body != null) return (200, kept.Body);
@@ -179,6 +181,46 @@ public sealed class OnlineClient
             {
                 long id = b["id"] is JsonValue iv && iv.TryGetValue<long>(out var il) ? il : 0; if (id <= 0) return (400, "{}");
                 return await Call(HttpMethod.Post, $"/api/v2/laps/{id}/report", new { reason = S(b, "reason") });
+            }
+            case "shareLaps":                                                                  // B8b: laps of one folder -> a link anyone can open for 3 days
+            {
+                string folder = S(b, "folder");
+                if (string.IsNullOrEmpty(folder) || b["ids"] is not JsonArray ids || ids.Count is 0 or > 60) return (400, "{\"error\":\"no laps\"}");
+                var laps = new List<string>();
+                foreach (var n in ids)
+                {
+                    byte[] raw; try { raw = n is JsonValue v && v.TryGetValue<string>(out var id) ? LapRecorder.Raw(folder, id) : null; } catch (Exception) { raw = null; }
+                    var (gz, _, err) = raw == null ? (null, null, "lap not found") : LapFile.Clean(raw, 0, "");   // no driver name, no session start (4.6)
+                    if (gz == null) return (400, JsonSerializer.Serialize(new { error = err }));
+                    laps.Add(Convert.ToBase64String(gz));
+                }
+                var r = await Call(HttpMethod.Post, "/api/v2/me/shares", new { laps }, big: true);
+                if (r.Code != 200 || Parse(r.Body) is not JsonObject o || S(o, "code") is not string code || o["id"]?.GetValue<long>() is not long sid) return r;
+                lock (gate) opts.ShareCodes[sid] = code; Save();
+                return (200, JsonSerializer.Serialize(new { link = Server + "/s/" + code, expires = o["expires"]?.GetValue<long>() ?? 0 }));
+            }
+            case "shares":                                                                     // B8b: my active links, with the link where this PC made it
+            {
+                var r = await Call(HttpMethod.Get, "/api/v2/me/shares");
+                if (r.Code != 200 || Parse(r.Body) is not JsonArray list) return r;
+                var live = new HashSet<long>();
+                lock (gate)
+                {
+                    foreach (var x in list)
+                    {
+                        long id = x?["id"]?.GetValue<long>() ?? 0; live.Add(id);
+                        x!["link"] = opts.ShareCodes.TryGetValue(id, out var c) ? Server + "/s/" + c : null;
+                    }
+                    foreach (var id in opts.ShareCodes.Keys.Where(k => !live.Contains(k)).ToList()) opts.ShareCodes.Remove(id);   // expired or stopped elsewhere
+                }
+                Save(); return (200, list.ToJsonString());
+            }
+            case "unshare":
+            {
+                long id = b["id"] is JsonValue iv && iv.TryGetValue<long>(out var il) ? il : 0; if (id <= 0) return (400, "{}");
+                var r = await Call(HttpMethod.Delete, "/api/v2/me/shares/" + id);
+                if (r.Code is 200 or 404) { lock (gate) opts.ShareCodes.Remove(id); Save(); }
+                return r;
             }
             case "devices": return await Call(HttpMethod.Get, "/api/v2/devices");
             case "deviceOut":

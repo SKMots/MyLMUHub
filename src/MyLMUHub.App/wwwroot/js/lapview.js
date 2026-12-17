@@ -217,7 +217,7 @@
     var v = r.getAttribute('data-b'); if (v === 'import') { $('importFile').click(); return; } setHash({ b: v });
   };
   document.addEventListener('click', function (e) { if (!$('cmpPop').hidden && !e.target.closest('#cmpPop')) $('cmpPop').hidden = true; });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('cmpPop').hidden = true; $('lb').hidden = true; } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('cmpPop').hidden = true; $('lb').hidden = true; $('sharePop').hidden = true; } });
   // a friend's lap file: checked and kept by the app (LapFile.Clean), then compared with straight away
   $('importFile').onchange = function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
@@ -233,6 +233,34 @@
       .then(function (r) { btn.textContent = r && r.file ? 'Saved on your desktop' : 'Could not save'; btn.title = r && r.file || ''; })
       .catch(function () { btn.textContent = 'Could not save'; }).then(function () { setTimeout(function () { btn.disabled = false; btn.textContent = 'Save lap as file'; }, 4000); });
   };
+  // B8b: Share = a link anyone can open for 3 days (OnlineClient shareLaps). Valid laps only (owner 2026-12-17); a session: its valid laps, the fastest 60 when more
+  function sessionLaps() {
+    var v = list.filter(function (x) { return x.valid && x.time > 0; });
+    if (v.length > 60) { var keep = v.slice().sort(function (p, q) { return p.time - q.time; }).slice(0, 60); v = v.filter(function (x) { return keep.indexOf(x) >= 0; }); }
+    return v;
+  }
+  $('shareBtn').onclick = function (e) {
+    e.stopPropagation(); if (!$('sharePop').hidden) { $('sharePop').hidden = true; return; }
+    H.online('status').then(function (s) {
+      if (!s || !s.online) { MyLMUHub.dialog.alert('Sharing needs Online: log in with Discord in Settings > Online first.', { title: 'Share a link' }); return; }
+      var a = headOf(hash.a), ses = hash.s ? sessionLaps() : [], o = '';
+      o += a && a.valid ? '<label class="pop-row" data-share="lap"><span>This lap (lap ' + a.lap + ')</span><small>' + esc(F.lap(a.time)) + '</small></label>'
+        : '<div class="pop-row" style="cursor:default"><span class="faint">Lap ' + (a ? a.lap : '?') + ' is invalid: only valid laps can be shared.</span></div>';
+      if (ses.length > 1) o += '<label class="pop-row" data-share="session"><span>This session</span><small>' + ses.length + ' valid laps</small></label>';
+      $('shareRows').innerHTML = o; $('sharePop').hidden = false;
+    }, function () {});
+  };
+  $('shareRows').onclick = function (e) {
+    var r = e.target.closest('[data-share]'); if (!r) return; $('sharePop').hidden = true;
+    var ids = r.getAttribute('data-share') === 'lap' ? [hash.a] : sessionLaps().map(function (x) { return x.id; }), btn = $('shareBtn');
+    btn.disabled = true; btn.textContent = 'Sharing...';
+    H.online('shareLaps', { folder: hash.f, ids: ids }).then(function (res) {
+      return MyLMUHub.dialog.prompt('Anyone with this link can download ' + (ids.length === 1 ? 'the lap' : 'the ' + ids.length + ' laps') + ' for 3 days. Paste it in Discord.', res.link, { title: 'Link ready', ok: 'Copy link' })
+        .then(function (v) { if (v != null && navigator.clipboard) navigator.clipboard.writeText(res.link).catch(function () {}); });
+    }, function (err) { MyLMUHub.dialog.alert('Could not share: ' + err.message, { title: 'Share a link' }); })
+      .then(function () { btn.disabled = false; btn.innerHTML = 'Share &#9662;'; });
+  };
+  document.addEventListener('click', function (e) { if (!$('sharePop').hidden && !e.target.closest('#sharePop')) $('sharePop').hidden = true; });
   $('views').onclick = function (e) { var b = e.target.closest('button[data-v]'); if (b) setHash({ v: b.getAttribute('data-v'), t: b.getAttribute('data-v') === 'turn' ? (hash.t || worst()) : hash.t }); };
   function worst() { if (!gaps || !gaps.length) return turns.length ? '0' : ''; var k = 0; gaps.forEach(function (x, i) { if (x.gap > gaps[k].gap) k = i; }); return String(k); }
 

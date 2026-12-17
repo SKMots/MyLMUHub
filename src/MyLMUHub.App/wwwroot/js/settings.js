@@ -46,7 +46,7 @@
     $('loginBtn').disabled = !!s.waiting; $('cancelBtn').style.display = s.waiting ? '' : 'none';   // .btn's display beats [hidden]
     $('sharePaceChk').checked = s.sharePace !== false; $('sharePublicChk').checked = s.sharePublic !== false;
     if (s.online && document.activeElement !== $('nameIn')) $('nameIn').value = s.name || '';
-    if (s.online && wasOnline !== true) { devices(); H.online('me').then(function () { H.onlineState(); }, function () {}); api('status').then(function (t) { $('liveSel').value = t.liveShare || 'all'; }, function () {}); }
+    if (s.online && wasOnline !== true) { devices(); shares(); H.online('me').then(function () { H.onlineState(); }, function () {}); api('status').then(function (t) { $('liveSel').value = t.liveShare || 'all'; }, function () {}); }
     wasOnline = !!s.online;
   }
   document.addEventListener('pw-online', function (e) { onlineShow(e.detail); });
@@ -58,6 +58,24 @@
       }).join('') || 'None.';
     }, function (e) { $('devList').textContent = e.message; H.onlineState(); });
   }
+  // B8b: my share links (the link only where this PC made it: the server keeps only a hash of the code)
+  function shares() {
+    H.online('shares').then(function (list) {
+      $('shareList').innerHTML = (list || []).map(function (s) {
+        var best = Math.min.apply(null, (s.laps || []).map(function (l) { return l.time; })), hrs = Math.max(0, Math.round((s.expires - Date.now() / 1000) / 3600));
+        return '<div class="row" style="align-items:center;margin-top:4px"><span style="flex:1">' + esc(s.track) + ' <span class="faint">· ' + esc(s.car) + ' · ' +
+          (s.laps.length === 1 ? '1 lap ' : s.laps.length + ' laps, best ') + esc(P.format.lap(best)) + ' · ends in ' + (hrs < 48 ? hrs + ' h' : Math.round(hrs / 24) + ' days') + '</span></span>' +
+          (s.link ? '<button class="btn" data-copy="' + esc(s.link) + '">Copy link</button>' : '') + '<button class="btn" data-unshare="' + s.id + '">Stop sharing</button></div>';
+      }).join('') || 'None.';
+    }, function (e) { $('shareList').textContent = e.message; });
+  }
+  $('shareList').onclick = function (e) {
+    var c = e.target.closest('[data-copy]'), u = e.target.closest('[data-unshare]');
+    if (c) navigator.clipboard.writeText(c.getAttribute('data-copy')).then(function () { info('Link copied.'); }, function () { MyLMUHub.dialog.prompt('Copy this link:', c.getAttribute('data-copy'), { ok: 'Close' }); });
+    if (u) MyLMUHub.dialog.confirm('Stop sharing? The link stops working at once.', { ok: 'Stop sharing', danger: true }).then(function (y) {
+      if (y) H.online('unshare', { id: +u.getAttribute('data-unshare') }).then(shares, function (err) { info(err.message, true); });
+    });
+  };
   $('devList').onclick = function (e) {
     var b = e.target.closest('[data-dev]'); if (!b) return; var did = +b.getAttribute('data-dev');
     MyLMUHub.dialog.confirm('Sign out this device? It goes offline and needs a new Discord login.', { ok: 'Sign out', danger: true }).then(function (y) { if (y) H.online('deviceOut', { id: did }).then(devices, function (err) { info(err.message, true); }); });
