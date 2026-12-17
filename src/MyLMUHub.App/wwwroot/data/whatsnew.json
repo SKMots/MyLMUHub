@@ -1,5 +1,12 @@
 [
   {
+    "v": "5.0.3",
+    "title": "A small Race Pace fix",
+    "items": [
+      "Race Pace, Speed progress: the vs alien times / vs class best switch now stays on the right when you pick vs class best."
+    ]
+  },
+  {
     "v": "5.0.2",
     "title": "A roomier lap viewer and better teams",
     "items": [
