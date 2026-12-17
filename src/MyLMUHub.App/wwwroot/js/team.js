@@ -316,7 +316,7 @@
   $('rvBack').onclick = function () { show('rvArea', false); show('resCard', true); };
 
   // ---------- race pace (like the Race Pace page: class buttons, car buttons, the tracks, a page per track) ----------
-  var CLASSES = [['LMH', 'Hypercar'], ['LMP2wec', 'LMP2'], ['LMP2elms', 'LMP2 ELMS'], ['LMP3', 'LMP3'], ['LMGT3', 'GT3'], ['GTE', 'GTE']], pCar = '', pFind = '';
+  var CLASSES = [['LMH', 'Hypercar'], ['LMP2wec', 'LMP2'], ['LMP2elms', 'LMP2 ELMS'], ['LMP3', 'LMP3'], ['LMGT3', 'GT3'], ['GTE', 'GTE'], ['Innovative', 'Innovative']], pCar = '', pFind = '';
   function clsOf(p) { return (R && R.className(p.cls)) || p.cls || '?'; }
   function clsLabel(c) { var x = CLASSES.filter(function (k) { return k[0] === c; })[0]; return x ? x[1] : c; }
   function segHtml(items, on) { return items.map(function (it) { return '<button data-v="' + esc(it[0]) + '"' + (it[0] === on ? ' class="on"' : '') + '>' + esc(it[1]) + '</button>'; }).join(''); }

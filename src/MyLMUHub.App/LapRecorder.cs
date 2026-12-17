@@ -96,6 +96,7 @@ public sealed class LapRecorder : IDisposable
         };
         if (WetNow >= 0 && WetNow <= 1) wetMax = Math.Max(wetMax, WetNow);                       // the wettest moment of the lap: a drying track still counts as wet
         var lap = tracer.Add(s,v.Num(se["mLapDist"], se.Base + se["mLapDist"].Offset));
+        if (tracer.Why != null) { Note("not saved: " + tracer.Why); tracer.Why = null; }
         if (lap != null)
         {
             string car = v.Str(te["mVehicleModel"], Te(teIdx, "mVehicleModel")).Trim(); if (car.Length == 0) car = v.Str(vs["mVehicleName"], sc + vs["mVehicleName"].Offset).Trim();
@@ -126,8 +127,10 @@ public sealed class LapRecorder : IDisposable
             Saved++; curFolder = Path.GetFileName(dir); curLaps++; LastWet = wetMax; wetMax = WetNow;
             LastLap = new { track, car, lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, wet = Math.Round(LastWet, 3), points = l.Count, kb = Math.Round(new FileInfo(f).Length / 1024.0, 1) };
         }
-        catch (Exception) { }
+        catch (Exception ex) { Note("not saved: " + ex.GetType().Name + ": " + ex.Message); }
     }
+    /// <summary>One line in laps\recorder-log.txt (why a lap was not kept).</summary>
+    static void Note(string t) { try { Directory.CreateDirectory(Dir); File.AppendAllText(LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + t + "\n"); } catch (Exception) { } }
     static string Safe(string s) => new string(s.Select(ch => char.IsLetterOrDigit(ch) || ch == '_' ? ch : '-').ToArray());
 
     // once a minute: a log line (while the game runs) and the numbers for the settings page

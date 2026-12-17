@@ -44,6 +44,8 @@ public sealed class LapTracer
 
     /// <summary>Readings where the game's clock moved on (the game's own update rate shows in how often that happens).</summary>
     public long Fresh { get; private set; }
+    /// <summary>Why the lap that just ended was not kept (null = kept, or no lap ended): the app writes it to its recorder log (a diagnostic for "it does not save my laps").</summary>
+    public string Why { get; set; }
 
     /// <summary>Call with every reading; trackLength = the session's lap length (m). A finished lap, else null.</summary>
     public TraceLap Add(in TraceSample s, double trackLength)
@@ -54,11 +56,12 @@ public sealed class LapTracer
         if (s.LapStart < 0) { Reset(); return null; }                                         // in the garage
         if (s.Lap != lap)
         {
+            if (lap != int.MinValue) Why = !whole ? "lap " + lap + " not whole (joined part way round, or a gap in the game's data)" : s.Lap != lap + 1 ? "lap number jumped " + lap + " to " + s.Lap : !(s.LapStart > lapStart && s.LapStart >= prevEt) ? "lap " + lap + ": the line was not crossed between two readings" : s.Et - prevEt > 1.0 ? "lap " + lap + ": a gap of " + Math.Round(s.Et - prevEt, 1) + " s at the line" : null;
             if (lap != int.MinValue && whole && s.Lap == lap + 1 && s.LapStart > lapStart && s.LapStart >= prevEt && s.Et - prevEt <= 1.0)
             {
                 double atLine = dist + (prevSpeed + s.Speed) / 2 * (s.LapStart - prevEt);            // the last point: at the line itself (the time = the lap time)
                 if (atLine > d[^1]) { d.Add(atLine); t.Add(s.LapStart - lapStart); Put(s); }
-                done = Finish(s.LapStart - lapStart, trackLength);
+                done = Finish(s.LapStart - lapStart, trackLength); if (done == null) Why = "lap " + lap + ": " + finishWhy;
             }
             Start(s);
         }
@@ -83,10 +86,11 @@ public sealed class LapTracer
         whole = s.Et - s.LapStart < 0.5;                                                     // seen from the line (not joined half way round)
     }
 
+    string finishWhy;
     TraceLap Finish(double time, double length)
     {
-        if (d.Count < 20 || !(d[^1] > 100)) return null;
-        if (length > 0 && d[^1] / length < 0.85) return null;                                // much shorter than the track: not a whole lap (a tester's 2.5 km "lap" of 3.9 km)
+        if (d.Count < 20 || !(d[^1] > 100)) { finishWhy = "only " + d.Count + " points, " + Math.Round(d.Count > 0 ? d[^1] : 0) + " m"; return null; }
+        if (length > 0 && d[^1] / length < 0.85) { finishWhy = "only " + Math.Round(d[^1]) + " m of a " + Math.Round(length) + " m track"; return null; }                                // much shorter than the track: not a whole lap (a tester's 2.5 km "lap" of 3.9 km)
         double scale = length > 0 && d[^1] / length is > 0.85 and < 1.15 ? length / d[^1] : 1;   // the added-up distance is a little off: stretch to the track
         double L = d[^1] * scale; int n = (int)(L / Step + 1e-6) + 1;
         var o = new TraceLap { Lap = lap, Time = Math.Round(time, 3), Valid = !invalid, Pit = pit, Step = Step, Length = Math.Round(L, 1),

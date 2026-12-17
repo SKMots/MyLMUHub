@@ -55,7 +55,7 @@
   }
   function sessions() { var from = period ? Date.now() / 1000 - period * 86400 : 0; return data.sessions.filter(function (s) { return s.time >= from && (ver === 'all' || !s.old) && clsOf(s) === cls; }); }
   // the whole page shows one class (the sheet's classes; a class the sheet does not know by its own name)
-  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE' };
+  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE', Innovative: 'Innovative' };
   function clsOf(s) { return R.className(s['class']) || String(s['class'] || ''); }
   function clsName(c) { return CLASS_LABEL[c] || c; }
   function classButtons() {
