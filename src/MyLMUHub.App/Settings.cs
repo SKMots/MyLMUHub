@@ -64,7 +64,9 @@ public static class AppPaths
     /// copy still running) it is copied (what can be read) and the old one stays.</summary>
     static string Init()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), now = Path.Combine(root, "MyLMUHub");
+        string root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        if (Channel.Dev) return InitDev(root);
+        string now = Path.Combine(root, "MyLMUHub");
         string old = new[] { "mylmu", "LMUHub", "LmuPitwall" }.Select(n => Path.Combine(root, n)).FirstOrDefault(Directory.Exists);
         if (!Directory.Exists(now) && old != null)
         {
@@ -72,6 +74,19 @@ public static class AppPaths
             catch (Exception) { Copy(old, now); }
         }
         return now;
+    }
+    /// <summary>The DEV app (Channel.cs): %AppData%\MyLMUHub-Dev. Its first start copies the main app's data once (settings, layouts, plans, tracks, the
+    /// Race Pace and segment caches, recorded laps), so it starts with real data; never the online login (online.json: the DEV app logs in on staging),
+    /// the team cache, the browser's own storage (webview) or logs. After that the two never touch each other's folder.</summary>
+    static string InitDev(string root)
+    {
+        string dev = Path.Combine(root, Channel.Id), main = Path.Combine(root, "MyLMUHub");
+        if (Directory.Exists(dev) || !Directory.Exists(main)) return dev;
+        var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "online.json", "team.json", "race-live.json", "webview", "logs" };
+        Directory.CreateDirectory(dev);
+        foreach (var f in Directory.EnumerateFiles(main)) if (!skip.Contains(Path.GetFileName(f))) { try { File.Copy(f, Path.Combine(dev, Path.GetFileName(f)), false); } catch (Exception) { } }
+        foreach (var d in Directory.EnumerateDirectories(main)) if (!skip.Contains(Path.GetFileName(d))) { try { Copy(d, Path.Combine(dev, Path.GetFileName(d))); } catch (Exception) { } }
+        return dev;
     }
     static void Copy(string from, string to)
     {

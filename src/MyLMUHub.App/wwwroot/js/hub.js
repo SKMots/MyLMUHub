@@ -139,20 +139,21 @@
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') helpClose(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', helpWire); else setTimeout(helpWire, 0);
-  // the app version and, when a newer one is out, the Update button (UpdateService.cs: download, swap, restart). A dev build says "dev" and never updates.
+  // the app version and, when a newer one is out, the Update button (UpdateService.cs: download, swap, restart). The DEV app (Channel.cs) shows a DEV pill; it updates only from dev pre-releases.
   // a click on the version: look for a new version now ("checking...", then the Update button or "up to date" for a few seconds)
   var updTimer = null, updAsked = 0;
   function update(post) {
     var u = document.getElementById('upd'); if (!u) return;
     json('api/update' + (post ? '?do=' + post : ''), post ? { method: 'POST' } : undefined).then(function (s) {
-      var v = 'v' + s.current, html = '', soon = 60000; remember('pw-ver', v + (s.enabled ? '' : ' dev'));
+      var v = 'v' + s.current, html = '', soon = 60000; remember('pw-ver', v + (s.dev ? ' DEV' : ''));
       if (s.state === 'available') html = '<button class="btn lime" id="updGo" title="' + esc(s.notes || 'A new version is out') + '">Update to v' + esc(s.latest) + '</button>';
       else if (s.state === 'downloading') { html = '<span class="muted">Downloading update ' + Math.round(s.progress * 100) + '%</span>'; soon = 1000; }
       else if (s.state === 'ready') html = '<span class="muted">Restarting...</span>';
       else if (s.state === 'error') html = '<span class="upd-err" title="' + esc(s.error) + '">Update failed</span> <button class="btn" id="updRetry">Try again</button>';
       else if (s.enabled && updAsked && Date.now() - updAsked < 4000) { html = '<span class="faint">' + esc(v) + ' · checking...</span>'; soon = 1000; }
       else if (s.enabled && updAsked && Date.now() - updAsked < 9000) { html = '<span class="faint">' + esc(v) + ' · up to date</span>'; soon = 1000; }
-      else html = s.enabled ? '<button class="upd-v" id="updCheck" title="Check for updates now">' + esc(v) + '</button>' : '<span class="faint" title="Dev build: does not update itself">' + esc(v) + ' dev</span>';
+      else html = s.enabled ? '<button class="upd-v" id="updCheck" title="Check for updates now">' + esc(v) + '</button>' : '<span class="faint" title="Built on this PC: does not update itself">' + esc(v) + '</span>';
+      if (s.dev) html = '<span class="dev-pill" title="The DEV app: its own data, port and the staging server">DEV</span> ' + html;
       if (u._h !== html) { u.innerHTML = html; u._h = html; }
       var go = document.getElementById('updGo'), re = document.getElementById('updRetry');
       if (go) go.onclick = function () { MyLMUHub.dialog.confirm((s.notes ? 'What is new since your version (v' + s.current + '):\n\n' + s.notes + '\n\n' : '') + 'The app downloads it and restarts (your settings and layouts stay).', { title: 'Update My LMU Hub to v' + s.latest + '?', ok: 'Update' }).then(function (y) { if (y) update('install'); }); };

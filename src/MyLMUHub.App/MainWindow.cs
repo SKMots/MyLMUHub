@@ -28,7 +28,7 @@ public sealed class MainWindow : Window
     {
         settings = s; p = place; this.url = url; Title = title; Background = System.Windows.Media.Brushes.Black;
         BuildBar();
-        try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/app.ico")); } catch (Exception) { }   // title bar / taskbar icon
+        try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/" + Channel.Icon)); } catch (Exception) { }   // title bar / taskbar icon
         bool onScreen = p.Left > SystemParameters.VirtualScreenLeft - 50 && p.Top > SystemParameters.VirtualScreenTop - 50 &&
                         p.Left < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 && p.Top < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
         if (onScreen) { Left = p.Left; Top = p.Top; Width = Math.Max(400, p.Width); Height = Math.Max(300, p.Height); }
@@ -49,7 +49,7 @@ public sealed class MainWindow : Window
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         for (int i = 0; i < 3; i++) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
         var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-        try { left.Children.Add(new Image { Source = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/app.ico")), Width = 18, Height = 18, Margin = new Thickness(0, 0, 9, 0) }); } catch (Exception) { }
+        try { left.Children.Add(new Image { Source = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/" + Channel.Icon)), Width = 18, Height = 18, Margin = new Thickness(0, 0, 9, 0) }); } catch (Exception) { }
         brand.FontSize = 14; brand.FontWeight = FontWeights.ExtraBold; brand.VerticalAlignment = VerticalAlignment.Center; brand.FontFamily = new FontFamily("Segoe UI");
         page.FontSize = 11; page.FontWeight = FontWeights.SemiBold; page.VerticalAlignment = VerticalAlignment.Center; page.Margin = new Thickness(12, 1, 0, 0); page.FontFamily = new FontFamily("Segoe UI");
         left.Children.Add(brand); left.Children.Add(page);
@@ -84,6 +84,7 @@ public sealed class MainWindow : Window
         brand.Inlines.Add(new System.Windows.Documents.Run("my") { Foreground = accent });
         brand.Inlines.Add(new System.Windows.Documents.Run("lmu") { Foreground = text, FontStyle = FontStyles.Italic });
         brand.Inlines.Add(new System.Windows.Documents.Run("hub") { Foreground = accent });
+        if (Channel.Dev) brand.Inlines.Add(new System.Windows.Documents.Run(" DEV") { Foreground = new SolidColorBrush(Color.FromRgb(255, 140, 0)) });
         foreach (var b in new[] { bMin, bMax, bClose }) { b.Foreground = text; b.Background = Brushes.Transparent; }
     }
     // the page's name from its title ("My LMU Hub - Improve" -> IMPROVE)

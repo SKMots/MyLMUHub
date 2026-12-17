@@ -42,6 +42,7 @@ button, select, input { font:inherit; color:inherit; }
 .rule.live { color:var(--text); } .rule.live::before { background:var(--green); box-shadow:0 0 0 3px rgba(63,203,139,.2); }
 .nav { display:flex; gap:6px; }
 .upd { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:13px; white-space:nowrap; min-width:150px; } .upd .btn { padding:7px 14px; } .upd-err { color:#FF6A55; font-weight:700; cursor:help; }
+.dev-pill { background:#ff8c00; color:#111; font-weight:700; font-size:11px; letter-spacing:.06em; padding:2px 8px; border-radius:999px; }
 .upd-v { background:none; border:0; padding:4px 6px; border-radius:6px; font:inherit; font-size:13px; color:var(--faint); cursor:pointer; } .upd-v:hover { color:var(--text); background:var(--tile); }
 .nav a { padding:8px 14px; font-weight:600; color:var(--muted); }
 .nav a:hover { color:var(--text); background:var(--tile); }

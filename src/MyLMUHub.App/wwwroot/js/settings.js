@@ -39,7 +39,7 @@
   $('sendsList').innerHTML = SENDS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
   var wasOnline = null;
   function onlineShow(s) {
-    show('offBox', !s.online); show('onBox', s.online);
+    show('offBox', !s.online); show('onBox', s.online); if (s.server) $('srvName').textContent = s.server;   // the DEV app: staging
     $('onState').innerHTML = s.online ? '<span class="state ok">Online</span> as ' + esc(s.name || '?')
       : s.waiting ? 'Waiting for Discord: log in in your browser and confirm this PC.'
       : 'Offline: the app sends nothing to the online service.' + (s.note ? ' <span class="state bad">' + esc(s.note === 'expired' ? 'The last login timed out: try again.' : s.note) + '</span>' : '');

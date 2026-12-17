@@ -8,7 +8,8 @@ namespace MyLMUHub.App;
 /// Written at every start (so a moved exe or an update keeps the right path); never for a build run from its bin folder (development) or a test run.</summary>
 public static class Startup
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "MyLMUHub";
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    static string Name => Channel.Id;                                                       // main: MyLMUHub, DEV app: MyLMUHub-Dev (Channel.cs)
 
     public static bool DevBuild(string exe) => string.IsNullOrEmpty(exe) || exe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase);
 

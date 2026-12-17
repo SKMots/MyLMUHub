@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- main = release.ps1 (-p:Channel=main); every other build is the DEV app (Channel.cs): MyLMUHub-Dev.exe with app-dev.ico -->
+    <Channel Condition="'$(Channel)' == ''">dev</Channel>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
@@ -11,12 +13,14 @@
     <RootNamespace>MyLMUHub.App</RootNamespace>
     <!-- the exe is MyLMUHub.exe (the app's name); settings in %AppData%\MyLMUHub (the old LMUHub / mylmu / LmuPitwall folder is moved there once, Settings.cs) -->
     <AssemblyName>MyLMUHub</AssemblyName>
+    <AssemblyName Condition="'$(Channel)' != 'main'">MyLMUHub-Dev</AssemblyName>
     <!-- the app version (shown in the hub): version.txt = the next version release.ps1 publishes -->
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\..\version.txt').Trim())</Version>
     <StartupObject>MyLMUHub.App.Program</StartupObject>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- exe icon (Explorer / desktop); the same file is the window icon (title bar / taskbar), see MainWindow. Source: assets\app-icon\MyLMUHub.ico -->
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(Channel)' != 'main'">app-dev.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- WPF names win (Application, Button, ...): Windows Forms is used in Tray.cs only -->
@@ -25,6 +29,10 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="app.ico" />
+    <Resource Include="app-dev.ico" /><!-- tools/make_dev_icon.py -->
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Channel" Value="$(Channel)" />
   </ItemGroup>
   <ItemGroup Condition="'$(UpdateRepo)' != ''">
     <!-- release builds only (release.ps1 -p:UpdateRepo=owner/name): the public GitHub repo the update check reads (UpdateService); dev builds have none -->

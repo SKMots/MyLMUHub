@@ -59,6 +59,10 @@
     // the status line, HUB and SPECTATE live in the bottom strip of the canvas: they can never cover a widget
     var bar = null; bar = P.dom.box('pw-bar', $('canvas'), 0, lm.full.h - SAFE.b, lm.full.w, SAFE.b);
     ['status', 'hint', 'fullBtn', 'netBtn', 'hubBtn', 'specBtn'].forEach(function (id) { bar.appendChild($(id)); });
+    // the DEV app (Channel.cs): an orange DEV mark at the start of the bar
+    if (!demo && root.fetch) root.fetch('api/update').then(function (r) { return r.json(); }).then(function (s) {
+      if (!s.dev) return; var d = doc.createElement('span'); d.textContent = 'DEV'; d.style.cssText = 'background:#ff8c00;color:#111;font-weight:700;font-size:16px;padding:2px 10px;border-radius:999px'; bar.insertBefore(d, bar.firstChild);
+    }).catch(function () {});
     // FULL SCREEN: this window full screen (the app's F11: no title bar, on the monitor it is on) and back; in a browser (another PC / tablet) the browser's own.
     // The app tells the page when its window goes in or out ({ fullscreen: true / false }, also with F11 / Esc), so the button always says what a click does.
     (function () {

@@ -21,7 +21,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i];
-            if (a == "--help" || a == "-h" || a == "/?") { MessageBox.Show(Help, "My LMU Hub"); return 0; }
+            if (a == "--help" || a == "-h" || a == "/?") { MessageBox.Show(Help, Channel.Name); return 0; }
             if (a == "--replay" && i + 1 < args.Length) replay = args[++i];
             else if (a == "--focus" && i + 1 < args.Length) extraFocus.Add(args[++i]);
             else if (a == "--port" && i + 1 < args.Length) int.TryParse(args[++i], out port);
@@ -32,7 +32,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
 
         // --port / --focus apply to this run only: 'settings' is saved again on exit (window placement), so they must not be put into it
         var settings = SettingsStore.Load();
-        int usePort = port > 0 ? port : settings.Port;
+        int usePort = port > 0 ? port : Channel.Dev && settings.Port == Channel.MainPort ? Channel.DevPort : settings.Port;   // DEV app: 8766 (its copied settings say 8765)
         var catalog = Catalog.LoadEmbedded();
         ISnapshotSource source;
         try
@@ -41,14 +41,14 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
             else if (replay.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)) source = new ImageFileSource(catalog, replay);
             else source = new JsonReplaySource(replay);
         }
-        catch (Exception ex) { MessageBox.Show("Cannot open the replay file:\n" + ex.Message, "My LMU Hub"); return 1; }
+        catch (Exception ex) { MessageBox.Show("Cannot open the replay file:\n" + ex.Message, Channel.Name); return 1; }
 
         var server = new DashServer(usePort, www ?? System.IO.Path.Combine(AppContext.BaseDirectory, "wwwroot"), AppPaths.Layout) { StrategyPath = AppPaths.Strategy, StintLapsPath = AppPaths.StintLaps, StrategyLivePath = AppPaths.StrategyLive, HotkeyStatusPath = AppPaths.HotkeyStatus };
         try { server.Start(); }
         catch (Exception ex)
         {
             if (OpenRunning(usePort)) return 0;                                                  // already running (e.g. in the tray): that copy opens its hub
-            MessageBox.Show($"Cannot start the local web server on port {usePort}.\nIs another copy already running?\n\n{ex.Message}", "My LMU Hub"); return 1;
+            MessageBox.Show($"Cannot start the local web server on port {usePort}.\nIs another copy already running?\n\n{ex.Message}", Channel.Name); return 1;
         }
         if (settings.LanAccess && port == 0) server.SetLan(true);                                // network access (no prompt here: a refused one shows in the page)
         server.LanSaved = on => { settings.LanAccess = on; SettingsStore.Save(settings); };
@@ -107,8 +107,8 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
             w = new MainWindow(settings, place, server.Url + page, title); w.Closed += (_, _) => { closed(); LastClosed(); };
             w.Show(); return w;
         }
-        void OpenRaceControl() => rc = Show(rc, settings.Window, "index.html", "My LMU Hub - Race Control", () => rc = null);
-        void OpenHub() => hub = Show(hub, settings.HubWindow, "home.html", "My LMU Hub", () => hub = null);
+        void OpenRaceControl() => rc = Show(rc, settings.Window, "index.html", Channel.Name + " - Race Control", () => rc = null);
+        void OpenHub() => hub = Show(hub, settings.HubWindow, "home.html", Channel.Name, () => hub = null);
         // an extra Race Control window per view (another monitor): index.html?view=<name>; its place is kept per view
         var extra = new Dictionary<string, MainWindow>();
         void OpenView(string view)
@@ -116,7 +116,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
             extra.TryGetValue(view, out var w);
             settings.ViewWindows ??= new();
             if (!settings.ViewWindows.TryGetValue(view, out var place)) settings.ViewWindows[view] = place = new WindowPlacement { Left = settings.Window.Left + 60, Top = settings.Window.Top + 60, Width = settings.Window.Width, Height = settings.Window.Height };
-            extra[view] = Show(w, place, "index.html?view=" + Uri.EscapeDataString(view), "My LMU Hub - " + view, () => extra.Remove(view));
+            extra[view] = Show(w, place, "index.html?view=" + Uri.EscapeDataString(view), Channel.Name + " - " + view, () => extra.Remove(view));
         }
         server.Open = (what, view) => app.Dispatcher.BeginInvoke(() =>
         {
@@ -130,7 +130,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         server.CloseToTraySet = on => app.Dispatcher.Invoke(() => { settings.CloseToTray = on; SettingsStore.Save(settings); tray.Show(on || app.Windows.Count == 0); });
         server.StartWithWindowsSet = on => { settings.StartWithWindows = on; SettingsStore.Save(settings); Startup.Apply(on); };
         if (replay == null && port == 0) Startup.Apply(settings.StartWithWindows);           // keeps the entry's path right (moved exe, update); never for a test run
-        app.Startup += (_, _) => { tray.Show(settings.CloseToTray || startup); if (!startup) OpenHub(); else tray.Note("My LMU Hub started with Windows. Click here to open it."); };
+        app.Startup += (_, _) => { tray.Show(settings.CloseToTray || startup); if (!startup) OpenHub(); else tray.Note(Channel.Name + " started with Windows. Click here to open it."); };
         app.Run();
         tray.Dispose(); pump.Dispose(); pens?.Dispose(); server.Dispose(); updates.Dispose(); twitch.Dispose(); laps?.Dispose();
         return 0;

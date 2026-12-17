@@ -19,6 +19,8 @@ namespace MyLMUHub.App;
 public sealed class UpdateService : IDisposable
 {
     const string Asset = "MyLMUHub.exe", OldAsset = "LMUHub.exe";                  // the exe in a release (older releases: LMUHub.exe)
+    // the DEV app (Channel.cs) updates only from pre-releases tagged v<x.y.z.N>-dev with MyLMUHub-Dev.exe (release.ps1 -Dev); the main app reads /releases/latest (never a pre-release)
+    static readonly string[] Wanted = Channel.Dev ? new[] { "MyLMUHub-Dev.exe" } : new[] { Asset, OldAsset };
     readonly string repo;
     readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(30) };
     readonly Timer timer;
@@ -47,7 +49,7 @@ public sealed class UpdateService : IDisposable
         timer = new Timer(_ => _ = Check(), null, TimeSpan.FromSeconds(15), TimeSpan.FromHours(3));
     }
 
-    public object Info() => new { enabled = Enabled, current = Current, state = State, latest = Latest, notes = Notes, error = Error, progress = Math.Round(Progress, 3) };
+    public object Info() => new { enabled = Enabled, dev = Channel.Dev, current = Current, state = State, latest = Latest, notes = Notes, error = Error, progress = Math.Round(Progress, 3) };
 
     // a public repo: no key (GitHub allows 60 calls an hour per address without one; this makes 2 every 3 hours)
     static HttpRequestMessage Api(string url, string accept = "application/vnd.github+json")
@@ -63,23 +65,24 @@ public sealed class UpdateService : IDisposable
         lock (gate) { if (State is "checking" or "downloading" or "ready") return; State = "checking"; }
         try
         {
-            using var r = await http.SendAsync(Api($"https://api.github.com/repos/{repo}/releases/latest"));
+            using var r = await http.SendAsync(Api(Channel.Dev ? $"https://api.github.com/repos/{repo}/releases?per_page=30" : $"https://api.github.com/repos/{repo}/releases/latest"));
             if (r.StatusCode == HttpStatusCode.NotFound) { State = "none"; return; }       // no release yet
             if (!r.IsSuccessStatusCode) throw new Exception("GitHub answered " + (int)r.StatusCode + (r.StatusCode == HttpStatusCode.Forbidden ? " (too many checks from this address: it tries again later)" : ""));
             using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync());
-            var root = doc.RootElement;
-            string tag = root.GetProperty("tag_name").GetString() ?? "", body = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+            var root = Channel.Dev ? NewestDev(doc.RootElement) : doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) { State = "none"; return; }               // no dev pre-release yet
+            string tag = (root.GetProperty("tag_name").GetString() ?? "").Replace("-dev", ""), body = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
             Latest = tag.TrimStart('v', 'V');
             var m = Regex.Match(body, @"sha256:\s*([0-9a-fA-F]{64})"); sha = m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
             Notes = Regex.Replace(body, @"\s*sha256:\s*[0-9a-fA-F]{64}\s*", "").Trim();
             assetId = 0;
-            foreach (string want in new[] { Asset, OldAsset })
+            foreach (string want in Wanted)
             {
                 foreach (var a in root.GetProperty("assets").EnumerateArray())
                     if (string.Equals(a.GetProperty("name").GetString(), want, StringComparison.OrdinalIgnoreCase)) { assetId = a.GetProperty("id").GetInt64(); assetSize = a.GetProperty("size").GetInt64(); }
                 if (assetId != 0) break;
             }
-            if (Newer(Latest, Current)) Notes = await AllNotes();                               // every version since yours, not only the newest
+            if (!Channel.Dev && Newer(Latest, Current)) Notes = await AllNotes();                               // every version since yours, not only the newest
             Error = "";
             State = assetId != 0 && sha != null && Newer(Latest, Current) ? "available" : "none";
         }
@@ -105,6 +108,19 @@ public sealed class UpdateService : IDisposable
             return list.Count == 0 ? Notes : string.Join("\n\n", list.OrderByDescending(x => x.V).Select(x => x.Text));
         }
         catch (Exception) { return Notes; }
+    }
+
+    /// <summary>The newest dev pre-release (tag v<x.y.z.N>-dev) in a /releases list; default when there is none.</summary>
+    public static JsonElement NewestDev(JsonElement list)
+    {
+        JsonElement best = default; Version bv = null;
+        foreach (var rel in list.EnumerateArray())
+        {
+            var m = Regex.Match(rel.GetProperty("tag_name").GetString() ?? "", @"^v(\d+\.\d+\.\d+\.\d+)-dev$");
+            if (!m.Success || (rel.TryGetProperty("draft", out var d) && d.GetBoolean()) || !(rel.TryGetProperty("prerelease", out var p) && p.GetBoolean())) continue;
+            var v = Version.Parse(m.Groups[1].Value); if (bv == null || v > bv) { bv = v; best = rel; }
+        }
+        return best;
     }
 
     public static bool Newer(string a, string b) => Version.TryParse(a, out var x) && Version.TryParse(b, out var y) && x > y;

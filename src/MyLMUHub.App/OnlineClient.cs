@@ -14,7 +14,7 @@ namespace MyLMUHub.App;
 /// this PC only, with the page's own header).</summary>
 public sealed class OnlineClient
 {
-    public const string Server = "https://app.mylmuhub.com";
+    public static string Server => Channel.Server;                                          // DEV app: staging (Channel.cs)
     public const string Community = "https://discord.gg/56QSkJaJvt";   // the community Discord (built in: works offline)
 
     sealed class Saved
@@ -116,7 +116,7 @@ public sealed class OnlineClient
     static void Open(string url) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
 
     string Status() => JsonSerializer.Serialize(new { online = IsOnline, name = opts.Name, waiting = note == "waiting", note = note == "waiting" ? "" : note,
-        sharePace = opts.SharePace, sharePublic = opts.SharePublic, community = Community });
+        sharePace = opts.SharePace, sharePublic = opts.SharePublic, community = Community, server = Server.Replace("https://", "") });
 
     /// <summary>One action of a page. body = the page's JSON (small). -> (HTTP code, JSON for the page)</summary>
     public async Task<(int, string)> Do(string op, string body)
