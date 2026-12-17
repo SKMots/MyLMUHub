@@ -164,7 +164,8 @@ public sealed class TeamClient
                     refPace = D(r, "refPace"), refHot = D(r, "refHot")
                 }).ToArray() });
             }
-            case "live": return (200, "[]");                                                     // shortcut: v2 has no live route yet; the B-live step brings team-mates' live sessions back
+            case "live": return online.IsOnline ? await Call(HttpMethod.Get, "/api/v2/live") : (200, "[]");          // team-mates driving now: summaries (B9)
+            case "liveOne": return online.IsOnline && user > 0 ? await Call(HttpMethod.Get, "/api/v2/live/" + user) : (404, "{}");   // watching one: full data, switches their app to 2 s
             case "teamLaps":                                                                    // B7: the lap viewer opens a track: team-mates' fastest laps there, fetched into laps-others
             {
                 string track = S(b, "track"); if (string.IsNullOrEmpty(track) || !online.IsOnline) return (200, "{\"got\":0}");
@@ -314,24 +315,22 @@ public sealed class TeamClient
         finally { busy.Release(); }
     }
 
-    // ---- live sessions (owner 2026-11-16): while you drive, your car's own numbers go to your teams (every 2 s); while you spectate a team-mate whose app does
-    // the same, the dashboard shows THEIR numbers (exact tyres, fuel, VE, damage). Share: "events" (default: sessions of an event with a race of 2 h or more),
-    // "all", "off" (Settings). Nothing is sent without a team server and a team.
-    DateTime liveSent = DateTime.MinValue, livePolled = DateTime.MinValue; volatile bool liveBusy, livePolling, liveOn;
-    volatile JsonArray liveList = new();
+    // ---- live sessions v2 (B9, owner 2026-12-17; ONLINE-SERVICE-PLAN 16.4): while you drive, a SUMMARY (track, car, lap, position) goes to your teams every 30 s;
+    // only when the answer says a team-mate watches, the full car + top bar + laps go every 2 s. While you spectate a team-mate whose app does the same,
+    // the dashboard shows THEIR numbers (exact tyres, fuel, VE, damage) - spectating them counts as watching. Share: "events" (sessions of an event with a
+    // race of 2 h or more), "all", "off" (Settings > Online). Nothing is sent while Online is off.
+    DateTime liveSent = DateTime.MinValue, livePolled = DateTime.MinValue, oneAsked = DateTime.MinValue; volatile bool liveBusy, livePolling, oneBusy, liveOn, liveWatched;
+    volatile JsonArray liveList = new(); volatile JsonObject liveOne;
     readonly Dictionary<string, (long At, CarView Car, TopBarView Top)> liveCars = new();
     static readonly JsonSerializerOptions LiveOpt = new(JsonSerializerDefaults.Web);
-    // shortcut: the v2 server has no live route yet (B-live step): LiveRoute = false sends and polls nothing; turn it on with /api/v2/live then
-    const bool LiveRoute = false;
     string LiveShare => online.LiveShare;
-    /// <summary>The pump, while YOU drive: your car + top bar (sent at most every 2 s, never two at once).</summary>
     // this session's laps of your car (the Team tab's live view: stints and laps, like a team race): the top bar's lap counter going up = a lap done;
     // [lap, time, in the pits during it 0/1, VE used, VE left at the line]; a new session / car starts over
     string lapKey = ""; int lapSeen = -1, lapsSent = -1; bool lapPit; DateTime lapsSentAt = DateTime.MinValue; readonly List<double[]> liveLaps = new();
     void CollectLap(string key, CarView car, TopBarView top)
     {
         if (car == null || top == null) return;
-        if (key != lapKey) { lapKey = key; lapSeen = top.Lap; lapPit = car.InPits; lock (liveLaps) liveLaps.Clear(); return; }
+        if (key != lapKey) { lapKey = key; lapSeen = top.Lap; lapPit = car.InPits; lapsSent = -1; lock (liveLaps) liveLaps.Clear(); return; }
         if (car.InPits) lapPit = true;
         if (top.Lap > lapSeen && lapSeen > 0)
         {
@@ -340,58 +339,78 @@ public sealed class TeamClient
         }
         lapSeen = top.Lap;
     }
+    /// <summary>The pump, while YOU drive: a summary every 30 s, or everything every 2 s while watched (never two sends at once).</summary>
     public void PushLive(string track, int session, string entry, string driver, double eventMinutes, object car, object top)
     {
-        CollectLap(track + "|" + session + "|" + entry, car as CarView, top as TopBarView);
-        if (!LiveRoute || !online.IsOnline || LiveShare == "off" || (LiveShare == "events" && !(eventMinutes >= 120))) { StopLive(); return; }
-        if (liveBusy || (DateTime.UtcNow - liveSent).TotalSeconds < 2) return;
+        var cv = car as CarView; var tv = top as TopBarView;
+        CollectLap(track + "|" + session + "|" + entry, cv, tv);
+        if (!online.IsOnline || LiveShare == "off" || (LiveShare == "events" && !(eventMinutes >= 120))) { StopLive(); return; }
+        if (liveBusy || (DateTime.UtcNow - liveSent).TotalSeconds < (liveWatched ? 2 : 30)) return;
         liveBusy = true; liveSent = DateTime.UtcNow; liveOn = true;
-        // the laps only when one was added (or every 30 s): the server keeps them in between (a 24 h race: ~350 laps, not every 2 s)
-        double[][] laps = null; lock (liveLaps) if (liveLaps.Count != lapsSent || (DateTime.UtcNow - lapsSentAt).TotalSeconds > 30) { laps = liveLaps.ToArray(); lapsSent = liveLaps.Count; lapsSentAt = DateTime.UtcNow; }
-        var body = new { track, session, entry, driver, eventMinutes = eventMinutes > 0 ? Math.Round(eventMinutes, 1) : 0, car, top, laps };
-        _ = Task.Run(async () => { try { await Call(HttpMethod.Post, "/api/v2/live", body); } finally { liveBusy = false; } });
+        bool full = liveWatched;
+        // full: the laps only when one was added (or every 30 s): the server keeps them in between (a 24 h race: ~350 laps, not every 2 s)
+        double[][] laps = null;
+        if (full) lock (liveLaps) if (liveLaps.Count != lapsSent || (DateTime.UtcNow - lapsSentAt).TotalSeconds > 30) { laps = liveLaps.ToArray(); lapsSent = liveLaps.Count; lapsSentAt = DateTime.UtcNow; }
+        if (!full) lapsSent = -1;                                                               // the next watched send carries them all
+        var sum = new { lap = tv?.Lap ?? 0, classPos = tv?.ClassPos ?? 0, overall = tv?.Overall ?? 0, timeLeft = tv != null ? Math.Round(tv.TimeLeft) : -1, model = cv?.Model ?? "", inPits = cv?.InPits ?? false };
+        var body = new { track, session, entry, driver, eventMinutes = eventMinutes > 0 ? Math.Round(eventMinutes, 1) : 0, sum, car = full ? car : null, top = full ? top : null, laps };
+        _ = Task.Run(async () =>
+        {
+            try { var (c, b) = await Call(HttpMethod.Post, "/api/v2/live", body); if (c == 200) liveWatched = B(Parse(b), "watched") == true; }
+            finally { liveBusy = false; }
+        });
     }
-    /// <summary>Not driving any more: your live data off the server at once (else it fades out after 20 s).</summary>
+    /// <summary>Not driving any more: your live data off the server at once (else it fades out after 75 s).</summary>
     public void StopLive()
     {
-        if (!liveOn || !LiveRoute) return;
-        liveOn = false; _ = Task.Run(async () => { try { await Call(HttpMethod.Delete, "/api/v2/live"); } catch (Exception) { } });
+        if (!liveOn) return;
+        liveOn = false; liveWatched = false; liveSent = DateTime.MinValue;
+        _ = Task.Run(async () => { try { await Call(HttpMethod.Delete, "/api/v2/live"); } catch (Exception) { } });
     }
+    // team-mates driving now: summaries, every 30 s (the list is not watching)
     void PollLive()
     {
-        if (livePolling || !LiveRoute || !online.IsOnline || (DateTime.UtcNow - livePolled).TotalSeconds < 2) return;
+        if (livePolling || !online.IsOnline || (DateTime.UtcNow - livePolled).TotalSeconds < 30) return;
         livePolling = true; livePolled = DateTime.UtcNow;
         _ = Task.Run(async () =>
         {
-            try { var (c, b) = await Call(HttpMethod.Get, "/api/v2/live"); if (c == 200 && Parse(b) is JsonArray a) liveList = a; }
+            try { var (c, b) = await Call(HttpMethod.Get, "/api/v2/live"); liveList = c == 200 && Parse(b) is JsonArray a ? a : new JsonArray(); }
             finally { livePolling = false; }
+        });
+    }
+    // watching one team-mate: their full data, every 2 s (this is what switches their app to 2 s)
+    void WatchLive(long user)
+    {
+        if (oneBusy || (DateTime.UtcNow - oneAsked).TotalSeconds < 2) return;
+        oneBusy = true; oneAsked = DateTime.UtcNow;
+        _ = Task.Run(async () =>
+        {
+            try { var (c, b) = await Call(HttpMethod.Get, "/api/v2/live/" + user); liveOne = c == 200 ? Parse(b) as JsonObject : null; }
+            finally { oneBusy = false; }
         });
     }
     /// <summary>The pump, while you SPECTATE: a team-mate's live numbers for this car (same track + entry, at most 10 s old), else null (the game's own).</summary>
     public (CarView Car, TopBarView Top)? LiveFor(string track, string entry)
     {
-        if (!LiveRoute || !online.IsOnline || string.IsNullOrEmpty(entry)) return null;
+        if (!online.IsOnline || string.IsNullOrEmpty(entry)) return null;
         PollLive();
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        foreach (var n in liveList)
+        var mate = liveList.OfType<JsonObject>().FirstOrDefault(o => B(o, "me") != true && S(o, "entry") == entry && S(o, "track") == track);
+        if (mate == null) return null;
+        long user = L(mate, "user"); WatchLive(user);
+        var o = liveOne; if (o == null || L(o, "user") != user || S(o, "entry") != entry) return null;
+        long at = L(o, "fullAt"); if (at <= 0 || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - at > 10_000) return null;   // no full data yet (up to 30 s) or stale
+        lock (liveCars)
         {
-            if (n is not JsonObject o || (o["me"]?.GetValue<bool>() ?? false)) continue;
-            if (S(o, "entry") != entry || S(o, "track") != track) continue;
-            long at = L(o, "at"); if (now - at > 10_000) continue;
-            lock (liveCars)
+            if (liveCars.TryGetValue(entry, out var c) && c.At == at) return (c.Car, c.Top);
+            try
             {
-                if (liveCars.TryGetValue(entry, out var c) && c.At == at) return (c.Car, c.Top);
-                try
-                {
-                    var car = o["car"].Deserialize<CarView>(LiveOpt); var top = o["top"].Deserialize<TopBarView>(LiveOpt);
-                    if (car == null || top == null) return null;
-                    car.LiveFrom = S(o, "name") ?? "team-mate";
-                    liveCars[entry] = (at, car, top); return (car, top);
-                }
-                catch (Exception) { return null; }
+                var car = o["car"].Deserialize<CarView>(LiveOpt); var top = o["top"].Deserialize<TopBarView>(LiveOpt);
+                if (car == null || top == null) return null;
+                car.LiveFrom = S(o, "name") ?? "team-mate";
+                liveCars[entry] = (at, car, top); return (car, top);
             }
+            catch (Exception) { return null; }
         }
-        return null;
     }
 
     static string Clip(string s, int n) => string.IsNullOrEmpty(s) ? "" : s.Length <= n ? s : s[..n];

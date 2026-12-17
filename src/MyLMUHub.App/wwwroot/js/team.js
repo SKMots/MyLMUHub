@@ -520,22 +520,28 @@
     });
   };
 
-  // ---------- team-mates racing now (live sessions: their app's own numbers, every 2 s) ----------
-  var lives = [], liveOpen = null, liveTimer = null;
+  // ---------- team-mates racing now (B9 live v2): the list = summaries every 30 s; an open live view asks for that driver every 2 s, which switches
+  // their app from a 30 s summary to the full numbers every 2 s (so the car, fuel and laps can take up to 30 s to appear) ----------
+  var lives = [], liveOpen = null, liveTimer = null, watchTimer = null, watched = null;
   function liveLoad() {
     if (!st || !st.member) return;
     api('live').then(function (l) { lives = (l || []).filter(function (x) { return !x.me; }); liveBar(); if (liveOpen) liveView(); }, function () {});
+  }
+  function liveWatch() {
+    if (!liveOpen || document.hidden) return;
+    var id = liveOpen;
+    api('liveOne', { user: id }).then(function (w) { if (liveOpen === id) { watched = w; liveView(); } }, function () { if (liveOpen === id) { watched = null; $('lvAge').textContent = 'not live any more'; } });
   }
   function sesName(n) { return F.sessionName ? F.sessionName(n) : n >= 10 ? 'Race' : 'Session'; }
   function liveBar() {
     $('liveBar').innerHTML = lives.map(function (x) {
       return '<div class="liveb" data-live="' + x.user + '"><i class="dot"></i><span><b>' + esc(x.name) + '</b> is in a ' + esc(sesName(x.session).toLowerCase()) + ' at ' + esc(trackName(x.track)) +
-        (x.top && x.top.classPos ? ' · P' + x.top.classPos : '') + '</span><em>View</em></div>';
+        (x.sum && x.sum.classPos ? ' · P' + x.sum.classPos : '') + '</span><em>View</em></div>';
     }).join('');
     if (liveOpen && !lives.some(function (x) { return x.user === liveOpen; })) { $('lvAge').textContent = 'not live any more'; }
   }
-  $('liveBar').onclick = function (e) { var b = e.target.closest('[data-live]'); if (!b) return; liveOpen = +b.getAttribute('data-live'); lvOpenStint = {}; show('liveView', true); liveView(); clearInterval(liveTimer); liveTimer = setInterval(liveLoad, 3000); };
-  $('lvClose').onclick = function () { liveOpen = null; show('liveView', false); clearInterval(liveTimer); liveTimer = setInterval(liveLoad, 10000); };
+  $('liveBar').onclick = function (e) { var b = e.target.closest('[data-live]'); if (!b) return; liveOpen = +b.getAttribute('data-live'); watched = null; lvOpenStint = {}; show('liveView', true); liveView(); liveWatch(); clearInterval(watchTimer); watchTimer = setInterval(liveWatch, 2000); };
+  $('lvClose').onclick = function () { liveOpen = null; watched = null; show('liveView', false); clearInterval(watchTimer); };
   // the live view: a strip with the essentials; "Car" = the car from above (tyres coloured by temperature like the dashboard, wear, pressure, compound) and
   // its damage; "Laps" = the stints of this session (review-math, like a team race) with their laps
   var lvCar = false, lvLapsOpen = false, lvOpenStint = {};
@@ -543,12 +549,13 @@
   $('lvLapsBtn').onclick = function () { lvLapsOpen = !lvLapsOpen; liveView(); };
   function bar(frac, color) { return '<div class="lv-bar"><i style="width:' + Math.max(0, Math.min(100, frac * 100)).toFixed(0) + '%;background:' + color + '"></i></div>'; }
   function liveView() {
-    var x = lives.filter(function (l) { return l.user === liveOpen; })[0]; if (!x) return;
-    var c = x.car || {}, t = x.top || {}, ve = c.ve || {}, fu = c.fuel || {};
+    var x = watched && watched.user === liveOpen ? watched : lives.filter(function (l) { return l.user === liveOpen; })[0]; if (!x) return;
+    var sum = x.sum || {}, full = !!x.car;
+    var c = x.car || { model: sum.model, inPits: sum.inPits }, t = x.top || { lap: sum.lap, classPos: sum.classPos, overall: sum.overall, timeLeft: sum.timeLeft }, ve = c.ve || {}, fu = c.fuel || {};
     $('lvName').textContent = c.driver || x.name;
     $('lvSub').textContent = [trackName(x.track), sesName(x.session), c.model || x.entry, c.inPits ? 'in the pits' : ''].filter(Boolean).join(' · ');
     $('lvPos').textContent = t.classPos ? 'P' + t.classPos : '--'; $('lvPos2').textContent = t.overall ? 'P' + t.overall + ' overall' : '';
-    $('lvAge').textContent = 'updated ' + Math.max(0, Math.round((Date.now() - x.at) / 1000)) + ' s ago';
+    $('lvAge').textContent = full ? 'updated ' + Math.max(0, Math.round((Date.now() - (x.fullAt || x.at)) / 1000)) + ' s ago' : 'starting the live view... (up to 30 s)';
     var lastC = F.lastColor ? F.lastColor(t.lastFlag, { classBest: 'var(--purple)', ownBest: 'var(--green)', normal: 'var(--text)' }) : 'var(--text)';
     var veC = F.veColor ? F.veColor(ve.now, { none: 'var(--faint)', low: 'var(--red)', mid: 'var(--yellow)', ok: 'var(--lime)' }) : 'var(--lime)';
     var cell = function (k, v, n, style) { return '<div class="lv-cell"><div class="k">' + k + '</div><div class="v"' + (style ? ' style="' + style + '"' : '') + '>' + v + '</div><div class="n">' + (n || '') + '</div></div>'; };
@@ -578,7 +585,7 @@
       }).join('') + '</tbody>';
   }
   $('lvLaps').onclick = function (e) { var tr = e.target.closest('tr[data-lst]'); if (!tr) return; var i = +tr.getAttribute('data-lst'); lvOpenStint[i] = !lvOpenStint[i]; liveView(); };
-  liveTimer = setInterval(liveLoad, 10000);
+  liveTimer = setInterval(liveLoad, 30000);
 
   // my sessions (for the race pace I share)
   if (H.inApp) H.loadPace(function () {}, function (data) { mySessions = (data.sessions || []).filter(function (s) { return !s.live; }); sharePace(); });
