@@ -42,18 +42,21 @@ public sealed class TeamClient
             var newest = vers.Select(v => v.Version).Distinct().OrderByDescending(v => v).Take(2).ToHashSet();
             foreach (var b in LapRecorder.Bests(t => LapFile.VersionAt(t, vers)).Where(b => newest.Contains(b.Ver)).OrderByDescending(b => b.Ver))
             {
-                string k = b.Folder + "|" + b.Ver; if (online.SentLap(k) == b.Id) continue;
+                string k = "v2|" + b.Folder + "|" + b.Ver;   // "v2": the server refused every lap until its speed check was fixed (2026-12-17): all bests go once more if (online.SentLap(k) == b.Id) continue;
                 byte[] raw; try { raw = LapRecorder.Raw(b.Folder, b.Id); } catch (IOException) { continue; }
                 var (gz, _, _) = LapFile.Clean(raw, b.Ver, ""); if (gz == null || gz.Length > 160 * 1024) continue;
-                var (c, _) = await Call(HttpMethod.Post, "/api/v2/me/laps", new { lap = Convert.ToBase64String(gz) });
+                var (c, body) = await Call(HttpMethod.Post, "/api/v2/me/laps", new { lap = Convert.ToBase64String(gz) });
                 if (c == 200) { online.MarkSent(k, b.Id); LapsSent++; continue; }
-                if (c == 400) { online.MarkSent(k, b.Id); continue; }                             // refused for good (an odd lap): not again
+                if (c == 400) { online.MarkSent(k, b.Id); RefusedLog(b.Folder, body); continue; }                             // refused for good (an odd lap): not again
                 return;                                                                           // too many this hour / storage full / server short of space / offline: next round
             }
         }
         catch (Exception) { }
         finally { Volatile.Write(ref sendingLaps, 0); }
     }
+    /// <summary>A lap the server refused for good goes to laps\upload-log.txt (it used to vanish without a trace).</summary>
+    static void RefusedLog(string folder, string body)
+    { try { File.AppendAllText(Path.Combine(LapRecorder.Dir, "upload-log.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " refused " + folder + ": " + (body is { Length: > 200 } ? body[..200] : body) + "\n"); } catch (Exception) { } }
     /// <summary>Laps sent since the app started (the Settings status line).</summary>
     public static int LapsSent;
     Task<(int Code, string Body)> Call(HttpMethod m, string path, object body = null) => online.Call(m, path, body);
