@@ -1,5 +1,19 @@
 [
   {
+    "v": "5.0.2",
+    "title": "A roomier lap viewer and better teams",
+    "items": [
+      "Lap viewer: the traces and the map now fill the main area. The laps and the times sit in a panel on the right, and the Laps & times button hides it. On a narrow window the panel moves below.",
+      "Lap viewer: when you open a session you are still driving, each lap you finish is added by itself.",
+      "Sessions: the Open in the lap viewer button is at the top of the session, no more scrolling down to it.",
+      "Teams: a member can be Driver and Engineer at the same time (and Manager). The owner can hand the team to another member with Make owner.",
+      "Teams: a slimmer top row, with a small + Team button for making or joining a team.",
+      "The game line at the top (live or game not running) now shows on every page, not only on Home, so it no longer says offline while the game runs.",
+      "The new Innovative class is listed on Race Pace, Strategy and Team.",
+      "If a recorded lap is not saved, the reason is written to laps\\recorder-log.txt in the app's data folder."
+    ]
+  },
+  {
     "v": "5.0.1",
     "title": "Your fastest laps now reach the leaderboard",
     "items": [
