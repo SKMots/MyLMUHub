@@ -415,3 +415,11 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .view-tbl tr[data-href] td:last-child::after { content:"\203A"; margin-left:12px; color:var(--muted); font-size:18px; } .view-tbl tr[data-href]:hover td:last-child::after { color:var(--text); } .view-tbl th:last-child { padding-right:26px; }
 .lapbars a { cursor:pointer; } .lapbars a text:not(.v) { fill:var(--text); text-decoration:underline; text-underline-offset:3px; }
 .lp-turns a { border:1px solid var(--line); cursor:pointer; } .lp-turns a:hover { border-color:var(--faint); }
+
+/* the online leaderboard on Tracks (board.js) */
+.lb-tbl td { height:40px; } .lb-tbl td:first-child, .lb-tbl th:first-child { width:44px; color:var(--muted); font-weight:400; } .lb-tbl td:nth-child(2), .lb-tbl th:nth-child(2) { text-align:left; } .lb-tbl b, .lb-tbl small { display:block; line-height:1.25; } .lb-tbl small { font-size:12px; }
+.lb-tbl td:nth-child(4) { font-size:14px; color:var(--muted); } .lb-tbl td:last-child, .lb-tbl th:last-child { width:104px; padding-right:0; } .view .lb-tbl .btn { padding:3px 12px; } .view-tbl.lb-tbl tbody tr { cursor:default; } .view-tbl.lb-tbl tbody tr:not(.on):hover { background:none; } .lb-tbl .on td:first-child { color:var(--text); }
+.lb-tbl tr.gap td { height:16px; line-height:1; color:var(--faint); text-align:left; } .lb-tbl + .view-do { margin-top:8px; } .view-low { max-width:900px; } .view-hero .big small { font-size:28px; font-weight:400; letter-spacing:0; color:var(--muted); }
+.lb-two { display:grid; grid-template-columns:minmax(0,3fr) minmax(360px,2fr); gap:56px; } .lb-pick { display:flex; flex-wrap:wrap; gap:8px; margin:24px 0 8px; } .lb-pick .sel { min-width:150px; max-width:100%; } .lb-all { position:relative; max-height:max(420px, calc(100vh - 400px)); overflow-y:auto; padding-right:8px; }
+.lb-goal { display:flex; align-items:center; gap:16px; padding:12px 0; font-size:18px; } .lb-goal span { flex:1; min-width:0; } .lb-goal small { display:block; font-size:14px; color:var(--muted); } .lb-goal b { font-size:22px; font-variant-numeric:tabular-nums; white-space:nowrap; } .view p.lb-note { margin:24px 0; }
+@media (max-width:1500px) { .lb-two { gap:32px; } } @media (max-width:1100px) { .lb-two { grid-template-columns:1fr; } }

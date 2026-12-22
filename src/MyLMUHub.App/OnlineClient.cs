@@ -169,6 +169,7 @@ public sealed class OnlineClient
                 if (S(b, "car") is { Length: > 0 and < 100 } car) q += "&car=" + Uri.EscapeDataString(car);
                 return await Call(HttpMethod.Get, "/api/v2/leaderboard" + q);
             }
+            case "boardTracks": return await Call(HttpMethod.Get, "/api/v2/leaderboard/tracks");   // the tracks with laps, by the game's own names (Tracks page: board.js)
             case "boardLap":                                                                   // a row clicked: the lap file -> cleaned -> laps-others (like a team-mate's lap) -> { folder, id } for lap B
             {
                 long id = b["id"] is JsonValue iv && iv.TryGetValue<long>(out var il) ? il : 0; if (id <= 0) return (400, "{}");

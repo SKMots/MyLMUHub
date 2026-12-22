@@ -1,6 +1,7 @@
 // Tracks page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7). Replaces Race Pace + Improve once the owner has tested it.
 // Left: your level in one class and its tracks (one row per track, every layout its own), most to gain first. Right: the chosen track (#t=key&k=class, one car: &c=car;
 // without it the one you drove last): your level there, a bar per session (opens it on Sessions), your cars, the turns that cost the most. #level: level + progress.
+// The online leaderboard: a short list on the track, &board=1 = everyone (board.js); Compare opens lap.js here: &board=1&lap=<yours>&b=<theirs>.
 // Level = races only, all time, current game version, the mean over the tracks (potential-math.js classTracks / levelOver).
 (function (root) {
   'use strict';
@@ -67,12 +68,24 @@
     shown = period ? U.classTracks(mine.filter(function (s) { return s.time >= from; }), ref, slow) : all;
     var l = shown.now.concat(old ? shown.old : []), last = l.reduce(function (m, x) { return !m || x.last > m.last ? x : m; }, null);
     cur = location.hash === '#level' ? 'level' : l.filter(function (x) { return x.key === t; })[0] || last;
-    list(); if (fresh) { showRow(); root.scrollTo(0, 0); }
-    again = null; token++;
+    var lapId = cur && cur !== 'level' && h.get('board') && h.get('lap'), was = $('detail').classList.contains('lp');
+    list(); if (fresh) { showRow(); if (!(was && lapId)) root.scrollTo(0, 0); }           // another turn of the same lap: the page stays where you scrolled
+    again = null; token++; $('detail').classList.toggle('lp', !!lapId);
+    if (lapId) { lapView(cur, h, lapId); return; }
+    P.lapPage.hide();
+    if (cur && cur !== 'level' && h.get('board')) { P.board.everyone($('detail'), cur, cls, h, function (o) { return boardLink(cur, o); }, link(cur)); return; }
     if (cur === 'level') level(); else if (cur) track(cur, h.get('c')); else nothing();
   }
   root.addEventListener('hashchange', function () { route(true); });
   var rt; root.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (again) again(); }, 150); });
+
+  // the leaderboard's address: o = { bc: class, bv: version, bcar: car as the board writes them; lap, live, car, b, t: the lap viewer on top of it }
+  function boardLink(t, o) { return link(t) + '&board=1' + Object.keys(o).map(function (k) { return o[k] || o[k] === 0 ? '&' + k + '=' + encodeURIComponent(o[k]) : ''; }).join(''); }
+  function lapView(t, h, id) {
+    var keep = { bc: h.get('bc'), bv: h.get('bv'), bcar: h.get('bcar') }, live = h.get('live') || '', car = h.get('car') || '';
+    P.lapPage.show($('detail'), { board: true, track: live, cls: keep.bc || '', r: { track: P.board.folder(live, car), start: -1 }, s: { car: car }, name: t.name, sessions: data.sessions, a: id, b: h.get('b') || '', t: h.get('x') || '',
+      link: function (o) { return boardLink(t, o.lap ? Object.assign({}, keep, { lap: o.lap, live: live, car: car, b: o.b, x: o.t }) : keep); } });
+  }
 
   // ---------- right: one track ----------
   function fact(k, v, tip) { return '<div class="fact"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(k) + '<b>' + v + '</b></div>'; }
@@ -87,10 +100,12 @@
     var why = t.old ? 'Driven on an older game version, so it does not count for your level.' : !t.ref ? 'This track is not in the lap time sheet, so there is no level here.' : 'Your level here appears after 5 laps that count in a dry race.';
     $('detail').innerHTML = '<h2 class="view-t"><b>' + esc(t.name) + '</b> in ' + (car ? 'the ' + esc(car) : esc(clsName(cls))) + ', ' + many(l.length, 'session') + ', last on ' + esc(F.day(last.time)) + (car ? ' <a href="' + esc(link(t)) + '">Show all cars</a>' : '') + '</h2><div class="view-hero">' +
       (k ? '<div class="big" style="' + col(k) + '">' + k.name + '</div>' + fact('Behind the fastest', (d.pace - t.ref.race[0]).toFixed(2) + ' s a lap', 'Your race pace against theirs') + fact('Your race pace', F.lap(d.pace), 'The average of your ' + d.clean + ' race laps that count') + fact('Your best lap', F.lap(d.best))
-         : '<div class="big" title="Your best lap">' + (best ? F.lap(best) : 'No time') + '</div>' + (d.clean >= 5 ? fact('Your race pace', F.lap(d.pace)) : '')) + quali(x.hot) + '<a class="btn lime view-go" href="' + esc(sesLink(last)) + '">Open my last session here</a></div>' +
+         : '<div class="big" title="Your best lap">' + (best ? F.lap(best) : 'No time') + '</div>' + (d.clean >= 5 ? fact('Your race pace', F.lap(d.pace)) : '')) + quali(x.hot) + '<div class="fact" id="place" hidden></div><a class="btn lime view-go" href="' + esc(sesLink(last)) + '">Open my last session here</a></div>' +
       (k ? '' : '<p style="margin-top:16px">' + (d.best ? 'Your best lap. ' : w.best ? 'Your best lap, in the wet. ' : '') + why + '</p>') +
-      '<div class="view-cars"><div id="bars"></div><div>' + cars(t, car) + '</div></div><div id="turns"></div>' + more(t);
+      '<div class="view-cars"><div id="bars"></div>' + (P.board.on() ? '<div id="short"><h3>Leaderboard</h3><p>Loading...</p></div></div><div id="turns"></div><div class="view-low">' + cars(t, car) + '</div>'
+        : '<div>' + cars(t, car) + (P.board.offline() ? '<div class="view-do"><button type="button" class="btn" data-online>Go online to see your place</button></div>' : '') + '</div></div><div id="turns"></div>') + more(t);
     again = function () { bars(l, t); }; again();
+    if (P.board.on()) P.board.short($('short'), $('place'), t, cls, car, function (o) { return boardLink(t, o); }, function () { return mine === token; });
     turns(t, car, mine);
   }
 
@@ -175,6 +190,7 @@
   function segLoad() { if (H.inApp) H.json('api/segments').then(function (x) { segs = x.list || []; route(); }, function () {}); }
   var watching = false;
   (H.inApp ? H.json('api/reference').then(function (r) { return r.csv; }) : Promise.resolve('')).catch(function () { return ''; }).then(function (csv) { ref = R.parse(csv); route(true); });
+  P.board.change = function () { route(); };                                              // logged in or out
   document.addEventListener('pw-names', function () { setTimeout(load, 300); });
   load();
 })(window);

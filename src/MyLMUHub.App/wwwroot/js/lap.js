@@ -2,6 +2,7 @@
 // #s=<session>&lap=<lap file | best>[&b=<lap file | none | o:<folder>/<file>>][&t=<turn>]. Lap A (blue-green) against lap B (orange; without &b your fastest recorded
 // lap here in the same weather). A turn zooms the traces and the map to it and says what B does differently. Only laps that also count in the game's result file are
 // "your fastest": the recorder keeps laps the game gave no time. The old page (lapview.js) stays until the owner has tested this one.
+// Also on Tracks, for Compare on the leaderboard (ctx.board, tracks.js): lap A is then your leaderboard lap, recorded here (its file) or downloaded (o:<folder>/<file>), no session.
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, F = P.format, U = P.potentialMath, V = P.lapView, M = P.paceMath, H = P.hub, esc = H.esc;
@@ -30,35 +31,44 @@
   function best(but) { return V.best(heads, but); }
   function pickB() { return c.b === 'none' ? null : (/^o:/.test(c.b) ? other(c.b) : heads.filter(function (h) { return h.id === c.b && h !== a; })[0]) || best(a); }
   function idOf(x) { return x.folder ? 'o:' + x.folder + '/' + x.id : x.id; }
+  function trk() { return c.track || heads[0].track; }                                    // the game's own track name
+  function nameA() { return c.board ? 'Your lap' : 'Lap ' + a.n; }
   function nameB() { return b.folder ? (b.driver || 'the other driver').split(' ')[0] : 'lap ' + b.n; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  function link(o) { return c.link(Object.assign({ lap: a.id, b: c.b, t: c.t }, o)); }
+  function link(o) { return c.link(Object.assign({ lap: idOf(a), b: c.b, t: c.t }, o)); }
 
   function show(el, ctx) {
     var my = ++token, same = c && box === el && c.r.track === ctx.r.track && !!$('lpHead');
     if (c && c.r.track !== ctx.r.track) { board = null; boardErr = ''; road = null; others = []; }
     box = el; c = ctx; if (!same) { shownKey = ''; el.innerHTML = '<p>Loading the lap...</p>'; }
     Promise.all([H.json('api/laps?folder=' + encodeURIComponent(c.r.track)), U.ready]).then(function (x) {
-      if (my !== token) return; heads = mark(x[0] || []); if (!mine().length) throw new Error('no recorded laps in this session');
-      return H.json('api/laps?others=' + encodeURIComponent(heads[0].track)).catch(function () { return []; });
+      if (my !== token) return; heads = mark(x[0] || []); if (!c.board && !mine().length) throw new Error('no recorded laps in this session');
+      return H.json('api/laps?others=' + encodeURIComponent(trk())).catch(function () { return []; });
     }).then(function (o) {
-      if (my !== token) return; others = o || []; a = V.pick(mine(), heads, c.a); b = pickB();
+      if (my !== token) return; others = o || [];
+      if (c.board) {
+        a = other(c.a) || heads.filter(function (h) { return h.id === c.a; })[0];
+        if (!a || (/^o:/.test(c.b) && !other(c.b))) throw new Error('it is no longer on this PC. Go back and press Compare again');   // never silently another lap
+        if (a.folder) { a.ok = true; a.wet = false; }                                    // the leaderboard takes valid dry laps only
+        c.s = { car: a.car }; c.r.start = a.folder ? -1 : a.start;
+      } else a = V.pick(mine(), heads, c.a);
+      b = pickB();
       var rest = mine().filter(function (h) { return h !== a && h !== b && h.ok; }).sort(function (p, q) { return p.time - q.time; }).slice(0, 5);   // shortcut: the 5 fastest others as thin lines, more only slows the map down
-      return Promise.all([lap(a.id), b ? lap(idOf(b)) : null, Promise.all(rest.map(function (h) { return lap(h.id).catch(function () { return null; }); })), H.json('api/laps?road=' + encodeURIComponent(c.r.track)).catch(function () { return null; })]);
+      return Promise.all([lap(idOf(a)), b ? lap(idOf(b)) : null, Promise.all(rest.map(function (h) { return lap(h.id).catch(function () { return null; }); })), H.json('api/laps?road=' + encodeURIComponent(c.r.track)).catch(function () { return null; })]);
     }).then(function (x) {
       if (my !== token || !x) return;
-      var key = [c.r.track, c.r.start, a.id, b ? idOf(b) : '', c.t, heads.length, others.length].join('|'); if (key === shownKey) return;   // a new result file changes nothing here
+      var key = [c.r.track, c.r.start, idOf(a), b ? idOf(b) : '', c.t, heads.length, others.length].join('|'); if (key === shownKey) return;   // a new result file changes nothing here
       A = x[0]; B = x[1]; extra = x[2].filter(Boolean); road = x[3] && x[3].l ? x[3] : null;
       g = B ? V.gap(A, B) : null; recA = V.rec(A); T = U.turns(recA) || []; G = B ? V.turnGaps(T, g, A.step, A.length) : null;
       draw(); shownKey = key; team();
-    }).catch(function (e) { if (my === token) { shownKey = ''; box.innerHTML = '<h2 class="view-t"><a class="lp-back" href="' + esc(c.link({})) + '">&larr; Session</a></h2><p>Could not open this lap: ' + esc(e.message || e) + '.</p>'; } });
+    }).catch(function (e) { if (my === token) { shownKey = ''; box.innerHTML = '<h2 class="view-t"><a class="lp-back" href="' + esc(c.link({})) + '">&larr; ' + (c.board ? 'Leaderboard' : 'Session') + '</a></h2><p>Could not open this lap: ' + esc(e.message || e) + '.</p>'; } });
   }
   function hide() { token++; c = null; shownKey = ''; }
   // team-mates' fastest laps on this track: fetched once per track, new ones appear in the menu
   function team() {
-    var tr = heads[0].track; if (asked[tr]) return; asked[tr] = true;
+    var tr = trk(); if (asked[tr]) return; asked[tr] = true;
     fetch('api/team?op=teamLaps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify({ track: tr }) }).then(function (r) { return r.json(); }).then(function (r) {
-      if (r && r.got > 0) return H.json('api/laps?others=' + encodeURIComponent(tr)).then(function (o) { if (c && heads[0] && heads[0].track === tr) others = o || []; });
+      if (r && r.got > 0) return H.json('api/laps?others=' + encodeURIComponent(tr)).then(function (o) { if (c && trk() === tr) others = o || []; });
     }).catch(function () {});
   }
 
@@ -77,19 +87,19 @@
     var next = order[t ? order.indexOf(tk) + 1 : 0], title = !B ? (t ? turnName(t) : 'The turns')
       : t ? turnName(t) + (Math.abs(G[tk].gap) < 0.005 ? (many(T[tk]) ? ' are even' : ' is even') : (G[tk].gap > 0 ? (many(T[tk]) ? ' cost' : ' costs') + ' you ' : (many(T[tk]) ? ' win' : ' wins') + ' you ') + Math.abs(G[tk].gap).toFixed(2) + ' s')
       : w !== undefined ? turnName(T[w]) + (many(T[w]) ? ' cost' : ' costs') + ' the most, ' + G[w].gap.toFixed(2) + ' s' : 'You lose nothing in the turns against ' + nameB();
-    box.innerHTML = '<div class="lp-top" id="lpHead"><h2 class="view-t"><a class="lp-back" href="' + esc(c.link({})) + '">&larr; Session</a><b>Lap ' + a.n + '</b> at ' + esc(c.name) + ' in the ' + esc(c.s.car) + ', ' + esc(F.day(c.s.time)) + (a.ok ? '' : ' (does not count)') + '</h2>' +
-      '<div class="lp-menu"><button type="button" class="lp-link" data-pop="lpShare" aria-expanded="false">Share &#9662;</button><div class="lp-pop right" id="lpShare" hidden></div></div></div>' +
+    box.innerHTML = '<div class="lp-top" id="lpHead"><h2 class="view-t"><a class="lp-back" href="' + esc(c.link({})) + '">&larr; ' + (c.board ? 'Leaderboard' : 'Session') + '</a><b>' + (c.board ? 'Your leaderboard lap' : 'Lap ' + a.n) + '</b> at ' + esc(c.name) + ' in the ' + esc(c.s.car) + (c.board ? '' : ', ' + esc(F.day(c.s.time))) + (a.ok ? '' : ' (does not count)') + '</h2>' +
+      (a.folder ? '' : '<div class="lp-menu"><button type="button" class="lp-link" data-pop="lpShare" aria-expanded="false">Share &#9662;</button><div class="lp-pop right" id="lpShare" hidden></div></div>') + '</div>' +
       '<div class="view-hero"><div class="big">' + F.lap(A.time) + '</div>' +
       '<div class="lp-menu"><button type="button" class="fact lp-cmp" data-pop="lpCmp" aria-expanded="false">' + (b ? 'Compared with ' + esc(b.folder ? (b.driver || 'another driver') + (b.car !== c.s.car ? ', ' + b.car : '') : nameB() + (b.start !== c.r.start ? ' of ' + F.day(b.start) : '') + (b === best(a) ? ', your fastest' + (a.ok && a.time < b.time ? ' other' : '') + ' recorded lap here' : '')) + '<b>' + F.lap(B.time) + ' <i>&#9662;</i></b>' : 'Compare with<b>Pick a lap <i>&#9662;</i></b>') + '</button><div class="lp-pop" id="lpCmp" hidden></div></div>' +
       (b ? '<div class="fact">' + (d >= 0 ? 'Slower by' : 'Faster by') + '<b>' + Math.abs(d).toFixed(3) + ' s</b></div>' : '') +
       (next !== undefined ? '<a class="btn lime view-go" href="' + esc(link({ t: next })) + '">' + (t ? 'Next: ' : 'Look at ') + esc(turnName(T[next])) + '</a>' : '') + '</div>' +
-      strip() + '<h3>' + esc(title) + '<small>' + (t ? '<a href="' + esc(link({ t: '' })) + '">Show the whole lap</a>' : T.length ? 'click a turn to look at it' : 'no turns known for this track') + '</small></h3>' +
+      (c.board ? '' : strip()) + '<h3>' + esc(title) + '<small>' + (t ? '<a href="' + esc(link({ t: '' })) + '">Show the whole lap</a>' : T.length ? 'click a turn to look at it' : 'no turns known for this track') + '</small></h3>' +
       '<nav class="lp-turns' + (few ? '' : ' many') + '" aria-label="Turns">' + T.map(function (x, i) {
         var v = G && G[i].gap, n = num(x, i);
         return '<a href="' + esc(link({ t: i === tk ? '' : i })) + '"' + (i === tk ? ' aria-current="true"' : '') + ' class="' + (G && v > 0.05 ? 'bad' : G && v < -0.02 ? 'good' : '') + (i === tk ? ' on' : '') + '" title="' + esc(x.label) + '"><span>' + esc(/^Turn/.test(x.label) ? (few ? turnName(x) : 'T' + n) : n + '. ' + turnName(x)) + '</span>' + (G ? '<b>' + plus(v) + '</b>' : '') + '</a>';
       }).join('') + '</nav>' +
       '<div class="lp-two"><div>' + traces(t || T[w]) + '<label class="lp-scrub"><span id="lpWhere"></span><input type="range" id="lpScrub" min="0" max="1000" aria-label="Where on the lap"></label></div><div>' +
-      '<div class="lp-map" id="lpMap"></div><div class="lp-key"><span><i style="background:var(--lvA)"></i>Lap ' + a.n + '</span>' + (b ? '<span><i style="background:var(--lvB)"></i>' + esc(cap(nameB())) + '</span>' : '') + (extra.length ? '<span><i class="thin"></i>Your other laps</span>' : '') + '<span>Scroll to zoom, drag to move</span></div>' + tips() + '</div></div>';
+      '<div class="lp-map" id="lpMap"></div><div class="lp-key"><span><i style="background:var(--lvA)"></i>' + nameA() + '</span>' + (b ? '<span><i style="background:var(--lvB)"></i>' + esc(cap(nameB())) + '</span>' : '') + (extra.length ? '<span><i class="thin"></i>Your other laps</span>' : '') + '<span>Scroll to zoom, drag to move</span></div>' + tips() + '</div></div>';
     map(t, w); cursor(cur);
   }
   // the laps of this session as small bars; the ones the game counts but the app did not record are there too, not clickable
@@ -198,8 +208,8 @@
   // ---------- the two menus ----------
   function item(attr, name, right, on) { return '<button type="button" ' + attr + (on ? ' class="on"' : '') + '><span>' + esc(name) + '</span><em>' + esc(right || '') + '</em></button>'; }
   function cmpMenu() {
-    var f = best(a), l = others.slice().sort(function (x, y) { return x.time - y.time; });
-    return item('data-b="none"', 'Nothing', '', !b) + (f ? item('data-b=""', 'Your fastest recorded lap here', F.lap(f.time), b === f) : '') + '<small>This session</small>' +
+    var f = best(a), l = others.filter(function (x) { return x !== a; }).sort(function (x, y) { return x.time - y.time; });
+    return item('data-b="none"', 'Nothing', '', !b) + (f ? item('data-b=""', 'Your fastest recorded lap here', F.lap(f.time), b === f) : '') + (mine().length > 1 ? '<small>This session</small>' : '') +
       mine().filter(function (h) { return h !== a; }).map(function (h) { return item('data-b="' + esc(h.id) + '"', 'Lap ' + h.n + (h.ok ? '' : ', does not count'), F.lap(h.time), h === b && h !== f); }).join('') +
       '<small>Other drivers</small>' + l.map(function (x) { return item('data-b="' + esc(idOf(x)) + '"', (x.driver || 'Another driver') + (x.car !== c.s.car ? ', ' + x.car : ''), F.lap(x.time), x === b); }).join('') +
       item('data-act="board"', 'Online leaderboard...', '') + item('data-act="file"', 'Open a lap file...', 'from a friend') + '<input type="file" id="lpFile" accept=".lmulap,.gz" hidden>';
@@ -209,18 +219,18 @@
       : (board.rows || []).map(function (x, i) { return x.me ? item('data-b=""', (i + 1) + '. You', F.lap(x.time)) : item('data-ol="' + x.id + '" data-name="' + esc(x.name) + '"', (i + 1) + '. ' + x.name + ', ' + x.car, F.lap(x.time)); }).join('') || '<p>No online laps on this track yet.</p>');
   }
   function openBoard() {
-    var el = $('lpCmp'), my = token, tr = heads[0].track; boardErr = ''; board = null; el.innerHTML = boardMenu();
+    var el = $('lpCmp'), my = token, tr = trk(); boardErr = ''; board = null; el.innerHTML = boardMenu();
     function done() { if (my === token && $('lpCmp') === el) el.innerHTML = boardMenu(); }
-    H.online('status').then(function (s) { if (!s || !s.online) throw new Error('Log in with Discord (top right) to see it.'); return H.online('board', { track: tr, cls: '', ver: 0, car: '' }); }).then(function (r) { board = r; done(); }, function (e) { boardErr = e.message; done(); });
+    H.online('status').then(function (s) { if (!s || !s.online) throw new Error('Log in with Discord (top right) to see it.'); return H.online('board', { track: tr, cls: c.cls || '', ver: 0, car: '' }); }).then(function (r) { board = r; done(); }, function (e) { boardErr = e.message; done(); });
   }
   function say(t, title) { P.dialog.alert(t, title ? { title: title } : undefined); }
   function go(o) { location.hash = link(o).replace(/^#/, ''); }
   function pickOnline(id, name) {
-    var tr = heads[0].track;
+    var tr = trk();
     H.online('boardLap', { id: +id, name: name }).then(function (r) { if (!r || r.error) throw new Error(r && r.error || 'no answer'); if (r.track !== tr) throw new Error('it is for another track'); go({ b: 'o:' + r.folder + '/' + r.id }); }).catch(function (e) { say('Could not open this lap: ' + e.message); });
   }
   function openFile() {
-    var f = this.files && this.files[0], tr = heads[0].track; this.value = ''; if (!f) return;
+    var f = this.files && this.files[0], tr = trk(); this.value = ''; if (!f) return;
     f.arrayBuffer().then(function (buf) { return fetch('api/laps?do=import', { method: 'POST', body: buf }); }).then(function (r) { return r.json(); }).then(function (r) {
       if (!r || r.error) throw new Error(r && r.error || 'unknown');
       if (r.track !== tr) { say('Kept: ' + (r.driver || 'a lap') + ' on ' + r.track + '. It is for another track; it shows up there.'); return; }
