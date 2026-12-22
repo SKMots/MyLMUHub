@@ -295,8 +295,9 @@ public sealed class PaceService
         try
         {
             error = null; folder = FindFolder();
-            if (folder == null) { error = "Results folder not found. Set it on this page (Le Mans Ultimate\\UserData\\Log\\Results)."; return; }
             cache ??= LoadCache();
+            // no game on this PC (a second PC, the game removed): what was read before stays visible; never saved over
+            if (folder == null) { if (cache.Files.Count == 0) error = "Results folder not found. Set it on this page (Le Mans Ultimate\\UserData\\Log\\Results)."; return; }
             Watch(folder);
             var files = Directory.GetFiles(folder, "*.xml");
             if (settings.MyNames == null || settings.MyNames.Count == 0)
