@@ -57,7 +57,7 @@
     if (!data) return;
     cur = pick();
     if (cur) try { sessionStorage.setItem('pw-ses', JSON.stringify({ key: keyOf(cur), newest: keyOf(newest()) })); } catch (e) {}
-    if (cur) $('toTracks').href = trackLink(cur);                                         // the switch opens this session's track
+    if (cur) document.querySelector('.nav [data-page="tracks"]').href = trackLink(cur);     // Tracks in the menu opens this session's track
     list(); if (fresh) { showRow(); root.scrollTo(0, 0); }
     var h = new URLSearchParams(location.hash.slice(1)), id = h.get('lap'), r = id && cur && keyOf(cur) === h.get('s') && recOf(cur);
     lapOpen = !!r; $('detail').classList.toggle('lp', lapOpen);

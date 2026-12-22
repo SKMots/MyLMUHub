@@ -9,7 +9,7 @@
   function $(id) { return document.getElementById(id); }
   var data = null, ref = null, segs = [], cls = '', find = '', slow = 0.05, period = 0, old = true, all = null, shown = null, cur = null, token = 0, again = null, moreOpen = false;
   try { cls = localStorage.getItem('pw-pace-class') || ''; } catch (e) {}
-  H.header('sessions');                                                                 // shares the Sessions entry until the menu is redone (DESIGN.md section 6)
+  H.header('tracks');
 
   function clsOf(c) { return R.className(c) || String(c || ''); }
   function clsName(c) { return R.CLASS_LABEL[c] || c; }

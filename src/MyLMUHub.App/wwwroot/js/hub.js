@@ -18,7 +18,7 @@
     h.className = 'hdr';
     h.innerHTML = '<div class="hdr-main"><a class="brand" href="home.html"><img src="assets/logo.svg" alt=""><b><i>my</i>lmu<i>hub</i></b></a>' +
       menuHtml(active) + '<span class="hdr-gap"></span>' +
-      '<div class="rule" id="liveRule">&hellip;</div>' +
+      '<div class="rule" id="liveRule">&hellip;</div>' + GAME +
       '<span class="upd" id="upd">' + (remembered('pw-ver') ? '<span class="faint">' + esc(remembered('pw-ver')) + '</span>' : '') + '</span>' +
       '<button class="dsc" id="dsc" type="button" title="Help and community on Discord" aria-label="Help and community on Discord"><svg viewBox="0 0 24 24" aria-hidden="true">' + DISCORD + '</svg></button>' +
       // guest mode: switched on Settings; here only a badge while it is on (owner 2026-11-16: a cleaner header)
@@ -26,8 +26,8 @@
       // your name: the Settings page (driver names, team server, phone, theme; owner 2026-11-16: one place instead of popups and lists in the header)
       // Online (B3): dot + Offline / Online; a click opens the small pop-up (onlinePop). Only on the PC the app runs on.
       (inApp && here ? '<button class="onl' + (remembered('pw-online') ? ' on' : '') + '" id="onl" type="button">' + (remembered('pw-online') ? 'Online' : 'Offline') + '</button>' : '') +
-      '<a class="who' + (active === 'settings' ? ' on' : '') + '" id="who" href="settings.html" title="Settings: your names, online, theme"><span>' + esc(remembered('pw-who') ? remembered('pw-who').trim().charAt(0).toUpperCase() : '?') + '</span><em>' + esc(remembered('pw-who') || 'Your names') + '</em></a></div>' + subNavHtml(active);
-    guestState(); live();
+      '<a class="who' + (active === 'settings' ? ' on' : '') + '" id="who" href="settings.html" title="Settings: your names, online, theme"><span>' + esc(remembered('pw-who') ? remembered('pw-who').trim().charAt(0).toUpperCase() : '?') + '</span><em>' + esc(remembered('pw-who') || 'Your names') + '</em><u><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>Settings</u></a></div>';
+    gameWire(active); guestState(); live();
     if (inApp && here) { update(); onlineState(); document.getElementById('onl').onclick = onlinePop; }   // the update button + Online: only on the PC the app runs on
     document.getElementById('dsc').onclick = function () { if (inApp && here) onlineApi('community'); else root.open(COMMUNITY, '_blank'); };
   }
@@ -80,33 +80,32 @@
   document.addEventListener('click', function (e) { if (onlinePopEl && !onlinePopEl.contains(e.target) && e.target.id !== 'onl') onlinePopClose(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') onlinePopClose(); });
   root.addEventListener('focus', function () { if (inApp && here && document.getElementById('onl')) onlineState(); });   // back from the browser (Discord)
-  // ---------- the menu (owner 2026-11-17: easier to find things): grouped by what you do. A group is a pill that opens its first page; its pages are the tab strip under the pills
-  // with each page and a line on what it is for. Home = the logo; Settings = your name (top right).
-  var GROUPS = [
-    { id: 'drive', label: 'Drive', sub: 'Race Control', pages: [['rc', 'racecontrol.html', 'Race Control', 'The dashboard for your second screen: open it, views, theme, spectate, hotkeys']] },
-    { id: 'analyse', label: 'Analyse', sub: 'Sessions, pace, laps', pages: [
-      ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: pick one for its laps and where you lost time'],
-      ['pace', 'pace.html', 'Race Pace', 'Your race pace and best lap on every track and car, and your level against the alien times'],
-      ['potential', 'potential.html', 'Improve', 'What to work on next: the tracks and turns where you lose the most'],
-      ['lapview', 'lapview.html', 'Lap viewer', 'The laps the app recorded: speed, throttle, brake and line, turn by turn, against another lap']] },
-    { id: 'plan', label: 'Plan', sub: 'Endurance plan, live', pages: [
-      ['strategy', 'strategy.html', 'Endurance plan', 'Stints, virtual energy, tyres and drivers for an endurance race'],
-      ['live', 'live.html', 'Live', 'The plan during the race: pit times on your clock, the energy target, damage']] },
-    { id: 'team', label: 'Team', sub: 'Races, pace, members', pages: [['team', 'team.html', 'Team', 'Your team: its races, everyone\'s race pace, the members']] }
+  // ---------- the menu (owner 2026-12-22, DESIGN.md section 7, version A): one row, every place its own word, an orange line under where you are. Settings = your name (top right).
+  var MENU = [
+    ['home', 'home.html', 'Home', 'Your last week, recent sessions and what is new'],
+    ['rc', 'racecontrol.html', 'Race Control', 'The dashboard for your second screen: open it, views, theme, spectate, hotkeys'],
+    ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: pick one for its laps and where you lost time'],
+    ['tracks', 'tracks.html', 'Tracks', 'Your level, pace and place on every track, most to gain first'],
+    ['strategy', 'strategy.html', 'Strategy', 'Plan an endurance race, and follow the plan during it'],
+    ['team', 'team.html', 'Team', 'Your team: its races, everyone\'s race pace, the members']
   ];
-  function groupOf(active) { var s = { strategy: 'plan', live: 'plan' }[active]; if (s) return s; var g = GROUPS.filter(function (x) { return x.pages.some(function (p) { return p[0] === active; }); })[0]; return g ? g.id : ''; }
-  var ICONS = {"drive":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7\"/>","analyse":"<path d=\"M4 20V4M4 20h16\"/><path d=\"m7 15 4-4 3 3 5-6\"/>","plan":"<path d=\"M5 21V4M5 4h11l-2 4 2 4H5\"/>","team":"<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.2c2.8.4 5 2.8 5 5.8\"/>"};   // line icons (design system, 24 grid), drawn in the pill's colour
+  var UNDER = { live: 'strategy', pace: 'tracks', potential: 'tracks', lapview: 'sessions' };   // pages without a word of their own
   function menuHtml(active) {
-    var on = groupOf(active);
-    return '<nav class="nav groups" aria-label="Menu">' + GROUPS.map(function (g) {
-      var cls = 'ng' + (g.id === on ? ' on' : ''), inner = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[g.id] || '') + '</svg><b>' + g.label + '</b><small>' + g.sub + '</small>';
-      return '<a class="' + cls + '" href="' + g.pages[0][1] + '">' + inner + '</a>';
+    var on = UNDER[active] || active;
+    return '<nav class="nav" aria-label="Menu">' + MENU.map(function (p) {
+      return '<a data-page="' + p[0] + '"' + (p[0] === on ? ' class="on" aria-current="page"' : '') + ' href="' + p[1] + '" title="' + esc(p[3]) + '">' + p[2] + '</a>';
     }).join('') + '</nav>';
   }
-  // the pages of the group you are in, as one tab strip under the pills (a group with one page shows none)
-  function subNavHtml(active) {
-    var g = GROUPS.filter(function (x) { return x.id === groupOf(active); })[0]; if (!g || g.pages.length < 2) return '';
-    return '<div class="hdr-sub"><span class="seg">' + g.pages.map(function (p) { return '<a class="segl' + (p[0] === active ? ' on' : '') + '" href="' + p[1] + '" title="' + esc(p[3]) + '">' + esc(p[2]) + '</a>'; }).join('') + '</span></div>';
+  // while the game is in a session the game line is a small menu, and while it is YOUR car the live laps button lights up next to it (live() below shows them)
+  var GAME = '<details class="gm" id="gameMenu" hidden><summary id="gameText"></summary><div class="gm-pop"><button type="button" id="gameRc"><b>Race Control</b><small>the dashboard on your second screen</small></button>' +
+    '<a href="live.html"><b>Strategy during the race</b><small>pit times, energy target, damage</small></a></div></details>' +
+    '<a class="live-laps" id="liveBtn" href="lapview.html#live=1" title="Every lap you finish, against your fastest" hidden>Live laps</a>';
+  function gameWire(active) {
+    var m = document.getElementById('gameMenu');
+    document.getElementById('gameRc').onclick = function () { m.open = false; openRaceControl(); };
+    document.addEventListener('click', function (e) { if (m.open && !m.contains(e.target)) m.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.open = false; });
+    if (active === 'lapview') document.getElementById('liveBtn').onclick = function (e) { e.preventDefault(); location.hash = 'live=1'; location.reload(); };   // only the hash changes: the page starts following when it loads
   }
 
   // ---------- "?" explanations (owner 2026-11-17): a label with data-h="key" gets a small ? button; a click shows what the term means, in plain words ----------
@@ -257,7 +256,11 @@
     }
     function show(s) {
       var on = !!(s && s.standings), r = document.getElementById('liveRule');
-      if (r) { r.className = 'rule' + (on ? ' live' : ''); r.textContent = on ? 'live · ' + ((s.track && s.track.name) || '') + (s.top && s.top.session >= 0 ? ' · ' + F.sessionName(s.top.session).toLowerCase() : '') : 'game not running'; }
+      if (r) {
+        r.hidden = on; document.getElementById('gameMenu').hidden = !on; document.getElementById('liveBtn').hidden = !(on && s.standings.driving);
+        var x = document.getElementById(on ? 'gameText' : 'liveRule'), t = on ? 'Live: ' + [s.track && s.track.name, s.top && s.top.session >= 0 && F.sessionName(s.top.session).toLowerCase()].filter(Boolean).join(', ') : 'game not running';
+        if (x.textContent !== t) x.textContent = t;
+      }
       liveLast = on ? s : null; liveCbs.forEach(function (f) { f(liveLast); });
     }
     if (cb) { liveCbs.push(cb); if (liveTimer) cb(liveLast); }

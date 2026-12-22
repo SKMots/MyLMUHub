@@ -17,7 +17,7 @@
   .lv-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; margin-top:14px; align-items:start; }
   .lv-layout.nopanel { grid-template-columns:minmax(0,1fr); } .lv-layout.nopanel .lv-panel { display:none; }
   .lv-main > .card { margin-top:0; }
-  .lv-panel { position:sticky; top:96px; max-height:calc(100vh - 110px); overflow:auto; display:flex; flex-direction:column; gap:14px; }
+  .lv-panel { position:sticky; top:75px; max-height:calc(100vh - 89px); overflow:auto; display:flex; flex-direction:column; gap:14px; }
   .lv-cards { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; align-content:start; }
   @media (max-width:1000px) { .lv-layout { grid-template-columns:minmax(0,1fr); } .lv-panel { position:static; max-height:none; } }
   .lv-mapbox { position:relative; background:var(--tile2); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
@@ -25,7 +25,7 @@
   .lv-maptools { position:absolute; right:8px; top:8px; display:flex; gap:6px; } .lv-maptools button { font:inherit; font-size:12px; padding:4px 9px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
   .lv-whole { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,32%); gap:14px; align-items:start; }
   .lv-whole[hidden] { display:none; }
-  .lv-side { position:sticky; top:96px; } .lv-side #map svg { height:min(620px, calc(100vh - 170px)); }   /* top: below the sticky hub header */
+  .lv-side { position:sticky; top:75px; } .lv-side #map svg { height:min(620px, calc(100vh - 170px)); }   /* top: below the sticky hub header */
   @media (max-width:1100px) { .lv-whole { grid-template-columns:1fr; } .lv-side { position:static; } }
   .lv-legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); padding:6px 2px 0; } .lv-legend b { font-weight:900; }
   .lv-card { border-radius:12px; padding:10px 12px; margin-bottom:8px; background:var(--tile); border:1px solid var(--line); } .lv-card .k { font-size:12px; color:var(--muted); } .lv-card .v { font-family:var(--mono); font-size:21px; font-weight:700; }
