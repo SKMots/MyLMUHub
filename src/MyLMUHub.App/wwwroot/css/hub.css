@@ -349,7 +349,10 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .side-top { padding:16px 16px 8px; } .side-top .input { width:100%; min-width:0; } .side-pick { display:flex; gap:8px; margin-top:8px; } .side-pick .sel { flex:1; min-width:0; }
 .side-list { flex:1; overflow-y:auto; padding-bottom:8px; position:relative; } .side-foot { padding:8px 24px; font-size:12px; color:var(--muted); }
 .side-day { padding:12px 24px 4px; font-size:12px; color:var(--muted); }
-.side-row { display:flex; align-items:center; gap:16px; height:42px; padding:0 24px; } .side-row:hover { background:var(--tile); } .side-row.on { background:var(--tile2); }
+.side-row { display:flex; align-items:center; gap:16px; height:42px; padding:0 24px; } .side-row:hover { background-color:var(--tile); } .side-row.on { background-color:var(--tile2); --glow:22%; }
+/* the kind of session: a coloured edge that fades out (blue practice, purple qualifying, amber race) */
+.side-row[data-type] { --kind:var(--blue); box-shadow:inset 3px 0 0 var(--kind); background-image:linear-gradient(90deg, color-mix(in srgb, var(--kind) var(--glow, 14%), transparent), transparent 65%); }
+.side-row[data-type="Qualify"] { --kind:var(--purple); } .side-row[data-type="Race"] { --kind:var(--yellow); }
 .side-row:focus-visible, .view a:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
 .side-row > span:first-child { flex:1; min-width:0; } .side-row b, .side-row small { display:block; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .side-row small { font-size:12px; color:var(--muted); } .side-row > span:last-child { font-variant-numeric:tabular-nums; }

@@ -36,7 +36,7 @@
     l.forEach(function (s) {
       var a = M.session(s, SLOW), wet = !a.dry.best && a.wet.best, best = a.dry.best || a.wet.best, d = F.day(s.time), on = s === cur;
       if (d !== day) { h += '<div class="side-day">' + esc(d) + '</div>'; day = d; }
-      h += '<a class="side-row' + (on ? ' on' : '') + '"' + (on ? ' aria-current="true"' : '') + ' href="#s=' + esc(encodeURIComponent(keyOf(s))) + '" title="' + esc(F.wallClock(s.time * 1000) + ' · ' + R.classLabel(s['class'])) + '"><span><b>' + esc(trackOf(s)) + '</b><small>' +
+      h += '<a class="side-row' + (on ? ' on' : '') + '"' + (on ? ' aria-current="true"' : '') + ' data-type="' + esc(s.type) + '" href="#s=' + esc(encodeURIComponent(keyOf(s))) + '" title="' + esc(F.wallClock(s.time * 1000) + ' · ' + R.classLabel(s['class'])) + '"><span><b>' + esc(trackOf(s)) + '</b><small>' +
         esc((s.live ? 'Live now, ' : '') + typeOf(s) + ', ' + s.car + (wet ? ', wet' : '')) + '</small></span><span>' + (best ? F.lap(best) : '<span class="muted">no time</span>') + '</span></a>';
     });
     $('list').innerHTML = h || '<div class="empty">' + (data.sessions.length ? 'No sessions match.' : 'No sessions yet.') + '</div>';
