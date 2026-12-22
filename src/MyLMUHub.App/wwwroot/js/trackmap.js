@@ -2,7 +2,7 @@
 // the big map view (a click on a map: layers, weak spots, every segment), and the game's own outline (saved per track: api/tracks) when there is no timing yet.
 // Maths: potential-math.js (zones, segments, sectorAt, lineSpot). The map view's markup is added to the page the first time it opens.
 // The map view has two modes: where you lose time, and driving lines (two of: your best lap, the optimal lap from your best segments, any of your last 50 laps,
-// loaded only when shown). It opens as a pop-up (open) or sits in a page (mount).
+// loaded only when shown). It sits in a page (mount).
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, F = P.format, U = P.potentialMath, SEC = ['S1', 'S2', 'S3'];
@@ -98,7 +98,7 @@
   var ov = null, LAYERS = [['loss', 'Where you lose time'], ['sd', 'Varies most'], ['bestlap', 'Your best lap']];
   var COL_A = 'var(--purple)', COL_B = 'var(--yellow)';
   var BODY = '<div class="mapov-h"><div style="flex:1;min-width:0"><div class="pop-h" id="ovTitle"></div><div class="faint" id="ovSub"></div></div>' +
-    '<span class="seg" id="ovMode"></span><span id="ovCloseBox"></span></div><div class="mapov-tools" id="ovTools"></div>' +
+    '<span class="seg" id="ovMode"></span></div><div class="mapov-tools" id="ovTools"></div>' +
     '<div class="mapov-body"><div id="ovMap"></div><div id="ovSide"></div></div>';
   function start(rec, title, key) {
     var z = U.zones(rec, 5), a = U.segments(rec), mode = ov && ov.key === key ? ov.mode : 'lose';
@@ -120,20 +120,6 @@
     $('ovSub').textContent = rec.n + ' segments of ' + Math.round(rec.length / rec.n) + ' m · ' + (z ? 'your last ' + z.sessions + ' session' + (z.sessions > 1 ? 's' : '') + ' (' + z.laps + ' laps within 5 % of your best)' : 'no session with 3 laps within 5 % of your best yet: your best lap only');
     draw();
   }
-  // as a pop-up over the page (Esc / Close / a click next to it closes it)
-  function openMap(rec, title, key) {
-    if (!$('mapOv')) {
-      var d = document.createElement('div'); d.className = 'mapov'; d.id = 'mapOv'; d.hidden = true;
-      d.innerHTML = '<div class="mapov-box" role="dialog" aria-modal="true">' + BODY + '</div>'; document.body.appendChild(d);
-      $('ovCloseBox').innerHTML = '<button class="btn" id="ovClose" title="Close (Esc)">Close</button>';
-      $('ovClose').onclick = closeMap;
-      d.onclick = function (e) { if (e.target === this) closeMap(); };
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ov && $('mapOv') && !$('mapOv').hidden) closeMap(); });
-      bind();
-    }
-    $('mapOv').hidden = false; document.body.style.overflow = 'hidden'; start(rec, title, key);
-  }
-  function closeMap() { $('mapOv').hidden = true; document.body.style.overflow = ''; ov = null; }
   // inside a page: host = an element that gets the map view (the same one again: just the new track)
   function mount(host, rec, title, key) {
     if (!host._ov) { host.innerHTML = '<div class="mapstudy">' + BODY + '</div>'; host._ov = true; bind(); }
@@ -431,5 +417,5 @@
     }).join('') + '</svg>';
   }
 
-  P.trackMap = { draw: drawMap, where: where, open: openMap, mount: mount, outline: outline, vals: layerVals };
+  P.trackMap = { draw: drawMap, where: where, mount: mount, outline: outline, vals: layerVals };
 })(window);

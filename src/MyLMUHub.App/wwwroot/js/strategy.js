@@ -235,7 +235,7 @@
   function tile(k, v, n, cls) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v ' + (cls || '') + '">' + v + '</div><div class="n">' + (n || '') + '</div></div>'; }
   function render() {
     if (!plan) return;
-    var fol = false, pure = SM.build(plan), r = pure, g = startMs(), cls = (CLASSES.filter(function (c) { return c[0] === plan.cls; })[0] || [0, plan.cls])[1];
+    var r = SM.build(plan), g = startMs(), cls = (CLASSES.filter(function (c) { return c[0] === plan.cls; })[0] || [0, plan.cls])[1];
     $('planSub').textContent = [plan.track || 'no track yet', cls, plan.car, plan.length.kind === 'laps' ? plan.length.laps + ' laps' : F.hm(plan.length.time) + ' h race',
       isFinite(g) ? 'green flag ' + F.wallClock(g) : 'no start time: clock times hidden'].filter(Boolean).join(' · ');
     var maxL = SM.stintLaps(plan.ve);
@@ -255,14 +255,13 @@
     var t = '<thead><tr><th class="num">#</th><th>Driver</th><th class="num">Laps</th><th class="num">Start</th><th class="num">End</th><th class="num">Lap time</th><th class="num">VE / lap allowed</th><th class="num">VE left</th><th>Tyres</th><th>Stop after</th><th></th></tr></thead><tbody>';
     r.stints.forEach(function (s) {
       var k = s.n - 1, ov = (plan.stints || [])[k] || {}, any = s.changed.driver || s.changed.laps || s.changed.tyres, real = s.state === 'done' || s.state === 'now';
-      var p0 = pure.stints[k], adjusted = fol && s.state === 'plan' && (!p0 || p0.laps !== s.laps || Math.abs(p0.start - s.start) > 60);   // differs from your plan
-      var tag = s.state === 'done' ? ' <span class="chip dim">DONE</span>' : (s.state === 'now' ? ' <span class="chip lime">NOW</span>' : (adjusted ? ' <span class="chip pit">ADJUSTED</span>' : ''));
+      var tag = s.state === 'done' ? ' <span class="chip dim">DONE</span>' : (s.state === 'now' ? ' <span class="chip lime">NOW</span>' : '');
       t += '<tr data-k="' + k + '" class="' + (s.state || '') + (any && !real ? ' edited' : '') + '"><td class="num">' + s.n + '</td>' +
         '<td><span class="dot" style="background:' + color(s.driver) + '"></span>' + (real ? esc(s.driver) + tag : '<select class="sel cell' + (s.changed.driver ? ' on' : '') + '" data-o="driver"><option value="">' + esc(ov.driver ? 'Automatic' : s.driver) + '</option>' +
           plan.drivers.filter(function (d) { return d.name; }).map(function (d) { return '<option' + (ov.driver === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') + '</select>' + tag) + '</td>' +
         '<td class="num">' + (real ? s.laps : '<input class="input cell mono' + (s.changed.laps ? ' on' : '') + '" data-o="laps" value="' + (ov.laps || '') + '" placeholder="' + s.laps + '">') +
           '<span class="two">' + s.fromLap + '-' + s.toLap + '</span></td>' +
-        '<td class="num">' + at(s.start) + (adjusted && p0 ? '<span class="two">' + F.diff((s.start - p0.start) / 60, 0) + ' min vs plan</span>' : '') + '</td><td class="num">' + at(s.end) + '</td><td class="num">' + F.lap(s.lap) + '</td>' +
+        '<td class="num">' + at(s.start) + '</td><td class="num">' + at(s.end) + '</td><td class="num">' + F.lap(s.lap) + '</td>' +
         '<td class="num">' + (s.fill ? '<select class="sel cell" data-o="fill"><option value="">Save: fill ' + F.pct(s.fill.save, 0) + '</option><option value="push"' + (s.fill.mode === 'push' ? ' selected' : '') + '>Push: fill ' + F.pct(s.fill.push, 0) + '</option></select>' +
           '<span class="two">' + (s.fill.mode === 'push' ? F.pct(s.veNeed, 2) + ' per lap (' + '+' + Math.round(s.fill.room * 100) + ' %' + ') · save: fill ' + F.pct(s.fill.save, 0) : F.pct(s.fill.rate, 2) + ' per lap, as the rest · push: fill ' + F.pct(s.fill.push, 0) + ', ' + F.pct(s.fill.pushPerLap, 2) + ' per lap') + '</span>' :
           (s.veNeed ? F.pct(s.veNeed, 2) : '--')) + '</td><td class="num">' + (s.veLeft !== null ? F.pct(s.veLeft, 1) : '--') + '</td>' +

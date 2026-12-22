@@ -36,7 +36,6 @@
     }
     return function (state) {
       var fc = state.forecast, tr = state.track || {};
-      if (fc === undefined) return false;                                             // no app data at all (old message)
       var nodes = fc && fc.nodes, rows = F.forecastRows(nodes, tr.sessionLength, tr.elapsed), any = false;
       for (var i = 0; i < 5; i++) {
         var o = e.rows[i], w = rows[i]; o.all.forEach(function (x) { D.show(x[1], w.show && want[x[0]] !== false); }); if (!w.show) continue; any = true;
@@ -68,7 +67,6 @@
     }
     return function (state) {
       var fc = state.forecast, tr = state.track || {};
-      if (fc === undefined) return false;
       var rows = F.forecastRows(fc && fc.nodes, tr.sessionLength, tr.elapsed), any = false;
       for (var i = 0; i < 5; i++) {
         var o = e.rows[i], w = rows[i]; o.all.forEach(function (x) { D.show(x, w.show); }); if (!w.show) continue; any = true;

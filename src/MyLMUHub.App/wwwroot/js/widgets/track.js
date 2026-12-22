@@ -129,7 +129,7 @@
         e.line.innerHTML = e.geo ? '<svg width="' + bw + '" height="' + bh + '" style="position:absolute;left:0;top:0"><path d="' + e.geo.d + '"' + off +
           ' fill="none" style="stroke:' + K.line + ';stroke-opacity:.5" stroke-width="' + LINE + '" stroke-linejoin="round" stroke-linecap="round"/></svg>' : '';
       }
-      D.show(e.learn, showMap && !(state.map && state.map.complete) && !e.geo);
+      D.show(e.learn, live && showMap && !(state.map && state.map.complete) && !e.geo);
       var cars = (t.cars || []).slice().sort(function (a, b) { return (a.me ? 1 : 0) - (b.me ? 1 : 0); }), n = 0;   // the focus car drawn last (on top)
       if (e.geo) cars.forEach(function (c) { if (!c.x && !c.z) return; place(dot(n++), e.geo.tx(c.x, c.z), c.me ? ME : DOT, colorOf(c), c.me ? '3px solid ' + K.meRing : 'none'); });
       legend(cars); flags(live ? t.flags : null);

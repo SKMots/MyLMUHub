@@ -100,7 +100,7 @@
     list.forEach(function (s) {
       var a = M.session(s), d = a.dry.best ? a.dry : a.wet, wet = !a.dry.best && a.wet.best;
       h += '<tr class="click" data-href="' + H.esc('s=' + encodeURIComponent(s.file + '|' + s.car)) + '"><td>' + F.day(s.time) + '</td><td>' + H.esc(s.track) + '</td><td>' + H.esc(s.type) + '</td><td>' + H.esc(s.car) +
-        '<span class="two">' + H.esc(s['class']) + '</span></td><td class="num">' + s.laps.length + '</td><td class="num">' + F.lap(d.best) + '</td><td class="num">' + F.lap(d.pace) +
+        '<span class="two">' + H.esc(R.classLabel(s['class'])) + '</span></td><td class="num">' + s.laps.length + '</td><td class="num">' + F.lap(d.best) + '</td><td class="num">' + F.lap(d.pace) +
         '</td><td class="num">' + F.pctOver(d.best && s.classBest ? d.best / s.classBest : null) + '</td><td>' + (s.live ? '<span class="chip lime" title="the session you are driving now: its result file comes when it ends">LIVE</span>' : '') + (wet ? '<span class="chip wet">WET</span>' : '') + '</td></tr>';
     });
     t.innerHTML = h + '</tbody>';

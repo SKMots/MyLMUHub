@@ -14,19 +14,19 @@ namespace MyLMUHub.App;
 public sealed class MainWindow : Window
 {
     static Task<CoreWebView2Environment> sharedEnv;                                      // one browser environment for all windows
-    readonly WebView2 web = new() { DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 12, 14) };
+    readonly WebView2 web = new() { DefaultBackgroundColor = System.Drawing.Color.FromArgb(27, 33, 48) };
     readonly AppSettings settings; readonly WindowPlacement p; readonly string url;
     WindowStyle prevStyle; ResizeMode prevResize; WindowState prevState; bool full;
     const double BarH = 34;
     readonly Border frame = new(); readonly Grid bar = new() { Height = BarH }; readonly TextBlock brand = new(), page = new();
     readonly Button bMin = new(), bMax = new(), bClose = new();
     readonly WindowChrome chrome = new() { CaptionHeight = BarH, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(1), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false };
-    Brush barBg = new SolidColorBrush(Color.FromRgb(0x15, 0x16, 0x18)), accent = new SolidColorBrush(Color.FromRgb(0xC8, 0xF2, 0x4A)), text = new SolidColorBrush(Color.FromRgb(0xF2, 0xF3, 0xF0)),
+    Brush barBg = new SolidColorBrush(Color.FromRgb(0x23, 0x2A, 0x3A)), accent = new SolidColorBrush(Color.FromRgb(0xFF, 0xB3, 0x66)), text = new SolidColorBrush(Color.FromRgb(0xED, 0xF1, 0xF7)),
           hover = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
 
     public MainWindow(AppSettings s, WindowPlacement place, string url, string title)
     {
-        settings = s; p = place; this.url = url; Title = title; Background = System.Windows.Media.Brushes.Black;
+        settings = s; p = place; this.url = url; Title = title; Background = new SolidColorBrush(Color.FromRgb(27, 33, 48));                             // the hub's own colours (hub.css) until the page sends its theme
         BuildBar();
         try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/" + Channel.Icon)); } catch (Exception) { }   // title bar / taskbar icon
         bool onScreen = p.Left > SystemParameters.VirtualScreenLeft - 50 && p.Top > SystemParameters.VirtualScreenTop - 50 &&
@@ -129,11 +129,11 @@ public sealed class MainWindow : Window
         }
     }
 
-    // the Windows title bar in the page's theme colours (at start the hub's #0B0B0C, light text) instead of the standard grey / white.
+    // the Windows title bar in the page's theme colours (at start the hub's card colour, orange text) instead of the standard grey / white.
     // Windows 11 only (DWM caption / text / border colour); Windows 10 gets the dark title bar at most; errors are ignored.
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetSystemMetrics(int index);                 // 92 = SM_CXPADDEDBORDER (Fit)
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-    void DarkTitleBar() => TitleBar(0x00181615, 0x004AF2C8, false, 0x004AF2C8);                      // COLORREF = 0x00BBGGRR; the page sends its own colours once loaded
+    void DarkTitleBar() => TitleBar(0x003A2A23, 0x0066B3FF, false, 0x0066B3FF);                      // COLORREF = 0x00BBGGRR; the page sends its own colours once loaded
     // border = the thin line round the window (the theme's accent: owner, 2026-11-10: the bar looked plain black), -1 = the bar's colour
     void TitleBar(int caption, int text, bool light, int border = -1)
     {
@@ -170,7 +170,7 @@ public sealed class MainWindow : Window
             int? bd = r.TryGetProperty("titleBorder", out var bo) ? Colour(bo.GetString()) : null;
             TitleBar(c.Value, tx ?? (light ? 0x001C1816 : 0x00F0F3F2), light, bd ?? -1);
             Brush B(int cr) => new SolidColorBrush(Color.FromRgb((byte)(cr & 0xFF), (byte)((cr >> 8) & 0xFF), (byte)((cr >> 16) & 0xFF)));
-            barBg = B(c.Value); accent = B(tx ?? 0x004AF2C8); text = light ? B(0x001C1816) : B(0x00F0F3F2);
+            barBg = B(c.Value); accent = B(tx ?? 0x0066B3FF); text = light ? B(0x001C1816) : B(0x00F0F3F2);
             hover = new SolidColorBrush(light ? Color.FromArgb(0x1A, 0, 0, 0) : Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
             Paint();
         }

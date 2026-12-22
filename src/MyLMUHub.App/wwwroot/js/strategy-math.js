@@ -242,40 +242,6 @@
     return out;
   }
 
-  // ---- a suggested stint length from your sessions on a track (Race Pace sessions with VE per lap: races and practice).
-  // o = { sessions, max (VE a stint starts with), reserve, pitLoss (s), length: { kind, time, laps } (the plan's race), rate (VE per lap to plan with: the
-  //       session you picked, as events scale VE differently; else the average of the sessions), cost (typed s per % per lap: used when not measured),
-  //       kind: how that session was driven: 'push' (no saving: rate = your normal use), 'lift' (saving VE: rate = what you can hold; the pace = that session's
-  //       pace, ownPace, as it includes the lifting; 'save' = saving MORE than that), 'mixed' (as push; its spread lets the cost be measured) }
-  // Your pace = the median of the sessions' paces (races first), your VE use = the average over their normal laps. What saving VE costs: lap time against
-  // VE per lap over all normal laps, each session around its own averages (an event can scale VE: 5.3 % a lap in one, 3.8 % in another) (a straight
-  // line: s per % less per lap), only when there are 20+ laps with at least 0.15 % spread and it is a cost
-  // (less VE = slower). Per stint length (what your VE allows - 1 .. + 4): VE per lap allowed, the saving, the lap time with that saving, the stops and
-  // the laps (timed race: the most laps first) or the finish time (laps race). best = the most laps, then the earliest finish.
-  // -> { pace, rate, laps (normal laps used), sessions, cost (s per % per lap, null = not known), options: [{ laps, perLap, save, lap, stops, raceLaps, end }], best,
-  //      breakEven (cost not known: s per % per lap lifting may cost for the best to be worth it; null = the best lifts no more than needed) }
-  function suggest(o) {
-    var M = P.paceMath, paces = [], racePaces = [], pts = [], vSum = 0, vN = 0, used = 0, max = num(o.max, 100), res = num(o.reserve, 0), loss = num(o.pitLoss, 0);
-    (o.sessions || []).forEach(function (s) {
-      var x = fromRace(s, { veStart: max, reserve: res }); if (!(x.vePerLap > 0) || x.veFrom !== 'file') return;
-      used++; vSum += x.vePerLap * x.veLaps; vN += x.veLaps; if (x.pace) (s.type === 'Race' ? racePaces : paces).push(x.pace);
-      var own = [];                                                                   // this session's laps, centred on its own averages (events scale VE differently)
-      M.classify(s, 0.05).forEach(function (l) { var v = s.laps.filter(function (q) { return q[0] === l.n; })[0][7]; if (!l.why && !l.wet && v > 0 && Math.abs(v - x.vePerLap) <= x.vePerLap * 0.15) own.push([v, l.t]); });
-      if (own.length >= 3) { var ov = M.mean(own.map(function (p) { return p[0]; })), ot = M.mean(own.map(function (p) { return p[1]; })); own.forEach(function (p) { pts.push([p[0] - ov, p[1] - ot]); }); }
-    });
-    var out = { pace: M.median(racePaces.length ? racePaces : paces), rate: num(o.rate, 0) > 0 ? num(o.rate, 0) : vN ? vSum / vN : null, laps: vN, sessions: used, cost: null, measured: false, options: [], best: null };
-    if ((o.kind === 'lift' || !out.pace) && num(o.ownPace, 0) > 0) out.pace = num(o.ownPace, 0);   // no session with VE in the file: the picked one's pace
-    out.kind = o.kind || 'push';
-    if (!out.pace || !out.rate) return out;
-    if (pts.length >= 20) {
-      var mv = M.mean(pts.map(function (p) { return p[0]; })), mt = M.mean(pts.map(function (p) { return p[1]; })), sxx = 0, sxy = 0;
-      pts.forEach(function (p) { sxx += (p[0] - mv) * (p[0] - mv); sxy += (p[0] - mv) * (p[1] - mt); });
-      var sd = Math.sqrt(sxx / pts.length), b = sxx > 0 ? sxy / sxx : 0;
-      if (sd >= 0.15 && b < 0) { out.cost = Math.min(10, -b); out.measured = true; }
-    }
-    if (out.cost === null && num(o.cost, -1) >= 0 && o.cost !== '' && o.cost !== null) out.cost = num(o.cost, 0);
-    return stintOptions(out, { max: max, reserve: res, pitLoss: loss, length: o.length });
-  }
   // the stint lengths for numbers you already have: c = { pace, rate (VE per lap without extra saving), cost (s per % per lap, null = not known) } (filled in:
   // options, best, breakEven); o = { max, reserve, pitLoss, length }
   function stintOptions(out, o) {
@@ -307,7 +273,7 @@
   // ---- several sessions you drove, each with how you drove it (owner 2026-11-13: more than one session). items = [{ s: Race Pace session, kind: 'push' (no
   // saving) | 'lift' (saving VE) | 'mixed' }], o = { max, reserve }. Per session fromRace() (normal laps only, early stops left out); together:
   // pace = the median of the no-saving sessions (races first; none: the saving ones), VE per lap per kind (weighted by laps; mixed sessions only for the cost),
-  // what saving costs: lap time against VE inside each session (as suggest, 20+ laps, 0.15 % spread), else from a no-saving and a saving session:
+  // what saving costs: lap time against VE inside each session (20+ laps, 0.15 % spread), else from a no-saving and a saving session:
   // (saving pace - normal pace) / (normal VE - saving VE). rate / kind = what a plan starts from: your normal VE when known, else the saving VE.
   // -> { rows: [{ s, kind, x (fromRace) }], pace, pacePush, paceLift, vePush, veLift, rate, kind, cost, costFrom: 'laps' | 'pair' | null, wear, pitLoss, laps }
   // the sessions a new plan starts with: your newest ones with VE (up to 3), all of ONE track and car (the plan's, else those of the newest)
@@ -546,6 +512,6 @@
     return { laps: n, left: left, pitLap: finish ? null : done + left, target: left > 0 ? ve / (left + (finish ? 0 : res)) : null, ve: ve, veNow: cur.ve, finish: finish };
   }
 
-  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, suggest: suggest, stintOptions: stintOptions, combine: combine, firstPick: firstPick, liftCost: liftCost, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
+  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, stintOptions: stintOptions, combine: combine, firstPick: firstPick, liftCost: liftCost, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
   if (typeof module !== 'undefined') module.exports = P.strategyMath;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -9,7 +9,7 @@
   function $(id) { return document.getElementById(id); }
   var data = null, ref = {}, SLOW = 0.05, segAll = [], segList = [], segKey = null, segGen = null;
   // ---------- filter: one class (the one you drive most at first, remembered), all its tracks or one (each layout on its own), a search ----------
-  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE' };
+  var CLASS_LABEL = R.CLASS_LABEL;
   var cls = null, trk = '', find = '', labels = {};
   try { cls = localStorage.getItem('pw-pot-class'); } catch (e) {}
   function clsOf(c) { return R.className(c) || String(c || ''); }
@@ -61,9 +61,9 @@
     var h = '<thead><tr><th>Track</th><th>Class</th><th class="num">Your pace</th><th class="num">vs alien</th><th class="num">Last 3 sessions</th><th class="num">Behind your level</th><th class="num">Per lap</th><th>Last driven</th><th></th></tr></thead><tbody>';
     list.forEach(function (g) {
       var kc = R.category(g.ratio), better = g.gain !== null && g.gain <= 0, alone = g.gain === null;
-      h += '<tr class="click" data-href="' + esc(trackLink(g.course, g.layout)) + '"><td>' + esc((labels[tkey(g.course, g.layout)] || {}).name || g.track) + '</td><td>' + esc(g.cls) +
+      h += '<tr class="click" data-href="' + esc(trackLink(g.course, g.layout)) + '"><td>' + esc((labels[tkey(g.course, g.layout)] || {}).name || g.track) + '</td><td>' + esc(R.classLabel(g.cls)) +
         '</td><td class="num">' + F.lap(g.pace) + '</td><td class="num" style="color:' + (kc ? 'var(--cat' + kc.index + ')' : '') + '">' + F.pctOver(g.ratio) + '</td><td class="num">' + F.pctOver(g.recentRatio) +
-        '</td><td class="num ' + (alone ? '' : better ? 'green' : 'red') + '" title="your ' + esc(g.cls) + ' level: ' + F.pctOver(g.level) + '">' + (alone ? '<span class="faint">only track of this class</span>' : better ? 'at or above' : F.pctPts(g.gain)) + '</td><td class="num">' + (better || alone ? '' : F.plusSec(g.gainSec) + ' s') +
+        '</td><td class="num ' + (alone ? '' : better ? 'green' : 'red') + '" title="your ' + esc(R.classLabel(g.cls)) + ' level: ' + F.pctOver(g.level) + '">' + (alone ? '<span class="faint">only track of this class</span>' : better ? 'at or above' : F.pctPts(g.gain)) + '</td><td class="num">' + (better || alone ? '' : F.plusSec(g.gainSec) + ' s') +
         '</td><td>' + F.day(g.last) + ' <span class="faint">(' + g.days + ' d)</span></td><td>' + (g.stale && !better && !alone ? '<span class="chip pit" title="not driven in 30 days: probably behind because you improved since">STALE</span>' : '') + '</td></tr>';
     });
     $('trkTbl').innerHTML = h + '</tbody>';
@@ -77,7 +77,7 @@
     if (!list.length) { $('optTbl').innerHTML = '<tbody><tr><td class="empty">No laps with all three sectors yet' + (trk || find ? ' on this track' : '') + '.</td></tr></tbody>'; return; }
     var h = '<thead><tr><th>Track</th><th>Car</th><th class="num">Best lap</th><th class="num">Optimal</th><th class="num">On the table</th><th class="num">Race pace</th><th class="num">Pace vs best</th><th>Last</th></tr></thead><tbody>';
     list.forEach(function (o) {
-      h += '<tr class="click" data-href="' + esc(trackLink(o.track, o.layout, o.car)) + '"><td>' + esc((labels[tkey(o.track, o.layout)] || {}).name || R.trackName(o.track, o.layout) || o.track) + '</td><td>' + esc(o.car) + '<span class="two">' + esc(o.cls) + '</span></td><td class="num purple">' + F.lap(o.best) +
+      h += '<tr class="click" data-href="' + esc(trackLink(o.track, o.layout, o.car)) + '"><td>' + esc((labels[tkey(o.track, o.layout)] || {}).name || R.trackName(o.track, o.layout) || o.track) + '</td><td>' + esc(o.car) + '<span class="two">' + esc(R.classLabel(o.cls)) + '</span></td><td class="num purple">' + F.lap(o.best) +
         '</td><td class="num">' + F.lap(o.optimal) + '</td><td class="num red">' + F.plusSec(o.gap) + '</td><td class="num">' + F.lap(o.pace) + '</td><td class="num">' + F.plusSec(o.spread) + '</td><td>' + F.day(o.last) + '</td></tr>';
     });
     $('optTbl').innerHTML = h + '</tbody>';

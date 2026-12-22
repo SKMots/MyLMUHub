@@ -9,7 +9,7 @@
   var data = null, rec = [], cls = '', type = '', find = '', SLOW = 0.05;
   var COL = { counted: 'var(--lime)', wet: 'var(--blue)', slow: 'var(--red)', pit: '#7E8084', dim: '#55575A' };
   var TY = { Practice: 'P', Qualify: 'Q', Race: 'R', Warmup: 'W' };
-  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE' };   // as on Race Pace
+  var CLASS_LABEL = R.CLASS_LABEL;   // as on Race Pace
   H.header('sessions');
 
   function keyOf(s) { return s.file + '|' + s.car; }
@@ -39,7 +39,7 @@
   }
   function shown() {
     return data.sessions.filter(function (s) {
-      return (!cls || clsOf(s) === cls) && (!type || s.type === type) && (!find || (trackOf(s) + ' ' + s.track + ' ' + s.car + ' ' + s['class']).toLowerCase().indexOf(find) >= 0);
+      return (!cls || clsOf(s) === cls) && (!type || s.type === type) && (!find || (trackOf(s) + ' ' + s.track + ' ' + s.car + ' ' + s['class'] + ' ' + R.classLabel(s['class'])).toLowerCase().indexOf(find) >= 0);
     }).sort(function (a, b) { return b.time - a.time; });
   }
   function list() {
@@ -51,7 +51,7 @@
     l.forEach(function (s) {
       var a = M.session(s, SLOW), d = a.dry.best ? a.dry : a.wet, wet = !a.dry.best && a.wet.best, r = recOf(s);
       h += '<tr class="click" data-k="' + esc(keyOf(s)) + '"><td><span class="ty ' + (TY[s.type] || '') + '" title="' + esc(s.type) + '">' + (TY[s.type] || esc(s.type.charAt(0))) + '</span></td>' +
-        '<td>' + F.day(s.time) + '<span class="two">' + esc(F.wallClock(s.time * 1000)) + '</span></td><td>' + esc(trackOf(s)) + '</td><td>' + esc(s.car) + '<span class="two">' + esc(s['class']) + '</span></td>' +
+        '<td>' + F.day(s.time) + '<span class="two">' + esc(F.wallClock(s.time * 1000)) + '</span></td><td>' + esc(trackOf(s)) + '</td><td>' + esc(s.car) + '<span class="two">' + esc(R.classLabel(s['class'])) + '</span></td>' +
         '<td class="num">' + s.laps.length + '</td><td class="num purple">' + F.lap(d.best) + '</td><td class="num">' + F.lap(d.pace) + '</td>' +
         '<td class="num">' + (s.classPos && s.type !== 'Practice' ? 'P' + s.classPos + ' / ' + s.classCars : '--') + '</td>' +
         '<td>' + (s.live ? '<span class="chip lime">LIVE</span> ' : '') + (wet ? '<span class="chip wet">WET</span> ' : '') + (r ? '<span class="chip" title="laps the app recorded with line and inputs">' + r.laps + ' LAPS</span>' : '<span class="faint">times only</span>') + '</td></tr>';
@@ -76,7 +76,7 @@
   function detail(s) {
     var a = M.session(s, SLOW), d = a.dry, w = a.wet, r = recOf(s);
     $('dTitle').textContent = trackOf(s) + ' · ' + s.type;
-    $('dChips').innerHTML = '<span class="chip lime">' + esc(s['class']) + '</span>' + (s.live ? ' <span class="chip lime">LIVE</span>' : '');
+    $('dChips').innerHTML = '<span class="chip lime">' + esc(R.classLabel(s['class'])) + '</span>' + (s.live ? ' <span class="chip lime">LIVE</span>' : '');
     $('dSub').textContent = s.car + ' · ' + F.day(s.time) + ' ' + F.wallClock(s.time * 1000) + ' · ' + s.laps.length + ' laps' + (s.setting && s.setting !== 'Multiplayer' ? ' · offline' : '') + (s.version > 0 ? ' · game v' + s.version.toFixed(2) : '');
     $('dTiles').innerHTML = tile('Best lap', F.lap(d.best), d.best && s.classBest ? F.pctOver(d.best / s.classBest) + ' vs class best ' + F.lap(s.classBest) : '', 'purple') +
       tile('Optimal lap', F.lap(d.optimal), d.sectors[0] ? 'S1 ' + F.sector(d.sectors[0]) + ' · S2 ' + F.sector(d.sectors[1]) + ' · S3 ' + F.sector(d.sectors[2]) : '', 'green') +
@@ -137,7 +137,7 @@
   // ---------- manage result files (was the My sessions page) ----------
   var files = null, show = '', mFind = '', ticked = {};
   function who(f) { return f.hidden ? 'hidden' : f.owner ? 'guest' : 'mine'; }
-  function text(f) { return f.sessions.map(function (s) { return [s.track, R.trackName(s.track, s.layout) || '', s.car, s.cls, s.type].join(' '); }).join(' ') + ' ' + (f.owner || ''); }
+  function text(f) { return f.sessions.map(function (s) { return [s.track, R.trackName(s.track, s.layout) || '', s.car, s.cls, R.classLabel(s.cls), s.type].join(' '); }).join(' ') + ' ' + (f.owner || ''); }
   function fileList() {
     return (files ? files.files : []).filter(function (f) { return (!show || who(f) === show) && (!mFind || text(f).toLowerCase().indexOf(mFind) >= 0); });
   }
@@ -153,7 +153,7 @@
       var chip = f.hidden ? '<span class="chip dim">HIDDEN</span>' : f.owner ? '<span class="chip pit">' + esc(f.owner.toUpperCase()) + '</span>' : '<span class="chip lime">YOU</span>';
       h += '<tr class="click' + (ticked[f.file] ? ' sel' : '') + '" data-f="' + esc(f.file) + '"><td><input type="checkbox"' + (ticked[f.file] ? ' checked' : '') + '></td><td>' + esc(F.wallClock(f.time * 1000)) +
         '<span class="two">' + esc(F.day(f.time)) + '</span></td><td>' + esc(R.trackName(s0.track, s0.layout) || s0.track) + '</td><td>' + esc(types.join(' + ')) + '</td><td>' + esc(s0.car) +
-        '<span class="two">' + esc(s0.cls) + '</span></td><td class="num">' + laps + '</td><td class="num">' + F.lap(best) + '</td><td>' + chip + '</td></tr>';
+        '<span class="two">' + esc(R.classLabel(s0.cls)) + '</span></td><td class="num">' + laps + '</td><td class="num">' + F.lap(best) + '</td><td>' + chip + '</td></tr>';
     });
     $('tbl').innerHTML = h + '</tbody>';
     $('all').checked = l.every(function (f) { return ticked[f.file]; });

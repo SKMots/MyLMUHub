@@ -141,6 +141,26 @@
     pop.querySelector('button').onclick = helpClose;
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') helpClose(); });
+  // ---------- keyboard: rows, cards and links that only have a click handler. Tab reaches them (a list = one stop, then arrow up / down), Enter / Space = a click ----------
+  var CLICKS = '.click, .back, .liveb, a:not([href]), .prow[data-prof], .rcard[data-race], .lb-row[data-b], .news [data-prof], .news [data-race]';
+  function keyable() {
+    document.querySelectorAll('body :is(' + CLICKS + '):not([tabindex])').forEach(function (e) {
+      var row = e.tagName === 'TR', p = e.previousElementSibling;
+      e.tabIndex = row && p && p.matches('tr.click') ? -1 : 0; if (!row) e.setAttribute('role', 'button');
+    });
+  }
+  new MutationObserver(keyable).observe(document.documentElement, { childList: true, subtree: true }); keyable();
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (e.ctrlKey || e.altKey || e.metaKey || !t.matches || !t.matches(CLICKS)) return;
+    var step = t.tagName === 'TR' && { ArrowDown: 'nextElementSibling', ArrowUp: 'previousElementSibling' }[e.key];
+    if (step) { e.preventDefault(); do t = t[step]; while (t && !t.matches('tr.click')); if (t) t.focus(); return; }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    // a click often draws the list again: the same row keeps the focus (found by its data- value)
+    var host = t.closest('[id]:not(tr)'), a = Array.prototype.filter.call(t.attributes, function (x) { return /^data-/.test(x.name); })[0];
+    t.click(); keyable();
+    if (!t.isConnected && host && a) { var n = document.querySelector('#' + host.id + ' [' + a.name + '="' + CSS.escape(a.value) + '"]'); if (n) n.focus(); }
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', helpWire); else setTimeout(helpWire, 0);
   // the app version and, when a newer one is out, the Update button (UpdateService.cs: download, swap, restart). The DEV app (Channel.cs) shows a DEV pill; it updates only from dev pre-releases.
   // a click on the version: look for a new version now ("checking...", then the Update button or "up to date" for a few seconds)

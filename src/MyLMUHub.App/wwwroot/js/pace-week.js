@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, F = P.format, M = P.paceMath, R = P.paceRef;
-  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE' }, TYPES = ['Race'], SLOW = 0.05;
+  var CLASS_LABEL = R.CLASS_LABEL, TYPES = ['Race'], SLOW = 0.05;
   function esc(s) { return P.hub.esc(s); }
   function clsOf(s) { return R.className(s['class']) || String(s['class'] || ''); }
   function clsName(c) { return CLASS_LABEL[c] || c; }
@@ -14,7 +14,7 @@
     var current = null; sessions.forEach(function (s) { var m = R.major(s.version); if (m && (!current || m > current)) current = m; });
     var list = sessions.filter(function (s) { var t = ref[R.trackName(s.track, s.layout)], c = t && t[R.className(s['class'])]; return !R.isOld(s.version, c && c.patch, current); });
     var w = M.weekly(list, Date.now() / 1000, function (s) { return R.trackKey(s.track, s.layout) + '\u0001' + clsOf(s); }, SLOW, TYPES, 7);
-    function name(g) { var s = g.sample, n = R.trackName(s.track, s.layout) || s.track, l = R.layoutLabel(s.layout); return n + (l ? ' · ' + l : ''); }
+    function name(g) { var s = g.sample, n = R.trackName(s.track, s.layout) || s.track, l = R.variantLabel(n, s.layout); return n + (l !== 'standard' ? ' · ' + l : ''); }
     function cls(g) { return clsName(g.key.split('\u0001')[1]); }
     function diff(d, rel) { return d === null ? '<span class="faint">--</span>' : '<b class="' + (d < 0 ? 'green' : d > 0 ? 'red' : '') + '">' + esc(F.plusSec(d)) + '</b>' + (rel !== undefined && rel !== null ? '<span class="two">' + esc(F.diff(rel * 100, 2)) + ' %</span>' : ''); }
     function top(key) { var b = null; w.forEach(function (g) { if (g[key] !== null && g[key] < 0 && (!b || g[key] < b[key])) b = g; }); return b; }

@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
+using MyLMUHub.Core;
 
 namespace MyLMUHub.App;
 
@@ -114,7 +115,7 @@ public sealed class PadWatcher : IDisposable
         if (GetRawInputData(raw, RID_INPUT, buffer, ref size, hdr) != size) return;
         var h = Marshal.PtrToStructure<RAWINPUTHEADER>(buffer);
         if (h.Type != RIM_TYPEHID) return;
-        if (!devs.TryGetValue(h.Device, out var d)) { d = Add(h.Device); if (d == null) return; }      // plugged in after the scan
+        if (!devs.TryGetValue(h.Device, out var d)) { Scan(); if (!devs.TryGetValue(h.Device, out d)) return; }      // plugged in (again) after the scan
         uint each = (uint)Marshal.ReadInt32(buffer, (int)hdr), count = (uint)Marshal.ReadInt32(buffer, (int)hdr + 4);
         for (uint i = 0; i < count; i++) Report(d, buffer + (int)hdr + 8 + (int)(i * each), each);
     }
@@ -163,6 +164,9 @@ public sealed class PadWatcher : IDisposable
         if (n == 0) return;
         var list = new RAWINPUTDEVICELIST[n];
         if (GetRawInputDeviceList(list, ref n, sz) == uint.MaxValue) return;
+        // unplugged: gone from Windows' list. It comes back with a new handle, so its old entry must not keep its id (the hotkeys are bound to that)
+        var here = list.Take((int)n).Select(e => e.Device).ToHashSet();
+        foreach (var gone in devs.Keys.Where(k => !here.Contains(k)).ToList()) { Marshal.FreeHGlobal(devs[gone].Pre); devs.Remove(gone); }
         foreach (var e in list.Take((int)n).Where(e => e.Type == RIM_TYPEHID && !devs.ContainsKey(e.Device)).Select(e => (e.Device, Path: DeviceName(e.Device))).OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase))
             Add(e.Device);
     }
@@ -183,9 +187,8 @@ public sealed class PadWatcher : IDisposable
             var pre = Marshal.AllocHGlobal((int)ps);
             if (GetRawInputDeviceInfo(device, RIDI_PREPARSEDDATA, pre, ref ps) == uint.MaxValue) { Marshal.FreeHGlobal(pre); return null; }
             string vp = vid.ToString("X4") + "-" + pid.ToString("X4"), path = DeviceName(device);
-            int same = devs.Values.Count(x => x.Id == vp || x.Id.StartsWith(vp + "#"));
-            var d = new Dev { Id = same == 0 ? vp : vp + "#" + (same + 1), Pre = pre };
-            d.Name = (Product(path) ?? OemName(vid, pid) ?? "Controller " + vp) + (same == 0 ? "" : " #" + (same + 1));
+            var d = new Dev { Id = PadId.Free(vp, devs.Values.Select(x => x.Id)), Pre = pre };
+            d.Name = (Product(path) ?? OemName(vid, pid) ?? "Controller " + vp) + (d.Id == vp ? "" : " " + d.Id[vp.Length..]);
             uint max = HidP_MaxUsageListLength(HidP_Input, 0x09, pre);
             if (max > 0) d.Usages = new ushort[max];
             d.Buttons = (int)max;

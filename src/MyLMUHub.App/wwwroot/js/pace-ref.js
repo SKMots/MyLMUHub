@@ -82,6 +82,9 @@
   // the results files' class -> the sheet's
   var CLASSES = { GT3: 'LMGT3', LMGT3: 'LMGT3', HYPER: 'LMH', HYPERCAR: 'LMH', LMH: 'LMH', LMP2: 'LMP2wec', LMP2_ELMS: 'LMP2elms', LMP3: 'LMP3', GTE: 'GTE' };
   function className(cls) { return CLASSES[String(cls || '').toUpperCase()] || null; }
+  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE', Innovative: 'Innovative' };
+  // a class as the game writes it ("LMP2_ELMS") -> the name shown on every page
+  function classLabel(cls) { return CLASS_LABEL[className(cls)] || String(cls || ''); }
   function lookup(table, course, layout, cls) {
     var t = table && table[trackName(course, layout)], c = className(cls);
     return t && c ? t[c] || null : null;
@@ -108,7 +111,7 @@
   }
   function trackKey(course, layout) { return (trackName(course, layout) || course || '') + (layout ? ' | ' + layout : ''); }
 
-  P.paceRef = { parse: parse, secs: secs, trackName: trackName, className: className, lookup: lookup, category: category, BANDS: BANDS, COLUMN_COLORS: COLUMN_COLORS,
+  P.paceRef = { CLASS_LABEL: CLASS_LABEL, classLabel: classLabel, parse: parse, secs: secs, trackName: trackName, className: className, lookup: lookup, category: category, BANDS: BANDS, COLUMN_COLORS: COLUMN_COLORS,
                 layoutLabel: layoutLabel, variantLabel: variantLabel, trackKey: trackKey, major: major, isOld: isOld, csvRows: csvRows };
   if (typeof module !== 'undefined') module.exports = P.paceRef;
 })(typeof window !== 'undefined' ? window : globalThis);

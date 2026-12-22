@@ -55,7 +55,7 @@
   }
   function sessions() { var from = period ? Date.now() / 1000 - period * 86400 : 0; return data.sessions.filter(function (s) { return s.time >= from && (ver === 'all' || !s.old) && clsOf(s) === cls; }); }
   // the whole page shows one class (the sheet's classes; a class the sheet does not know by its own name)
-  var CLASS_LABEL = { LMH: 'Hypercar', LMP2wec: 'LMP2', LMP2elms: 'LMP2 ELMS', LMP3: 'LMP3', LMGT3: 'GT3', GTE: 'GTE', Innovative: 'Innovative' };
+  var CLASS_LABEL = R.CLASS_LABEL;
   function clsOf(s) { return R.className(s['class']) || String(s['class'] || ''); }
   function clsName(c) { return CLASS_LABEL[c] || c; }
   function classButtons() {
@@ -117,7 +117,7 @@
       .sort(function (a, b) { return b.last - a.last; });
     shown.forEach(function (t) {
       var m = t.main, d = m.c.dry, best = bestCar(t.cars.filter(function (c) { return c.cls === m.key; }), false), pr = paceRatio(m);
-      h += '<tr class="click" data-t="' + esc(t.key) + '"' + (t.old ? ' style="opacity:.55"' : '') + '><td><b>' + esc(t.name) + '</b>' + (t.old ? ' ' + oldChip(verOf(t.sessions)) : '') + '<span class="two">' + esc(t.course + (t.layout ? ' · layout ' + t.layout : '') + (t.known ? '' : ' · not in the sheet')) + '</span></td><td>' + esc(m.key) +
+      h += '<tr class="click" data-t="' + esc(t.key) + '"' + (t.old ? ' style="opacity:.55"' : '') + '><td><b>' + esc(t.name) + '</b>' + (t.old ? ' ' + oldChip(verOf(t.sessions)) : '') + '<span class="two">' + esc(t.course + (t.layout ? ' · layout ' + t.layout : '') + (t.known ? '' : ' · not in the sheet')) + '</span></td><td>' + esc(R.classLabel(m.key)) +
         '</td><td class="num">' + t.cars.length + '</td><td class="num">' + t.sessions.length + '</td><td class="num">' + F.count(t.laps) + '</td><td class="num purple">' + F.lap(d.best) +
         '<span class="two">' + esc(best ? best.key : '') + '</span></td><td class="num">' + F.pctOver(hotRatio(m)) + '</td><td class="num">' + F.lap(d.pace) + '<span class="two">' + (d.clean ? d.clean + ' laps' : '') +
         '</span></td><td class="num"><b>' + F.pctOver(pr) + '</b></td><td>' + (t.old ? '' : catChip(pr)) + '</td><td class="num muted">' + F.day(t.last) + '</td></tr>';
@@ -278,7 +278,7 @@
       '<th class="num">' + paceLabel() + '</th><th class="num">Race pace %</th><th class="num">Consistency</th><th class="num">Wet best</th><th class="num">Wet pace</th><th class="num">Last driven</th></tr></thead><tbody>';
     g.cars.forEach(function (c) {
       var d = c.c.dry, w = c.c.wet, pr = paceRatio(c);
-      h += '<tr class="click' + (c.key === route.c ? ' sel' : '') + '" data-c="' + esc(c.key) + '"><td><b>' + esc(c.key) + '</b>' + (c.old ? ' ' + oldChip(verOf(c.sessions)) : '') + '</td><td>' + esc(c.cls) + '</td><td class="num">' + c.sessions.length + '</td><td class="num">' + F.count(c.laps) +
+      h += '<tr class="click' + (c.key === route.c ? ' sel' : '') + '" data-c="' + esc(c.key) + '"><td><b>' + esc(c.key) + '</b>' + (c.old ? ' ' + oldChip(verOf(c.sessions)) : '') + '</td><td>' + esc(R.classLabel(c.cls)) + '</td><td class="num">' + c.sessions.length + '</td><td class="num">' + F.count(c.laps) +
         '</td><td class="num purple">' + F.lap(d.best) + '</td><td class="num">' + F.pctOver(hotRatio(c)) + '</td><td class="num green">' + F.lap(d.optimal) + '</td><td class="num muted">' + (d.best && d.optimal ? F.plusSec(d.best - d.optimal) : '--') +
         '</td><td class="num">' + F.lap(d.pace) + '<span class="two">' + (d.clean ? d.clean + ' laps' : '') + '</span></td><td class="num"><b>' + F.pctOver(pr) + '</b></td><td class="num muted">' + F.spread(d.sd) +
         '</td><td class="num blue">' + F.lap(w.best) + '</td><td class="num blue">' + F.lap(w.pace) + '</td><td class="num muted">' + F.day(c.last) + '</td></tr>';
@@ -291,7 +291,7 @@
   function detail(g, car) {
     var d = car.c.dry, w = car.c.wet, list = car.sessions.map(function (s) { return { s: s, a: M.session(s, slow) }; });
     if (selSession < 0 || selSession >= list.length) selSession = list.length - 1;
-    $('dTitle').textContent = car.key; $('dClass').innerHTML = '<span class="chip lime">' + esc(car.cls) + '</span>';
+    $('dTitle').textContent = car.key; $('dClass').innerHTML = '<span class="chip lime">' + esc(R.classLabel(car.cls)) + '</span>';
     $('dSub').textContent = car.sessions.length + ' sessions on ' + g.name + ', last on ' + F.day(car.last) + '. ' + paceLabel() + ' from ' + typesText() + '.';
     var bestS = null; list.forEach(function (x) { if (x.a.dry.best && x.a.dry.best === d.best) bestS = x.s; });
     var lastRace = list.filter(function (x) { return x.s.type === 'Race' && x.s.classBest && x.a.dry.best; }).pop();
