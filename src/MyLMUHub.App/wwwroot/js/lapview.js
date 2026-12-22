@@ -115,7 +115,7 @@
     list.forEach(function (x) {
       h += '<tr class="click' + (x.id === hash.a ? ' a' : '') + '" data-id="' + esc(x.id) + '"><td class="num">' + x.lap + '</td><td class="num' + (best && x.id === best.id ? ' purple' : '') + '">' + F.lap(x.time) + '</td>' +
         '<td class="num muted">' + (best && x.time > 0 && x.id !== best.id ? F.plusSec(x.time - best.time) : '') + '</td><td>' + (x.pit ? '<span class="chip dim">PIT</span>' : '') +
-        (!x.valid ? '<span class="chip" style="background:var(--red);color:#fff" title="the game invalidated this lap (track limits)">INV</span>' : '') +
+        (!x.valid ? '<span class="chip" style="background:var(--red);color:#fff" title="this lap does not count: the game invalidated it or gave it no time">INV</span>' : '') +
         '</td><td><span class="ab"><b class="A' + (x.id === hash.a ? ' on' : '') + '" title="look at this lap">A</b><b class="B' + (x.id === b ? ' on' : '') + '" data-b="' + esc(x.id) + '" title="compare with this lap">B</b></span></td></tr>';
     });
     $('laps').innerHTML = h + '</tbody>';
