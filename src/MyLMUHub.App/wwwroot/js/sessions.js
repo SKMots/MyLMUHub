@@ -16,14 +16,7 @@
   function clsOf(s) { return R.className(s['class']) || String(s['class'] || ''); }
   function typeOf(s) { return TYPE[s.type] || s.type; }
   function newest() { return data.sessions.reduce(function (m, s) { return !m || s.time > m.time ? s : m; }, null); }
-  // the app's recorded laps of a session: the recording whose session start is within 15 min of the result file's session time (shortcut: matched by time only,
-  // not by track name - the game's names differ between the two; good enough as one PC drives one session at a time)
-  // a recording goes to ONE session: the closest in time (two sessions 12 min apart both claimed the same laps)
-  function recOf(s) {
-    var best = null; rec.forEach(function (r) { var d = Math.abs(r.start - s.time); if (d <= 900 && (!best || d < best.d)) best = { d: d, r: r }; }); if (!best) return null;
-    var closer = data.sessions.some(function (o) { return o !== s && Math.abs(best.r.start - o.time) < best.d; });
-    return closer ? null : best.r;
-  }
+  function recOf(s) { return M.recordingOf(s, data.sessions, rec); }                    // the app's recorded laps of a session
 
   // ---------- left: the list ----------
   $('find').oninput = function () { find = this.value.trim().toLowerCase(); list(); };
