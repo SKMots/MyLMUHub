@@ -99,13 +99,12 @@
   // while the game is in a session the game line is a small menu, and while it is YOUR car the live laps button lights up next to it (live() below shows them)
   var GAME = '<details class="gm" id="gameMenu" hidden><summary id="gameText"></summary><div class="gm-pop"><button type="button" id="gameRc"><b>Race Control</b><small>the dashboard on your second screen</small></button>' +
     '<a href="live.html"><b>Strategy during the race</b><small>pit times, energy target, damage</small></a></div></details>' +
-    '<a class="live-laps" id="liveBtn" href="lapview.html#live=1" title="Every lap you finish, against your fastest" hidden>Live laps</a>';
+    '<a class="live-laps" id="liveBtn" href="sessions.html#live=1" title="Every lap you finish, against your fastest" hidden>Live laps</a>';
   function gameWire(active) {
     var m = document.getElementById('gameMenu');
     document.getElementById('gameRc').onclick = function () { m.open = false; openRaceControl(); };
     document.addEventListener('click', function (e) { if (m.open && !m.contains(e.target)) m.open = false; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.open = false; });
-    if (active === 'lapview') document.getElementById('liveBtn').onclick = function (e) { e.preventDefault(); location.hash = 'live=1'; location.reload(); };   // only the hash changes: the page starts following when it loads
   }
 
   // ---------- "?" explanations (owner 2026-11-17): a label with data-h="key" gets a small ? button; a click shows what the term means, in plain words ----------

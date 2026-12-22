@@ -4,6 +4,7 @@
 // (a click compares with that driver). A turn zooms the graphs and the map to it and says what B does differently. Only laps that also count in the game's result file are
 // "your fastest": the recorder keeps laps the game gave no time. The old page (lapview.js) stays until the owner has tested this one.
 // Also on Tracks, for Compare on the leaderboard (ctx.board, tracks.js): lap A is then your leaderboard lap, recorded here (its file) or downloaded (o:<folder>/<file>), no session.
+// Live (ctx.live, sessions.js #live=1): the session you drive now. Lap A = your latest lap unless you picked one; the turn, the tab and lap B stay when a new lap comes.
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, F = P.format, U = P.potentialMath, V = P.lapView, M = P.paceMath, H = P.hub, esc = H.esc;
@@ -21,14 +22,14 @@
   function mark(l) {
     var by = {};
     l.forEach(function (h) {
-      var w = by[h.start]; if (!w) { var o = M.ownerOf({ start: h.start, track: c.r.track }, c.sessions); w = by[h.start] = { s: o, laps: o ? M.session(o, 0.05).laps : [] }; }
+      var w = by[h.start]; if (!w) { var o = c.live && h.start === c.r.start ? c.s : M.ownerOf({ start: h.start, track: c.r.track }, c.sessions); w = by[h.start] = { s: o, laps: o ? M.session(o, 0.05).laps : [] }; }
       var q = w.laps.filter(function (x) { return M.recorded(x, [h]); })[0];
-      h.n = q ? q.n : h.lap + 1; h.wet = !!(q && q.wet);
-      h.ok = q ? !q.why || q.why === 'slow' : (!w.s || !!w.s.live) && h.valid && !h.pit;   // no result file (yet): what the recorder saw
+      var j = V.judge(h, q, w.s); h.n = q ? q.n : h.lap + 1; h.wet = j.wet; h.ok = j.ok;
     });
     return l;
   }
   function mine() { return heads.filter(function (h) { return h.start === c.r.start; }); }
+  function last() { var l = mine(); return l[l.length - 1]; }
   function best(but) { return V.best(heads, but); }
   function pickB() { return c.b === 'none' ? null : (/^o:/.test(c.b) ? other(c.b) : heads.filter(function (h) { return h.id === c.b && h !== a; })[0]) || best(a); }
   function idOf(x) { return x.folder ? 'o:' + x.folder + '/' + x.id : x.id; }
@@ -36,10 +37,11 @@
   function nameA() { return c.board ? 'Your lap' : 'Lap ' + a.n; }
   function nameB() { return b.folder ? (b.driver || 'the other driver').split(' ')[0] : 'lap ' + b.n; }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  function link(o) { return c.link(Object.assign({ lap: idOf(a), b: c.b, t: c.t }, o)); }
+  function link(o) { return c.link(Object.assign({ lap: c.live && !c.a ? '' : idOf(a), b: c.b, t: c.t }, o)); }
 
+  function keyOf() { return [c.r.track, c.r.start, idOf(a), b ? idOf(b) : '', c.t, heads.length, others.length, c.live ? c.driving + '|' + !!c.s.live + '|' + c.s.laps.length : ''].join('|'); }                                                    // the same key: nothing to draw again
   function show(el, ctx) {
-    var my = ++token, same = c && box === el && c.r.track === ctx.r.track && !!$('lpHead');
+    var my = ++token, same = c && !!c.live === !!ctx.live && box === el && c.r.track === ctx.r.track && !!$('lpHead');
     if (c && c.r.track !== ctx.r.track) { board = null; boardErr = ''; road = null; others = []; }
     box = el; c = ctx; if (!same) { shownKey = ''; el.innerHTML = '<p>Loading the lap...</p>'; }
     Promise.all([H.json('api/laps?folder=' + encodeURIComponent(c.r.track)), U.ready]).then(function (x) {
@@ -52,17 +54,21 @@
         if (!a || (/^o:/.test(c.b) && !other(c.b))) throw new Error('it is no longer on this PC. Go back and press Compare again');   // never silently another lap
         if (a.folder) { a.ok = true; a.wet = false; }                                    // the leaderboard takes valid dry laps only
         c.s = { car: a.car }; c.r.start = a.folder ? -1 : a.start;
-      } else a = V.pick(mine(), heads, c.a);
+      } else if (c.live) { a = mine().filter(function (h) { return h.id === c.a; })[0]; if (!a) { c.a = ''; a = last(); } }   // a lap you picked in the session before: follow the new one
+      else a = V.pick(mine(), heads, c.a);
       b = pickB();
       var rest = mine().filter(function (h) { return h !== a && h !== b && h.ok; }).sort(function (p, q) { return p.time - q.time; }).slice(0, 5);   // shortcut: the 5 fastest others as thin lines, more only slows the map down
       return Promise.all([lap(idOf(a)), b ? lap(idOf(b)) : null, Promise.all(rest.map(function (h) { return lap(h.id).catch(function () { return null; }); })), H.json('api/laps?road=' + encodeURIComponent(c.r.track)).catch(function () { return null; })]);
     }).then(function (x) {
       if (my !== token || !x) return;
-      var key = [c.r.track, c.r.start, idOf(a), b ? idOf(b) : '', c.t, heads.length, others.length].join('|'); if (key === shownKey) return;   // a new result file changes nothing here
+      var key = keyOf(); if (key === shownKey) return;   // a new result file changes nothing here
+      var turn = shownKey && c.t !== '' && T[+c.t] ? T[+c.t].label : '';
       A = x[0]; B = x[1]; extra = x[2].filter(Boolean); road = x[3] && x[3].l ? x[3] : null;
-      g = B ? V.gap(A, B) : null; recA = V.rec(A); T = U.turns(recA) || []; G = B ? V.turnGaps(T, g, A.step, A.length) : null;
+      g = B ? V.gap(A, B) : null; recA = V.rec(A); T = U.turns(recA) || [];
+      if (turn && !(T[+c.t] && T[+c.t].label === turn)) { c.t = String(V.sameTurn(T, turn)); history.replaceState(null, '', link({})); key = keyOf(); }
+      G = B ? V.turnGaps(T, g, A.step, A.length) : null;
       draw(); shownKey = key; team();
-    }).catch(function (e) { if (my === token) { shownKey = ''; box.innerHTML = '<h2 class="view-t"><a class="lp-back" href="' + esc(c.link({})) + '">&larr; ' + (c.board ? 'Leaderboard' : 'Session') + '</a></h2><p>Could not open this lap: ' + esc(e.message || e) + '.</p>'; } });
+    }).catch(function (e) { if (my === token) { shownKey = ''; box.innerHTML = '<h2 class="view-t"><a class="lp-back" href="' + esc(c.live ? c.home : c.link({})) + '">&larr; ' + (c.board ? 'Leaderboard' : 'Session') + '</a></h2><p>Could not open this lap: ' + esc(e.message || e) + '.</p>'; } });
   }
   function hide() { token++; c = null; shownKey = ''; }
   // team-mates' fastest laps on this track: fetched once per track, new ones appear in the menu
@@ -88,7 +94,8 @@
     var next = order[t ? order.indexOf(tk) + 1 : 0], title = !B ? (t ? turnName(t) : 'The turns')
       : t ? turnName(t) + (Math.abs(G[tk].gap) < 0.005 ? (many(T[tk]) ? ' are even' : ' is even') : (G[tk].gap > 0 ? (many(T[tk]) ? ' cost' : ' costs') + ' you ' : (many(T[tk]) ? ' win' : ' wins') + ' you ') + Math.abs(G[tk].gap).toFixed(2) + ' s')
       : w !== undefined ? turnName(T[w]) + (many(T[w]) ? ' cost' : ' costs') + ' the most, ' + G[w].gap.toFixed(2) + ' s' : 'You lose nothing in the turns against ' + nameB();
-    box.innerHTML = '<div class="view-hero" id="lpHead"><div class="view-t"><a class="lp-back" href="' + esc(c.link({})) + '">&larr; ' + (c.board ? 'Leaderboard' : 'Session') + '</a></div><div><h2 class="lp-name"><b>' + (c.board ? 'Your leaderboard lap' : 'Lap ' + a.n) + '</b> at ' + esc(c.name) + ' in the ' + esc(c.s.car) + (c.board ? '' : ', ' + esc(F.day(c.s.time))) + (a.ok ? '' : ' (does not count)') + '</h2><div class="big">' + F.lap(A.time) + '</div></div>' +
+    box.innerHTML = '<div class="view-hero" id="lpHead"><div class="view-t"><a class="lp-back" href="' + esc(c.live ? c.home : c.link({})) + '">&larr; ' + (c.board ? 'Leaderboard' : 'Session') + '</a></div><div><h2 class="lp-name">' + (c.live && c.driving ? '<span class="lp-live">Live</span>' : '') + '<b>' + (c.board ? 'Your leaderboard lap' : 'Lap ' + a.n + (c.live && a === last() ? ', your latest' : '')) + '</b> at ' + esc(c.name) + ' in the ' + esc(c.s.car) + (c.board || c.live && c.driving ? '' : ', ' + esc(F.day(c.s.time))) + (a.ok ? '' : ' (does not count)') + '</h2><div class="big">' + F.lap(A.time) + '</div></div>' +
+      (c.live && a !== last() ? '<a class="lp-now" href="' + esc(link({ lap: '' })) + '"><small>Back to your latest</small><b>Lap ' + last().n + ', ' + F.lap(last().time) + '</b></a>' : '') +
       (a.folder ? '' : '<div class="lp-menu"><button type="button" class="lp-link" data-pop="lpShare" aria-expanded="false">Share &#9662;</button><div class="lp-pop right" id="lpShare" hidden></div></div>') +
       '<div class="lp-menu"><button type="button" class="fact lp-cmp" data-pop="lpCmp" aria-expanded="false">' + (b ? 'Compared with ' + esc(b.folder ? (b.driver || 'another driver') + (b.car !== c.s.car ? ', ' + b.car : '') : nameB() + (b.start !== c.r.start ? ' of ' + F.day(b.start) : '') + (b === best(a) ? ', your fastest' + (a.ok && a.time < b.time ? ' other' : '') + ' recorded lap here' : '')) + '<b>' + F.lap(B.time) + ' <i>&#9662;</i></b>' : 'Compare with<b>Pick a lap <i>&#9662;</i></b>') + '</button><div class="lp-pop" id="lpCmp" hidden></div></div>' +
       (b ? '<div class="fact">' + (d >= 0 ? 'Slower by' : 'Faster by') + '<b>' + Math.abs(d).toFixed(3) + ' s</b></div>' : '') +
@@ -105,16 +112,16 @@
   }
   // the laps of this session as small bars; the ones the game counts but the app did not record are there too, not clickable
   function strip() {
-    var ses = M.session(c.s, 0.05), l = ses.laps.filter(function (x) { return x.t; }).map(function (x) { return { n: x.n, t: x.t, ok: !x.why, h: M.recorded(x, mine()) }; });
-    mine().forEach(function (h) { if (!l.some(function (x) { return x.h === h; })) l.push({ n: h.n, t: h.time, ok: false, h: h }); });
+    var ses = M.session(c.s, 0.05), l = ses.laps.filter(function (x) { return x.t; }).map(function (x) { var h = M.recorded(x, mine()); return { n: x.n, t: x.t, ok: c.s.live && h ? h.ok : !x.why, h: h }; });
+    mine().forEach(function (h) { if (!l.some(function (x) { return x.h === h; })) l.push({ n: h.n, t: h.time, ok: !!c.s.live && h.ok, h: h }); });
     l.sort(function (x, y) { return x.n - y.n; });
     var top = Math.min.apply(null, l.map(function (x) { return x.t; })), st = Math.min(80, 420 / l.length), gap = st > 24 ? 8 : 2, W = Math.ceil(l.length * st), every = Math.ceil(26 / st);
     return '<div class="lp-laps"><svg class="lapbars" width="' + W + '" height="76" viewBox="0 0 ' + W + ' 76">' + l.map(function (x, i) {
       var h = 14 + Math.max(0, Math.min(1, (x.t / top - 1) / 0.07)) * 40, X = (i * st).toFixed(1), m = x.h, k = m === a ? 'lvA' : m && m === b ? 'lvB' : m && x.ok ? 'faint' : 'tile2';
       var s = '<rect x="' + X + '" y="' + (56 - h).toFixed(1) + '" width="' + (st - gap).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(5, st / 4).toFixed(1) + '" style="fill:var(--' + k + ')"/>' + (i % every ? '' : '<text x="' + (i * st + (st - gap) / 2).toFixed(1) + '" y="72">' + x.n + '</text>') +
         '<title>' + esc('Lap ' + x.n + ': ' + F.lap(x.t) + (x.ok ? '' : '\nDoes not count') + (m ? '\nClick to open it' : '\nNot recorded')) + '</title>';
-      return m ? '<a href="' + esc(link({ lap: m.id, b: m === b ? '' : c.b })) + '" aria-label="Open lap ' + x.n + '">' + s + '</a>' : '<g>' + s + '</g>';
-    }).join('') + '</svg><p>Click a lap to open it. Shorter is faster, faded laps do not count or were not recorded.</p></div>';
+      return m ? '<a href="' + esc(link({ lap: c.live && m === last() ? '' : m.id, b: m === b ? '' : c.b })) + '" aria-label="Open lap ' + x.n + '">' + s + '</a>' : '<g>' + s + '</g>';
+    }).join('') + '</svg><p>' + (c.live && c.driving ? 'Your next lap appears by itself. ' : '') + 'Click a lap to open it. Shorter is faster, faded laps do not count or were not recorded.</p></div>';
   }
 
   // ---------- the graphs: each its own colour; left the name, both values at the cursor and the scale, so nothing is written over the lines ----------

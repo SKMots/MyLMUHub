@@ -105,6 +105,15 @@
     return top && top.time < f.time ? f : best(mine, f) || f;
   }
 
-  P.lapView = { best: best, pick: pick, why: why, decode: decode, at: at, gap: gap, gapAt: gapAt, rec: rec, turnGaps: turnGaps, undelta: undelta, turnDrive: turnDrive, turnFacts: turnFacts };
+  // does a recorded lap count, and was it wet: the game's result file says so (q = its lap there, s = its session); without one (yet) what the recorder saw.
+  // While you drive (s.live) the app's own lap list has no untimed laps, so a good lap after a cut would look like an out lap there
+  function judge(h, q, s) {
+    var file = s && !s.live;
+    return { ok: file ? !!q && (!q.why || q.why === 'slow') : !!h.valid && !h.pit, wet: file ? !!(q && q.wet) : h.wet > 0.02 };   // 0.02 = LapRecorder.DryMax
+  }
+  // the turns are worked out per lap, so another lap may number them differently: the place of the same turn (by name), '' = this lap does not have it
+  function sameTurn(T, name) { for (var i = 0; i < T.length; i++) if (T[i].label === name) return i; return ''; }
+
+  P.lapView = { judge: judge, sameTurn: sameTurn, best: best, pick: pick, why: why, decode: decode, at: at, gap: gap, gapAt: gapAt, rec: rec, turnGaps: turnGaps, undelta: undelta, turnDrive: turnDrive, turnFacts: turnFacts };
   if (typeof module !== 'undefined') module.exports = P.lapView;
 })(typeof window !== 'undefined' ? window : globalThis);

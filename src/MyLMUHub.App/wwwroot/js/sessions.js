@@ -1,6 +1,7 @@
 // Sessions page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7). Left: every session of yours (api/pace: result files + the one you drive now), newest
 // first, filtered by text / class / type. Right: the chosen one (#s=file|car, else the one you picked last, else the newest): best lap, result, a bar per lap
 // (a recorded one opens in the lap viewer, #...&lap=: lap.js, on the same right side), the turns where you lose the most with this car here (api/segments) and the map.
+// #live=1 (the Live laps button) = the lap viewer on the session you drive now: every lap you finish appears by itself.
 // Managing the result files moved to Settings (manage-files.js).
 (function (root) {
   'use strict';
@@ -55,7 +56,8 @@
   }
   function route(fresh) {
     if (!data) return;
-    cur = pick();
+    if (isLive()) { liveSeen = null; liveLaps(); return; }
+    $('detail').classList.remove('wait'); cur = pick();
     if (cur) try { sessionStorage.setItem('pw-ses', JSON.stringify({ key: keyOf(cur), newest: keyOf(newest()) })); } catch (e) {}
     if (cur) document.querySelector('.nav [data-page="tracks"]').href = trackLink(cur);     // Tracks in the menu opens this session's track
     list(); if (fresh) { showRow(); root.scrollTo(0, 0); }
@@ -66,7 +68,39 @@
     if (id && !recReady && H.inApp) { token++; $('detail').innerHTML = '<p>Loading the lap...</p>'; return; }
     detail();
   }
-  root.addEventListener('hashchange', function () { route(!(lapOpen && /[#&]lap=/.test(location.hash))); });   // another lap or turn: the page stays where you scrolled
+  root.addEventListener('hashchange', function () { route(!(lapOpen && /[#&](lap|live)=/.test(location.hash))); });   // another lap or turn: the page stays where you scrolled
+
+  // ---------- live laps (#live=1[&lap=&b=&t=]): the session you are in now (api/laps?live=1, asked every 4 s while the page is shown; no result file needed) ----------
+  var liveSeen = null;
+  function isLive() { return /[#&]live=1/.test(location.hash); }
+  function liveLink(o) { return '#live=1' + (o.lap ? '&lap=' + encodeURIComponent(o.lap) : '') + (o.b ? '&b=' + encodeURIComponent(o.b) : '') + (o.t || o.t === 0 ? '&t=' + o.t : ''); }
+  // its laps in api/pace: the live session, or its result file once you left the game; not there (yet) = only what the recorder says
+  function liveSession(q, driving) {
+    var s = data.sessions.filter(function (x) { return x.live && x.time >= q.start - 5; })[0] || !driving && M.ownerOf({ start: q.start, track: q.folder }, data.sessions); if (s) return s;
+    var p = q.folder.split('__').map(function (x) { return x.replace(/-/g, ' '); });
+    return { live: true, time: q.start, track: p[0], layout: '', car: p[1] || '', laps: [] };
+  }
+  function liveLaps() {
+    if (!H.inApp) { liveWait(false); return; }
+    H.json('api/laps?live=1').then(function (x) {
+      if (!isLive()) return;
+      var q = x.current, k = JSON.stringify(x); if (k === liveSeen) return; liveSeen = k; token++; lapOpen = true;
+      $('detail').classList.add('lp'); $('detail').classList.toggle('wait', !(q && q.folder)); if (!q || !q.folder) { P.lapPage.hide(); liveWait(x.driving); return; }
+      var h = new URLSearchParams(location.hash.slice(1)), s = liveSession(q, x.driving), real = data.sessions.indexOf(s) >= 0;
+      P.lapPage.show($('detail'), { live: true, driving: !!x.driving, home: real ? '#s=' + encodeURIComponent(keyOf(s)) : '#', s: s, r: { track: q.folder, start: q.start }, name: trackOf(s), sessions: data.sessions, a: h.get('lap') || '', b: h.get('b') || '', t: h.get('t') || '', link: liveLink });
+    }, function () {});
+  }
+  // before the first lap, or no session at all
+  function liveWait(driving) {
+    var my = token;
+    $('detail').classList.add('lp', 'wait'); $('detail').innerHTML = '<div><h2 class="lp-name">' + (driving ? '<span class="lp-live">Live</span>' : '') + '<b id="waitT"></b></h2>' + (driving ? '<h3>Your first lap is being recorded</h3><p>It shows here when you cross the line, next to your fastest lap on this track. After that every lap appears by itself, you do not have to click anything.</p><p>The lap out of the garage is left out.</p>' :
+      '<h3>You are not driving now</h3><p>Join a session in the game: every lap you finish shows here by itself.</p>') + '<div class="view-do"><a href="#">Your sessions</a></div></div><div class="map" id="waitMap" hidden></div>';
+    if (driving) H.json('api/state').then(function (s) {
+      var n = s && s.track && s.track.name; if (!n || my !== token || !$('waitT')) return; $('waitT').textContent = R.trackName(n, '') || n;
+      return H.json('api/tracks?name=' + encodeURIComponent(n)).then(function (t) { var o = TM.outline(t && t.paths, { W: 1000, H: 640 }); if (o && my === token && $('waitMap')) { $('waitMap').innerHTML = o; $('waitMap').hidden = false; } });
+    }).catch(function () {});
+  }
+  setInterval(function () { if (data && isLive() && H.inApp && !document.hidden) liveLaps(); }, 4000);
 
   // ---------- right: one session ----------
   function fact(k, v, tip) { return '<div class="fact"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(k) + '<b>' + v + '</b></div>'; }

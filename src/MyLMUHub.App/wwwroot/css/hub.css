@@ -416,7 +416,13 @@ h2:has(+ .sw) { display:inline-block; margin-right:16px; } .sw { vertical-align:
 .lp-key { display:flex; flex-wrap:wrap; gap:4px 24px; margin-top:8px; font-size:14px; color:var(--muted); } .lp-key i { display:inline-block; width:16px; height:4px; margin-right:8px; border-radius:2px; vertical-align:middle; } .lp-key i.thin { height:1px; background:var(--faint); }
 .lp .view-lose { padding:8px 0; font-size:16px; } .lp .view-lose b { font-size:20px; color:var(--lvB); white-space:nowrap; } .lp .view-lose small { display:block; font-size:14px; color:var(--muted); } .lp-try { margin-top:8px; font-size:14px; } .lp-try b { color:var(--text); }
 .view-hero .view-go { margin-left:auto; font-size:16px; padding:12px 24px; }
-@media (max-width:1100px) { .lp-two { grid-template-columns:1fr; } }
+/* live laps: the mark, the way back to the newest lap, the page before the first lap */
+.lp-live { display:inline-flex; align-items:center; gap:6px; margin-right:12px; padding:1px 10px; border-radius:6px; background:color-mix(in srgb, var(--green) 22%, var(--card)); color:var(--text); font-size:12px; font-weight:700; } .lp-live::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--green); }
+.lp-now { padding:6px 14px; border:1px solid var(--green); border-radius:8px; background:color-mix(in srgb, var(--green) 14%, var(--card)); font-variant-numeric:tabular-nums; } .lp-now:hover { background:color-mix(in srgb, var(--green) 28%, var(--card)); }
+.lp-now small { display:block; font-size:14px; color:var(--muted); } .lp-now b { font-size:20px; } .lp-now b::after { content:" \203A"; }
+.lp.wait { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:56px; align-items:start; padding:24px 0 0 24px; } .wait h3 { margin:8px 0 16px; font-size:32px; line-height:1.2; } .wait p { max-width:56ch; } .wait p + p { margin-top:16px; }
+.wait .map { padding:24px; background:var(--side); border-radius:12px; } .wait .map[hidden] { display:none; }
+@media (max-width:1100px) { .lp-two, .lp.wait { grid-template-columns:1fr; } }
 /* the maps on Sessions and Tracks: the same darker box */
 .view-two .map { align-self:start; margin-top:24px; padding:16px; background:var(--side); border-radius:12px; } .view-two .map:empty { display:none; }
 

@@ -242,7 +242,7 @@ public sealed class LapRecorder : IDisposable
     static string FolderPath(string folder, bool others = false) => !string.IsNullOrEmpty(folder) && folder == Path.GetFileName(folder) && folder != ".." ? Path.Combine(others ? OthersDir : Dir, folder) : null;
 
     /// <summary>/api/laps?folder=(track__car)[&amp;session=(start)]: the laps in that folder (of that session only), in time order:
-    /// [{ id (file name), start, at, lap, time, valid, pit, track, car, driver }].</summary>
+    /// [{ id (file name), start, at, lap, time, valid, pit, track, car, driver, length, wet (0..1, -1 = not known) }].</summary>
     public static object Laps(string folder, long session)
     {
         string dir = FolderPath(folder); if (dir == null || !Directory.Exists(dir)) return Array.Empty<object>();
@@ -250,7 +250,7 @@ public sealed class LapRecorder : IDisposable
         foreach (var f in Directory.EnumerateFiles(dir, "*.json.gz").OrderBy(x => x, StringComparer.Ordinal))
         {
             var h = HeadOf(f); if (h == null || (session > 0 && h.Start != session)) continue;
-            list.Add(new { id = Path.GetFileName(f), start = h.Start, at = h.At, lap = h.Lap, time = h.Time, valid = h.Valid, pit = h.Pit, track = h.Track, car = h.Car, driver = h.Driver, length = h.Length });
+            list.Add(new { id = Path.GetFileName(f), start = h.Start, at = h.At, lap = h.Lap, time = h.Time, valid = h.Valid, pit = h.Pit, track = h.Track, car = h.Car, driver = h.Driver, length = h.Length, wet = h.Wet });
         }
         return list;
     }
