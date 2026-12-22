@@ -87,11 +87,11 @@
     var why = t.old ? 'Driven on an older game version, so it does not count for your level.' : !t.ref ? 'This track is not in the lap time sheet, so there is no level here.' : 'Your level here appears after 5 laps that count in a dry race.';
     $('detail').innerHTML = '<h2 class="view-t"><b>' + esc(t.name) + '</b> in ' + (car ? 'the ' + esc(car) : esc(clsName(cls))) + ', ' + many(l.length, 'session') + ', last on ' + esc(F.day(last.time)) + (car ? ' <a href="' + esc(link(t)) + '">Show all cars</a>' : '') + '</h2><div class="view-hero">' +
       (k ? '<div class="big" style="' + col(k) + '">' + k.name + '</div>' + fact('Behind the fastest', (d.pace - t.ref.race[0]).toFixed(2) + ' s a lap', 'Your race pace against theirs') + fact('Your race pace', F.lap(d.pace), 'The average of your ' + d.clean + ' race laps that count') + fact('Your best lap', F.lap(d.best))
-         : '<div class="big" title="Your best lap">' + (best ? F.lap(best) : 'No time') + '</div>' + (d.clean >= 5 ? fact('Your race pace', F.lap(d.pace)) : '')) + quali(x.hot) + '</div>' +
+         : '<div class="big" title="Your best lap">' + (best ? F.lap(best) : 'No time') + '</div>' + (d.clean >= 5 ? fact('Your race pace', F.lap(d.pace)) : '')) + quali(x.hot) + '<a class="btn lime view-go" href="' + esc(sesLink(last)) + '">Open my last session here</a></div>' +
       (k ? '' : '<p style="margin-top:16px">' + (d.best ? 'Your best lap. ' : w.best ? 'Your best lap, in the wet. ' : '') + why + '</p>') +
       '<div class="view-cars"><div id="bars"></div><div>' + cars(t, car) + '</div></div><div id="turns"></div>' + more(t);
     again = function () { bars(l, t); }; again();
-    turns(t, car, last, mine);
+    turns(t, car, mine);
   }
 
   // seconds a lap behind the fastest per session (5+ laps that count), the last ones that fit
@@ -131,8 +131,8 @@
   $('detail').addEventListener('toggle', function (e) { if (e.target.id === 'more') moreOpen = e.target.open; }, true);
 
   // the turns that cost the most, in the car with turn times you drove here last. The live track name has no layout (shortcut: Spa and Spa ELMS share them)
-  function turns(t, car, last, my) {
-    var base = R.trackName(t.course, t.layout) || t.course, go = '<div class="view-do"><a class="btn lime" href="' + esc(sesLink(last)) + '">Open my last session here</a></div>';
+  function turns(t, car, my) {
+    var base = R.trackName(t.course, t.layout) || t.course;
     var g = segs.filter(function (s) { return (R.trackName(s.track, '') || s.track) === base && clsOf(s.cls) === cls && (car ? s.car === car : t.cars.indexOf(s.car) >= 0); }).sort(function (a, b) { return b.updated - a.updated; });
     Promise.all([U.ready].concat(g.map(function (s) { return H.json('api/segments?key=' + encodeURIComponent(s.key)); }))).then(function (x) {
       if (my !== token) return;
@@ -140,11 +140,11 @@
       if (!z) return none();
       var n = TM.name(z.zones[0]);
       $('turns').innerHTML = '<div class="view-two"><div><h3>' + esc(n.split(' · ')[0]) + (/^Turns/.test(n) ? ' cost' : ' costs') + ' you the most</h3><p>Time lost per lap against your own best, in the ' + esc(q.car) + '.</p>' +
-        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + go + '</div>' +
+        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '</div>' +
         '<div class="map">' + TM.draw(q, TM.vals(q, z, U.segments(q), 'loss'), { zones: z.zones, W: 820, H: 460, title: function (i) { return 'Segment ' + (i + 1); } }) + '</div></div>';
     }).catch(function () { if (my === token) none(); });
     function none() {
-      $('turns').innerHTML = '<div class="view-two"><div><h3>No turn by turn yet</h3><p>That needs a few dry laps here in ' + (car ? 'this car' : 'this class') + ', driven with the app open.</p>' + go + '</div><div class="map" id="plain"></div></div>';
+      $('turns').innerHTML = '<div class="view-two"><div><h3>No turn by turn yet</h3><p>That needs a few dry laps here in ' + (car ? 'this car' : 'this class') + ', driven with the app open.</p></div><div class="map" id="plain"></div></div>';
       H.json('api/tracks?name=' + encodeURIComponent(t.course)).then(function (o) { if (my === token) $('plain').innerHTML = TM.outline(o && o.paths, { W: 820, H: 460 }); }, function () {});
     }
   }

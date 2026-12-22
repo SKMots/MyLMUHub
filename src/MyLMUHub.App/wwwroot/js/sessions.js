@@ -1,13 +1,13 @@
 // Sessions page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7). Left: every session of yours (api/pace: result files + the one you drive now), newest
 // first, filtered by text / class / type. Right: the chosen one (#s=file|car, else the one you picked last, else the newest): best lap, result, a bar per lap
-// (a recorded one opens in the lap viewer), the turns where you lose the most with this car here (api/segments) and the map.
+// (a recorded one opens in the lap viewer, #...&lap=: lap.js, on the same right side), the turns where you lose the most with this car here (api/segments) and the map.
 // Managing the result files moved to Settings (manage-files.js).
 (function (root) {
   'use strict';
   if (location.hash === '#manage') { location.replace('settings.html#manage'); return; }   // the old place of Manage result files
   var P = root.MyLMUHub, F = P.format, M = P.paceMath, R = P.paceRef, U = P.potentialMath, TM = P.trackMap, H = P.hub, esc = H.esc;
   function $(id) { return document.getElementById(id); }
-  var data = null, rec = [], segs = [], cls = '', type = '', find = '', cur = null, token = 0, SLOW = 0.05;
+  var data = null, rec = [], segs = [], cls = '', type = '', find = '', cur = null, token = 0, recReady = false, lapOpen = false, SLOW = 0.05;
   var TYPE = { Practice: 'Practice', Qualify: 'Qualifying', Race: 'Race', Warmup: 'Warm-up' };
   H.header('sessions');
 
@@ -59,14 +59,20 @@
     if (cur) try { sessionStorage.setItem('pw-ses', JSON.stringify({ key: keyOf(cur), newest: keyOf(newest()) })); } catch (e) {}
     if (cur) $('toTracks').href = trackLink(cur);                                         // the switch opens this session's track
     list(); if (fresh) { showRow(); root.scrollTo(0, 0); }
+    var h = new URLSearchParams(location.hash.slice(1)), id = h.get('lap'), r = id && cur && keyOf(cur) === h.get('s') && recOf(cur);
+    lapOpen = !!r; $('detail').classList.toggle('lp', lapOpen);
+    if (r) { token++; P.lapPage.show($('detail'), { s: cur, r: r, name: trackOf(cur), sessions: data.sessions, a: id, b: h.get('b') || '', t: h.get('t') || '', link: function (o) { return lapLink(o.lap, o.b, o.t); } }); return; }
+    P.lapPage.hide();
+    if (id && !recReady && H.inApp) { token++; $('detail').innerHTML = '<p>Loading the lap...</p>'; return; }
     detail();
   }
-  root.addEventListener('hashchange', function () { route(true); });
+  root.addEventListener('hashchange', function () { route(!(lapOpen && /[#&]lap=/.test(location.hash))); });   // another lap or turn: the page stays where you scrolled
 
   // ---------- right: one session ----------
   function fact(k, v, tip) { return '<div class="fact"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(k) + '<b>' + v + '</b></div>'; }
   function trackLink(s) { return 'tracks.html#t=' + encodeURIComponent(R.trackKey(s.track, s.layout)) + '&k=' + encodeURIComponent(clsOf(s)); }
-  function lapLink(r, id) { return 'lapview.html#f=' + encodeURIComponent(r.track) + '&s=' + r.start + (id ? '&a=' + encodeURIComponent(id) : '&b=best'); }
+  // the lap viewer: a lap (its file, or best), the lap to compare with, a turn; without a lap: the session itself
+  function lapLink(id, b, t) { return '#s=' + encodeURIComponent(keyOf(cur)) + (id ? '&lap=' + encodeURIComponent(id) + (b ? '&b=' + encodeURIComponent(b) : '') + (t || t === 0 ? '&t=' + t : '') : ''); }
   function detail() {
     var s = cur, my = ++token, box = $('detail');
     if (!s) {
@@ -79,7 +85,7 @@
       '<div class="view-hero"><div class="big" title="Your best lap">' + (d.best ? F.lap(d.best) : 'No time') + '</div>' +
       (s.classPos && s.type !== 'Practice' ? fact(s.type === 'Race' ? 'Finished' : 'Qualified', 'P' + s.classPos + (s.classCars ? ' of ' + s.classCars : ''), 'In your class') : '') +
       (d.pace ? fact(wet ? 'Pace in the wet' : 'Race pace', F.lap(d.pace), 'The average of the laps that count') : '') +
-      fact('Laps that count', (a.dry.clean + a.wet.clean) + ' of ' + s.laps.length) + (both ? fact('Best in the wet', F.lap(a.wet.best)) : '') + '</div>' +
+      fact('Laps that count', (a.dry.clean + a.wet.clean) + ' of ' + s.laps.length) + (both ? fact('Best in the wet', F.lap(a.wet.best)) : '') + (r ? '<a class="btn lime view-go" href="' + esc(lapLink('best')) + '">Compare my laps</a>' : '') + '</div>' +
       '<h3 id="barsT"></h3><div id="bars"></div><div id="turns"></div>' + more(s, a, d);
     bars(s, a, d, r, null);
     if (r) H.json('api/laps?folder=' + encodeURIComponent(r.track) + '&session=' + r.start).then(function (h) { if (my === token) bars(s, a, d, r, h); }, function () {});
@@ -98,7 +104,7 @@
         (i % every ? '' : '<text x="' + (x + (step - gap) / 2).toFixed(1) + '" y="167">' + q.n + '</text>') +
         '<title>' + esc('Lap ' + q.n + ': ' + F.lap(q.t) + '\nS1 ' + F.sector(q.s[0]) + ', S2 ' + F.sector(q.s[1]) + ', S3 ' + F.sector(q.s[2]) + '\n' + (q.wet ? 'wet tyres, ' : '') + WHY[q.why] + (m ? '\nClick to open it' : '')) + '</title>';
       if (m) links++;
-      return m ? '<a href="' + esc(lapLink(r, m.id)) + '" aria-label="Open lap ' + q.n + '">' + g + '</a>' : '<g>' + g + '</g>';
+      return m ? '<a href="' + esc(lapLink(m.id)) + '" aria-label="Open lap ' + q.n + '">' + g + '</a>' : '<g>' + g + '</g>';
     }).join('') + '</svg>';
     $('barsT').innerHTML = 'Your best was lap ' + top.lap.n + '<small>shorter is faster, dark laps do not count' + (a.dry.best && a.wet.laps ? ', blue is wet' : '') + (links ? ', click a lap to open it' : '') + '</small>';
   }
@@ -121,20 +127,20 @@
   // the turns where you lose the most: your recent sessions on this track with THIS car (the segment times are kept per track + car, not per session)
   function segsHere(s) { return segs.filter(function (x) { return (R.trackName(x.track, '') || x.track) === trackOf(s) && clsOf({ 'class': x.cls }) === clsOf(s) && x.car === s.car; }); }
   function turns(s, r, wet, my) {
-    var g = segsHere(s)[0], about = '<a href="' + esc(trackLink(s)) + '">All about ' + esc(trackOf(s)) + '</a>', go = r ? '<a class="btn lime" href="' + esc(lapLink(r)) + '">Compare my laps</a>' : '';
+    var g = segsHere(s)[0], about = '<a href="' + esc(trackLink(s)) + '">All about ' + esc(trackOf(s)) + '</a>';
     Promise.all([g ? H.json('api/segments?key=' + encodeURIComponent(g.key)) : null, U.ready]).then(function (x) {
       if (my !== token) return;
-      var q = x[0], z = q && !M.wetOnly(q, data.sessions) && U.zones(q, 5); if (!z || !z.zones.length) return none(s, go, about, wet, my);
+      var q = x[0], z = q && !M.wetOnly(q, data.sessions) && U.zones(q, 5); if (!z || !z.zones.length) return none(s, r, about, wet, my);
       $('turns').innerHTML = '<div class="view-two"><div><h3>' + esc(TM.name(z.zones[0]).split(' · ')[0]) + (/^Turns/.test(TM.name(z.zones[0])) ? ' cost' : ' costs') + ' you the most</h3><p>Time lost per lap against your own best, in your last ' + (z.sessions > 1 ? z.sessions + ' sessions' : 'session') + ' here with this car.</p>' +
-        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '<div class="view-do">' + go + about + '</div></div>' +
+        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '<div class="view-do">' + about + '</div></div>' +
         '<div class="map">' + TM.draw(q, TM.vals(q, z, U.segments(q), 'loss'), { zones: z.zones, W: 820, H: 500, title: function (i) { return 'Segment ' + (i + 1); } }) + '</div></div>';
-    }).catch(function () { if (my === token) none(s, go, about, wet, my); });
+    }).catch(function () { if (my === token) none(s, r, about, wet, my); });
   }
   // no turn times: why, and a car that has them here
-  function none(s, go, about, wet, my) {
+  function none(s, r, about, wet, my) {
     var o = data.sessions.filter(function (x) { return x.car !== s.car && trackOf(x) === trackOf(s) && segsHere(x).length; }).sort(function (a, b) { return b.time - a.time; })[0];
     $('turns').innerHTML = '<div class="view-two"><div><h3>No turn by turn yet</h3><p>That needs a few ' + (wet ? 'dry ' : '') + 'laps in this car here, driven with the app open.' + (o ? ' You do have them in the ' + esc(o.car) + ', from ' + esc(F.day(o.time)) + '.' : '') + '</p>' +
-      '<div class="view-do">' + (go || (o ? '<a class="btn lime" href="#s=' + esc(encodeURIComponent(keyOf(o))) + '">Show the ' + esc(o.car) + ' here</a>' : '')) + about + '</div></div><div class="map" id="plain"></div></div>';
+      '<div class="view-do">' + (o ? '<a class="btn' + (r ? '' : ' lime') + '" href="#s=' + esc(encodeURIComponent(keyOf(o))) + '">Show the ' + esc(o.car) + ' here</a>' : '') + about + '</div></div><div class="map" id="plain"></div></div>';
     H.json('api/tracks?name=' + encodeURIComponent(s.track)).then(function (t) { if (my === token) $('plain').innerHTML = TM.outline(t && t.paths, { W: 820, H: 500 }); }, function () {});
   }
 
@@ -146,9 +152,9 @@
     });
   }
   function recLoad() {
-    if (!H.inApp) return;
+    if (!H.inApp) { recReady = true; return; }
     Promise.all([H.json('api/laps?list=1').catch(function () { return []; }), H.json('api/segments').catch(function () { return {}; })]).then(function (x) {
-      rec = Array.isArray(x[0]) ? x[0] : []; segs = x[1].list || []; if (data) route();
+      rec = Array.isArray(x[0]) ? x[0] : []; segs = x[1].list || []; recReady = true; if (data) route();
     });
   }
   var watching = false;

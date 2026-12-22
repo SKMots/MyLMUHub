@@ -378,3 +378,29 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 @media (max-width:1500px) { .view-cars { grid-template-columns:1fr; gap:0; } .view-bands { grid-template-columns:repeat(3,1fr); gap:16px 4px; } }
 @media (max-width:1500px) { .work { grid-template-columns:320px minmax(0,1fr); gap:32px; } .view { padding-right:16px; } .view-hero .big { font-size:64px; } .view-two { gap:32px; } }
 @media (max-width:1100px) { .work { grid-template-columns:1fr; } .side { position:static; height:480px; } .view-two { grid-template-columns:1fr; } .view { padding-left:8px; } }
+
+/* the lap viewer in the right side of Sessions (js/lap.js): your lap blue-green, the other one orange */
+:root { --lvA:#35C8C0; --lvB:#F2994A; } :root[data-hub-theme="light"] { --lvA:#0E7C8A; --lvB:#B45309; }
+.lp .big { color:var(--lvA); } .lp h3 { margin:24px 0 8px; } .lp h3 small a { color:var(--text); font-weight:600; } .lp h3 small a:hover { text-decoration:underline; }
+.lp-top { display:flex; align-items:baseline; gap:24px; } .lp-top .view-t { flex:1; } .view-t a.lp-back { margin:0 16px 0 0; }
+.lp-menu { position:relative; } .lp-link, .lp-cmp { background:none; border:0; padding:0; text-align:left; cursor:pointer; } .lp-link { font-weight:600; } .lp-link:hover { text-decoration:underline; }
+.view-hero .lp-cmp b { color:var(--lvB); } .lp-cmp i { font-style:normal; font-size:16px; color:var(--muted); } .lp-cmp:hover i { color:var(--text); }
+.lp-pop { position:absolute; left:0; top:calc(100% + 8px); z-index:20; width:420px; max-width:90vw; max-height:60vh; overflow-y:auto; padding:8px 0; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.4); font-size:14px; } .lp-pop.right { left:auto; right:0; } .lp-pop[hidden] { display:none; }
+.lp-pop button { display:flex; width:100%; align-items:center; justify-content:space-between; gap:16px; height:36px; padding:0 16px; border:0; background:none; text-align:left; cursor:pointer; } .lp-pop button:hover { background:var(--tile); } .lp-pop button.on { background:var(--tile2); }
+.lp-pop button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lp-pop em { font-style:normal; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; } .lp-pop small { display:block; padding:12px 16px 4px; font-size:12px; color:var(--muted); } .lp-pop p { padding:8px 16px; font-size:14px; }
+.lp-pop button:focus-visible, .lp-link:focus-visible, .lp-cmp:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.lp-laps { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; margin-top:16px; } .lp-laps .lapbars { width:auto; max-width:100%; flex:none; } .lp-laps p { font-size:14px; }
+.lp-turns { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:4px; margin-bottom:16px; } .lp-turns.many { grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); }
+.lp-turns a { padding:8px 12px; border-radius:8px; background:var(--tile); font-weight:600; min-width:0; } .lp-turns a:hover { background:var(--tile2); } .lp-turns a.on { background:var(--tile2); box-shadow:inset 0 -3px 0 var(--text); } .lp-turns.many a { padding:8px; }
+.lp-turns span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lp-turns b { display:block; font-size:18px; font-variant-numeric:tabular-nums; } .lp-turns.many b { font-size:16px; } .lp-turns .bad b { color:var(--red); } .lp-turns .good b { color:var(--green); }
+.lp-two { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:32px; }
+.lp-tr { margin:0 0 8px; } .lp-tr figcaption { display:flex; gap:16px; height:20px; font-size:14px; color:var(--muted); } .lp-tr figcaption span { flex:1; } .lp-tr figcaption b { color:var(--lvA); font-variant-numeric:tabular-nums; } .lp-tr figcaption b + b { color:var(--lvB); }
+.lp-tr svg { display:block; width:100%; background:var(--side); border-radius:8px; cursor:crosshair; touch-action:none; } .lp-tr .hot { fill:var(--red); opacity:.12; } .lp-tr .zero { stroke:var(--faint); stroke-dasharray:4 4; } .lp-tr .cur { stroke:var(--text); opacity:.7; }
+.lp-scrub { display:flex; align-items:center; gap:16px; font-size:14px; color:var(--muted); } .lp-scrub span { width:220px; flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lp-scrub input { flex:1; min-width:0; accent-color:var(--lvA); }
+.lp-map { margin-top:20px; background:var(--side); border-radius:12px; overflow:hidden; } .lp-map svg { display:block; width:100%; cursor:grab; touch-action:none; } .lp-map svg:active { cursor:grabbing; } .lp-map text { paint-order:stroke; pointer-events:none; }
+.lp-key { display:flex; flex-wrap:wrap; gap:4px 24px; margin-top:8px; font-size:14px; color:var(--muted); } .lp-key i { display:inline-block; width:16px; height:4px; margin-right:8px; border-radius:2px; vertical-align:middle; } .lp-key i.thin { height:1px; background:var(--faint); }
+.lp .view-lose { padding:8px 0; font-size:16px; } .lp .view-lose b { font-size:20px; color:var(--lvB); white-space:nowrap; }
+.view-hero .view-go { margin-left:auto; font-size:16px; padding:12px 24px; }
+@media (max-width:1100px) { .lp-two { grid-template-columns:1fr; } }
+/* the maps on Sessions and Tracks: the same darker box */
+.view-two .map { align-self:start; margin-top:24px; padding:16px; background:var(--side); border-radius:12px; } .view-two .map:empty { display:none; }

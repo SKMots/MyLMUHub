@@ -82,6 +82,17 @@
     return c.length ? c[0][1] : 'The difference is in the line, not in the pedals.';
   }
 
-  P.lapView = { why: why, decode: decode, at: at, gap: gap, gapAt: gapAt, rec: rec, turnGaps: turnGaps, undelta: undelta, turnDrive: turnDrive, turnFacts: turnFacts };
+  // which laps to open (heads: { id, time, ok = it counts, wet }). best: your fastest lap that counts, in the same weather, other than `but`.
+  // pick: the lap asked for; else your best of this session; when that is your fastest here too, the next one of this session (so there is something to learn)
+  function fastest(l) { return l.reduce(function (m, h) { return h.time > 0 && (!m || h.time < m.time) ? h : m; }, null); }
+  function best(all, but) { return fastest(all.filter(function (h) { return h.ok && h.id !== but.id && h.wet === but.wet; })); }
+  function pick(mine, all, id) {
+    var asked = mine.filter(function (h) { return h.id === id; })[0]; if (asked) return asked;
+    var f = fastest(mine.filter(function (h) { return h.ok; })), top = f && best(all, f);
+    if (!f) return fastest(mine) || mine[0];
+    return top && top.time < f.time ? f : best(mine, f) || f;
+  }
+
+  P.lapView = { best: best, pick: pick, why: why, decode: decode, at: at, gap: gap, gapAt: gapAt, rec: rec, turnGaps: turnGaps, undelta: undelta, turnDrive: turnDrive, turnFacts: turnFacts };
   if (typeof module !== 'undefined') module.exports = P.lapView;
 })(typeof window !== 'undefined' ? window : globalThis);

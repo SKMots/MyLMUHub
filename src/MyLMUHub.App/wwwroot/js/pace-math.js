@@ -101,19 +101,19 @@
 
   // the recording (api/laps?list=1: { start, track = <track>__<car> folder }) of a session. It goes to ONE session: the closest that starts within 15 min of it;
   // else (the app was started halfway) the last session before it, at most 3 h, with that car. shortcut: not by track name (the game's names differ between the two)
+  function ownerOf(r, sessions) {
+    var near = null, before = null;
+    sessions.forEach(function (o) {
+      var d = r.start - o.time;
+      if (Math.abs(d) <= 900 && (!near || Math.abs(d) < Math.abs(r.start - near.time))) near = o;
+      if (d > 0 && d <= 10800 && (!before || o.time > before.time)) before = o;
+    });
+    if (near) return near;
+    var car = before && '__' + String(before.car).replace(/[^\p{L}\p{N}_]/gu, '-');         // LapRecorder.Safe
+    return before && String(r.track).slice(-car.length) === car ? before : null;
+  }
   function recordingOf(s, sessions, recs) {
-    function owner(r) {
-      var near = null, before = null;
-      sessions.forEach(function (o) {
-        var d = r.start - o.time;
-        if (Math.abs(d) <= 900 && (!near || Math.abs(d) < Math.abs(r.start - near.time))) near = o;
-        if (d > 0 && d <= 10800 && (!before || o.time > before.time)) before = o;
-      });
-      if (near) return near;
-      var car = before && '__' + String(before.car).replace(/[^\p{L}\p{N}_]/gu, '-');         // LapRecorder.Safe
-      return before && String(r.track).slice(-car.length) === car ? before : null;
-    }
-    return recs.filter(function (r) { return owner(r) === s; }).sort(function (a, b) { return Math.abs(a.start - s.time) - Math.abs(b.start - s.time); })[0] || null;
+    return recs.filter(function (r) { return ownerOf(r, sessions) === s; }).sort(function (a, b) { return Math.abs(a.start - s.time) - Math.abs(b.start - s.time); })[0] || null;
   }
 
   // segment times (a SegmentStore record) whose best lap was driven on wet tyres: you have no dry laps in it, so the turns say nothing about your pace
@@ -121,6 +121,6 @@
     return !!rec && rec.bestLap > 0 && sessions.some(function (s) { return (s.laps || []).some(function (l) { return (l[5] & 2) && l[1] > 0 && Math.abs(l[1] - rec.bestLap) < 0.002; }); });
   }
 
-  P.paceMath = { wetOnly: wetOnly, recordingOf: recordingOf, bars: bars, recorded: recorded, median: median, mean: mean, sd: sd, classify: classify, stats: stats, session: session, combine: combine, groups: groups, weekly: weekly };
+  P.paceMath = { wetOnly: wetOnly, recordingOf: recordingOf, ownerOf: ownerOf, bars: bars, recorded: recorded, median: median, mean: mean, sd: sd, classify: classify, stats: stats, session: session, combine: combine, groups: groups, weekly: weekly };
   if (typeof module !== 'undefined') module.exports = P.paceMath;
 })(typeof window !== 'undefined' ? window : globalThis);
