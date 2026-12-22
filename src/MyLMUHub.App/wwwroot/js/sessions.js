@@ -132,10 +132,10 @@
     again = function () { bars(s, a, d, r, heads); };
     var el = $('bars'), l = d.best ? M.bars(a.laps, d.best) : [], w = el.clientWidth || 900, step = Math.min(110, w / Math.max(1, l.length)), gap = step > 24 ? 10 : 2, every = Math.ceil(30 / step), top = l.filter(function (b) { return b.lap.t === d.best; })[0], links = 0;
     if (!l.length) { $('barsT').textContent = 'No timed laps'; el.innerHTML = ''; return; }
-    el.innerHTML = '<svg class="lapbars" preserveAspectRatio="xMinYMin" height="172" viewBox="0 0 ' + w + ' 172">' + l.map(function (b, i) {
-      var q = b.lap, h = 26 + b.h * 118, x = i * step, m = r && M.recorded(q, heads);
-      var g = '<rect x="' + x.toFixed(1) + '" y="' + (148 - h).toFixed(1) + '" width="' + (step - gap).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(5, step / 4).toFixed(1) + '" style="fill:var(--' + (b === top ? 'purple' : q.why ? 'tile2' : q.wet && a.dry.best ? 'blue' : 'faint') + ')"/>' +
-        (i % every ? '' : '<text x="' + (x + (step - gap) / 2).toFixed(1) + '" y="167">' + q.n + '</text>') +
+    el.innerHTML = '<svg class="lapbars" preserveAspectRatio="xMinYMin" height="123" viewBox="0 0 ' + w + ' 123">' + l.map(function (b, i) {
+      var q = b.lap, h = 17 + b.h * 79, x = i * step, m = r && M.recorded(q, heads);
+      var g = '<rect x="' + x.toFixed(1) + '" y="' + (99 - h).toFixed(1) + '" width="' + (step - gap).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(5, step / 4).toFixed(1) + '" style="fill:var(--' + (b === top ? 'purple' : q.why ? 'tile2' : q.wet && a.dry.best ? 'blue' : 'faint') + ')"/>' +
+        (i % every ? '' : '<text x="' + (x + (step - gap) / 2).toFixed(1) + '" y="118">' + q.n + '</text>') +
         '<title>' + esc('Lap ' + q.n + ': ' + F.lap(q.t) + '\nS1 ' + F.sector(q.s[0]) + ', S2 ' + F.sector(q.s[1]) + ', S3 ' + F.sector(q.s[2]) + '\n' + (q.wet ? 'wet tyres, ' : '') + WHY[q.why] + (m ? '\nClick to open it' : '')) + '</title>';
       if (m) links++;
       return m ? '<a href="' + esc(lapLink(m.id)) + '" aria-label="Open lap ' + q.n + '">' + g + '</a>' : '<g>' + g + '</g>';

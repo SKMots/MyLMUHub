@@ -117,10 +117,10 @@
     p = p.slice(-Math.min(16, Math.max(3, Math.floor(w / 54))));
     var step = Math.min(110, w / p.length), top = Math.max.apply(null, p.map(function (q) { return q.v; }).concat(0.1));
     el.innerHTML = '<h3>' + (dif === null ? 'Your pace per session' : Math.abs(dif) < 0.1 ? 'Your race pace here is steady' : 'Your last 2 races were ' + Math.abs(dif).toFixed(1) + ' s a lap ' + (dif < 0 ? 'faster' : 'slower') + ' than the first 2') + '<small>seconds a lap behind the fastest, shorter is faster</small></h3>' +
-      '<svg class="lapbars" preserveAspectRatio="xMinYMin" height="210" viewBox="0 0 ' + w + ' 210">' + p.map(function (q, i) {
-        var h = Math.max(4, q.v / top * 150), x = i * step, mid = (x + (step - 10) / 2).toFixed(1), day = F.day(q.s.time), v = (q.v < 0 ? '−' : '+') + Math.abs(q.v).toFixed(1);
-        return '<a href="' + esc(sesLink(q.s)) + '" aria-label="' + esc('Open ' + q.s.type + ' on ' + day + ', ' + v + ' s') + '"><rect x="' + x.toFixed(1) + '" y="' + (182 - h).toFixed(1) + '" width="' + (step - 10).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" style="fill:var(--' + (q.s.type === 'Race' ? 'yellow' : q.s.type === 'Qualify' ? 'purple' : 'faint') + ')"/>' +
-          '<text class="v" x="' + mid + '" y="' + (174 - h).toFixed(1) + '">' + v + '</text><text x="' + mid + '" y="202">' + esc(day.split(',')[0]) + '</text><title>' + esc(q.s.type + ' on ' + day + ', ' + q.s.car + '\nClick to open it') + '</title></a>';
+      '<svg class="lapbars" preserveAspectRatio="xMinYMin" height="160" viewBox="0 0 ' + w + ' 160">' + p.map(function (q, i) {
+        var h = Math.max(4, q.v / top * 100), x = i * step, mid = (x + (step - 10) / 2).toFixed(1), day = F.day(q.s.time), v = (q.v < 0 ? '−' : '+') + Math.abs(q.v).toFixed(1);
+        return '<a href="' + esc(sesLink(q.s)) + '" aria-label="' + esc('Open ' + q.s.type + ' on ' + day + ', ' + v + ' s') + '"><rect x="' + x.toFixed(1) + '" y="' + (132 - h).toFixed(1) + '" width="' + (step - 10).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" style="fill:var(--' + (q.s.type === 'Race' ? 'yellow' : q.s.type === 'Qualify' ? 'purple' : 'faint') + ')"/>' +
+          '<text class="v" x="' + mid + '" y="' + (124 - h).toFixed(1) + '">' + v + '</text><text x="' + mid + '" y="152">' + esc(day.split(',')[0]) + '</text><title>' + esc(q.s.type + ' on ' + day + ', ' + q.s.car + '\nClick to open it') + '</title></a>';
       }).join('') + '</svg><p class="view-key"><b style="color:var(--yellow)">Race</b> (these make your level), <b style="color:var(--purple)">qualifying</b>, <b>practice</b>. Click a bar to open that session.</p>';
   }
 
