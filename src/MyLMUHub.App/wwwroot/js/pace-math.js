@@ -89,6 +89,16 @@
     }).sort(function (a, b) { return b.laps - a.laps; });
   }
 
-  P.paceMath = { median: median, mean: mean, sd: sd, classify: classify, stats: stats, session: session, combine: combine, groups: groups, weekly: weekly };
+  // Sessions: the lap bars. h = 0 (your best) .. 1 (7 % slower or more); a lap faster than `best` (it does not count) stays 0
+  function bars(laps, best) {
+    return laps.filter(function (l) { return l.t; }).map(function (l) { return { lap: l, h: Math.max(0, Math.min(1, (l.t / best - 1) / 0.07)) }; });
+  }
+  // the recorded lap (api/laps heads: { id, lap, time }) of a lap in the result file: the same time; with equal times the same lap number wins
+  function recorded(l, heads) {
+    var m = (heads || []).filter(function (x) { return l.t && Math.abs(x.time - l.t) < 0.01; });
+    return m.filter(function (x) { return x.lap === l.n; })[0] || m[0] || null;
+  }
+
+  P.paceMath = { bars: bars, recorded: recorded, median: median, mean: mean, sd: sd, classify: classify, stats: stats, session: session, combine: combine, groups: groups, weekly: weekly };
   if (typeof module !== 'undefined') module.exports = P.paceMath;
 })(typeof window !== 'undefined' ? window : globalThis);

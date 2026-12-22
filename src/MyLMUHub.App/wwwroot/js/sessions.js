@@ -1,208 +1,163 @@
-// Sessions page (Analyse, V4.1, owner 2026-12-14: one place for a session). The list = every session of yours (api/pace: result files + the one you drive
-// now), newest first, filtered by class / type / text; a session (#s=file|car) = its numbers, its laps (chart + table: which count for the pace and why not),
-// links to Race Pace (that track + car) and the laps the app recorded in it (api/laps?list=1, V4.0 recorder; the lap viewer is V4.2).
-// Below: "Manage result files" (was the My sessions page under Settings): hide / give to a guest / take back / restore / delete files (api/sessions).
+// Sessions page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7). Left: every session of yours (api/pace: result files + the one you drive now), newest
+// first, filtered by text / class / type. Right: the chosen one (#s=file|car, else the one you picked last, else the newest): best lap, result, a bar per lap
+// (a recorded one opens in the lap viewer), the turns where you lose the most with this car here (api/segments) and the map.
+// Managing the result files moved to Settings (manage-files.js).
 (function (root) {
   'use strict';
-  var P = root.MyLMUHub, F = P.format, M = P.paceMath, R = P.paceRef, H = P.hub, esc = H.esc;
+  if (location.hash === '#manage') { location.replace('settings.html#manage'); return; }   // the old place of Manage result files
+  var P = root.MyLMUHub, F = P.format, M = P.paceMath, R = P.paceRef, U = P.potentialMath, TM = P.trackMap, H = P.hub, esc = H.esc;
   function $(id) { return document.getElementById(id); }
-  var data = null, rec = [], cls = '', type = '', find = '', SLOW = 0.05;
-  var COL = { counted: 'var(--lime)', wet: 'var(--blue)', slow: 'var(--red)', pit: '#7E8084', dim: '#55575A' };
-  var TY = { Practice: 'P', Qualify: 'Q', Race: 'R', Warmup: 'W' };
-  var CLASS_LABEL = R.CLASS_LABEL;   // as on Race Pace
+  var data = null, rec = [], segs = [], cls = '', type = '', find = '', cur = null, token = 0, SLOW = 0.05;
+  var TYPE = { Practice: 'Practice', Qualify: 'Qualifying', Race: 'Race', Warmup: 'Warm-up' };
   H.header('sessions');
 
   function keyOf(s) { return s.file + '|' + s.car; }
   function trackOf(s) { return R.trackName(s.track, s.layout) || s.track; }
   function clsOf(s) { return R.className(s['class']) || String(s['class'] || ''); }
-  function tile(k, v, n, c) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v ' + (c || '') + '">' + v + '</div><div class="n">' + (n || '') + '</div></div>'; }
+  function typeOf(s) { return TYPE[s.type] || s.type; }
+  function newest() { return data.sessions.reduce(function (m, s) { return !m || s.time > m.time ? s : m; }, null); }
   // the app's recorded laps of a session: the recording whose session start is within 15 min of the result file's session time (shortcut: matched by time only,
   // not by track name - the game's names differ between the two; good enough as one PC drives one session at a time)
   // a recording goes to ONE session: the closest in time (two sessions 12 min apart both claimed the same laps)
   function recOf(s) {
     var best = null; rec.forEach(function (r) { var d = Math.abs(r.start - s.time); if (d <= 900 && (!best || d < best.d)) best = { d: d, r: r }; }); if (!best) return null;
-    var closer = data && data.sessions.some(function (o) { return o !== s && Math.abs(best.r.start - o.time) < best.d; });
+    var closer = data.sessions.some(function (o) { return o !== s && Math.abs(best.r.start - o.time) < best.d; });
     return closer ? null : best.r;
   }
 
-  // ---------- the list ----------
-  function seg(id, fn) {
-    $(id).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); fn(b.getAttribute('data-v')); list(); };
-  }
-  seg('segCls', function (v) { cls = v; });
-  seg('segType', function (v) { type = v; });
+  // ---------- left: the list ----------
   $('find').oninput = function () { find = this.value.trim().toLowerCase(); list(); };
-
-  function classButtons() {
+  $('selCls').onchange = function () { cls = this.value; list(); };
+  $('selType').onchange = function () { type = this.value; list(); };
+  function classes() {
     var seen = []; data.sessions.forEach(function (s) { var c = clsOf(s); if (c && seen.indexOf(c) < 0) seen.push(c); });
-    $('segCls').innerHTML = '<button data-v=""' + (cls ? '' : ' class="on"') + '>All classes</button>' + seen.map(function (c) { return '<button data-v="' + esc(c) + '"' + (c === cls ? ' class="on"' : '') + '>' + esc(CLASS_LABEL[c] || c) + '</button>'; }).join('');
-  }
-  function shown() {
-    return data.sessions.filter(function (s) {
-      return (!cls || clsOf(s) === cls) && (!type || s.type === type) && (!find || (trackOf(s) + ' ' + s.track + ' ' + s.car + ' ' + s['class'] + ' ' + R.classLabel(s['class'])).toLowerCase().indexOf(find) >= 0);
-    }).sort(function (a, b) { return b.time - a.time; });
+    if (seen.indexOf(cls) < 0) cls = '';
+    $('selCls').innerHTML = '<option value="">All classes</option>' + seen.sort().map(function (c) { return '<option value="' + esc(c) + '"' + (c === cls ? ' selected' : '') + '>' + esc(R.CLASS_LABEL[c] || c) + '</option>'; }).join('');
   }
   function list() {
     if (!data) return;
-    var l = shown(), t = $('list');
+    var l = data.sessions.filter(function (s) {
+      return (!cls || clsOf(s) === cls) && (!type || s.type === type) && (!find || (trackOf(s) + ' ' + s.track + ' ' + s.car + ' ' + s['class'] + ' ' + R.classLabel(s['class'])).toLowerCase().indexOf(find) >= 0);
+    }).sort(function (a, b) { return b.time - a.time; }), day = '', h = '';
     $('count').textContent = l.length + (l.length === data.sessions.length ? '' : ' of ' + data.sessions.length) + ' sessions';
-    if (!l.length) { t.innerHTML = '<tbody><tr><td class="empty">' + (data.sessions.length ? 'No sessions match.' : 'No sessions of yours found yet. Your driver names are set on Settings.') + '</td></tr></tbody>'; return; }
-    var h = '<thead><tr><th></th><th>When</th><th>Track</th><th>Car</th><th class="num">Laps</th><th class="num">Best</th><th class="num">Race pace</th><th class="num">Result</th><th>Recorded</th></tr></thead><tbody>';
     l.forEach(function (s) {
-      var a = M.session(s, SLOW), d = a.dry.best ? a.dry : a.wet, wet = !a.dry.best && a.wet.best, r = recOf(s);
-      h += '<tr class="click" data-k="' + esc(keyOf(s)) + '"><td><span class="ty ' + (TY[s.type] || '') + '" title="' + esc(s.type) + '">' + (TY[s.type] || esc(s.type.charAt(0))) + '</span></td>' +
-        '<td>' + F.day(s.time) + '<span class="two">' + esc(F.wallClock(s.time * 1000)) + '</span></td><td>' + esc(trackOf(s)) + '</td><td>' + esc(s.car) + '<span class="two">' + esc(R.classLabel(s['class'])) + '</span></td>' +
-        '<td class="num">' + s.laps.length + '</td><td class="num purple">' + F.lap(d.best) + '</td><td class="num">' + F.lap(d.pace) + '</td>' +
-        '<td class="num">' + (s.classPos && s.type !== 'Practice' ? 'P' + s.classPos + ' / ' + s.classCars : '--') + '</td>' +
-        '<td>' + (s.live ? '<span class="chip lime">LIVE</span> ' : '') + (wet ? '<span class="chip wet">WET</span> ' : '') + (r ? '<span class="chip" title="laps the app recorded with line and inputs">' + r.laps + ' LAPS</span>' : '<span class="faint">times only</span>') + '</td></tr>';
+      var a = M.session(s, SLOW), wet = !a.dry.best && a.wet.best, best = a.dry.best || a.wet.best, d = F.day(s.time), on = s === cur;
+      if (d !== day) { h += '<div class="side-day">' + esc(d) + '</div>'; day = d; }
+      h += '<a class="side-row' + (on ? ' on' : '') + '"' + (on ? ' aria-current="true"' : '') + ' href="#s=' + esc(encodeURIComponent(keyOf(s))) + '" title="' + esc(F.wallClock(s.time * 1000) + ' · ' + R.classLabel(s['class'])) + '"><span><b>' + esc(trackOf(s)) + '</b><small>' +
+        esc((s.live ? 'Live now, ' : '') + typeOf(s) + ', ' + s.car + (wet ? ', wet' : '')) + '</small></span><span>' + (best ? F.lap(best) : '<span class="muted">no time</span>') + '</span></a>';
     });
-    t.innerHTML = h + '</tbody>';
+    $('list').innerHTML = h || '<div class="empty">' + (data.sessions.length ? 'No sessions match.' : 'No sessions yet.') + '</div>';
   }
-  $('list').onclick = function (e) { var r = e.target.closest('tr[data-k]'); if (r) location.hash = 's=' + encodeURIComponent(r.getAttribute('data-k')); };
-
-  // ---------- one session ----------
-  $('back').onclick = function () { location.hash = ''; };
-  var openHash = null;                                                                 // scroll only when another page part opens, not when new data comes in
-  function route() {
-    var fresh = location.hash !== openHash; if (data) openHash = location.hash;
-    var h = new URLSearchParams(location.hash.slice(1)), k = h.get('s');
-    if (location.hash === '#manage') { $('manageBox').open = true; if (fresh) $('manage').scrollIntoView(); }
-    var s = k && data && data.sessions.filter(function (x) { return keyOf(x) === k; })[0];
-    $('detail').hidden = !s; $('listCard').hidden = !!s;
-    if (s) { detail(s); if (fresh) window.scrollTo(0, 0); }
-  }
-  window.addEventListener('hashchange', route);
-
-  function detail(s) {
-    var a = M.session(s, SLOW), d = a.dry, w = a.wet, r = recOf(s);
-    $('dTitle').textContent = trackOf(s) + ' · ' + s.type;
-    $('dChips').innerHTML = '<span class="chip lime">' + esc(R.classLabel(s['class'])) + '</span>' + (s.live ? ' <span class="chip lime">LIVE</span>' : '');
-    $('dSub').textContent = s.car + ' · ' + F.day(s.time) + ' ' + F.wallClock(s.time * 1000) + ' · ' + s.laps.length + ' laps' + (s.setting && s.setting !== 'Multiplayer' ? ' · offline' : '') + (s.version > 0 ? ' · game v' + s.version.toFixed(2) : '');
-    $('dTiles').innerHTML = tile('Best lap', F.lap(d.best), d.best && s.classBest ? F.pctOver(d.best / s.classBest) + ' vs class best ' + F.lap(s.classBest) : '', 'purple') +
-      tile('Optimal lap', F.lap(d.optimal), d.sectors[0] ? 'S1 ' + F.sector(d.sectors[0]) + ' · S2 ' + F.sector(d.sectors[1]) + ' · S3 ' + F.sector(d.sectors[2]) : '', 'green') +
-      tile('Race pace', F.lap(d.pace), d.clean ? d.clean + ' counted laps' : 'no counted laps') +
-      tile('Consistency', F.spread(d.sd), 'spread of the counted laps') +
-      (w.laps ? tile('Wet', F.lap(w.best), w.pace ? 'pace ' + F.lap(w.pace) + ' · ' + w.clean + ' laps' : '', 'blue') : '') +
-      tile('Result', s.classPos && s.type !== 'Practice' ? 'P' + s.classPos : '--', s.classCars ? 'of ' + s.classCars + ' in class' : '') +
-      tile('Recorded laps', r ? String(r.laps) : '--', r ? r.valid + ' valid, with line and inputs' : 'times only (from the result file)');
-    lapChart(a);
-    lapTable(a);
-    $('dActions').innerHTML = '<a class="btn" href="pace.html#t=' + esc(encodeURIComponent(R.trackKey(s.track, s.layout)) + '&c=' + encodeURIComponent(s.car)) + '">Race Pace on this track with this car</a>' +
-      (r ? '<a class="btn lime" href="lapview.html#f=' + esc(encodeURIComponent(r.track) + '&s=' + r.start) + '">Open in the lap viewer</a>' : '<button class="btn" disabled title="no recorded laps in this session">Open in the lap viewer</button>');
-    $('dRec').textContent = r ? 'The lap viewer: every recorded lap with its traces and line on the map, compared with another lap.' : 'Only sessions driven with the lap recorder (from v3.0.13.1) have recorded laps.';
+  // scroll the list (not the page) to the chosen row
+  function showRow() {
+    var box = $('list'), r = box.querySelector('.on'); if (!r) return;
+    if (r.offsetTop < box.scrollTop || r.offsetTop + r.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = r.offsetTop - box.clientHeight / 3;
   }
 
-  // the laps as bars, coloured by whether they count for the pace (and why not) - was on Race Pace
-  var WHY = { '': 'counted', slow: 'slower than the limit (incident, traffic, yellow)', pit: 'pit lap', out: 'out lap / start', invalid: 'no time' };
-  function colour(l) { return l.why === '' ? (l.wet ? COL.wet : COL.counted) : (l.why === 'slow' ? COL.slow : (l.why === 'pit' || l.why === 'out' ? COL.pit : COL.dim)); }
-  function lapChart(a) {
-    var el = $('lapChart'), ls = a.laps.filter(function (l) { return l.t; });
-    if (!ls.length) { $('lapTitle').textContent = 'Laps'; el.innerHTML = '<div class="empty">No timed laps.</div>'; return; }
-    var counted = ls.filter(function (l) { return !l.why; }).map(function (l) { return l.t; }), med = M.median(counted.length ? counted : ls.map(function (l) { return l.t; }));
-    var lo = Math.min.apply(null, ls.map(function (l) { return l.t; })), y0 = lo - Math.max(1, (med - lo) * 1.5), y1 = med * 1.08;
-    var nc = ls.filter(function (l) { return !l.why; }).length, bl = ls.reduce(function (m, l) { return l.t < m.t ? l : m; });
-    $('lapTitle').textContent = nc + ' of ' + ls.length + ' laps count, your best was lap ' + bl.n + ' (' + F.lap(bl.t) + ')';
-    H.chart(el, { h: 240, x0: ls[0].n - 0.5, x1: ls[ls.length - 1].n + 0.5, y0: y0, y1: y1, fmtY: F.lap,
-      ticksX: ls.filter(function (l, i) { return i % Math.max(1, Math.ceil(ls.length / 12)) === 0; }).map(function (l) { return [l.n, 'L' + l.n]; }),
-      marks: ls.map(function (l) {
-        return { kind: 'bar', x: l.n, y: l.t, color: colour(l), tip: '<b>Lap ' + l.n + '</b> <span class="mono">' + F.lap(l.t) + '</span>' + (l.t > y1 ? ' <span class="faint">(off the chart)</span>' : '') +
-          '<br>S1 ' + F.sector(l.s[0]) + ' · S2 ' + F.sector(l.s[1]) + ' · S3 ' + F.sector(l.s[2]) + '<br>' + (l.wet ? 'wet tyres · ' : '') + WHY[l.why] + (l.pos ? '<br>P' + l.pos + ' overall' : '') };
-      }) });
-    el.insertAdjacentHTML('beforeend', '<div class="how">How to read this: one bar per lap, a shorter bar is a faster lap. Only the counted laps make up the pace.</div><div class="legend"><span><i style="background:var(--lime)"></i>Counted</span><span><i style="background:var(--blue)"></i>Counted (wet)</span><span><i style="background:#7E8084"></i>Pit / out lap</span><span><i style="background:var(--red)"></i>Too slow (left out)</span></div>');
+  // ---------- which one: the address, else the one picked last while nothing newer was driven, else the newest ----------
+  function pick() {
+    var k = new URLSearchParams(location.hash.slice(1)).get('s'), n = newest(), by = function (key) { return key && data.sessions.filter(function (x) { return keyOf(x) === key; })[0]; };
+    if (!k && n) try { var m = JSON.parse(sessionStorage.getItem('pw-ses') || 'null'); if (m && m.newest === keyOf(n)) k = m.key; } catch (e) {}
+    return by(k) || n;
   }
-  function lapTable(a) {
-    var best = null; a.laps.forEach(function (l) { if (l.t && l.why !== 'pit' && l.why !== 'out' && (!best || l.t < best)) best = l.t; });
-    var h = '<thead><tr><th class="num">Lap</th><th class="num">Time</th><th class="num">S1</th><th class="num">S2</th><th class="num">S3</th><th class="num">Pos</th><th>Counts for the pace</th></tr></thead><tbody>';
+  function route(fresh) {
+    if (!data) return;
+    cur = pick();
+    if (cur) try { sessionStorage.setItem('pw-ses', JSON.stringify({ key: keyOf(cur), newest: keyOf(newest()) })); } catch (e) {}
+    list(); if (fresh) { showRow(); root.scrollTo(0, 0); }
+    detail();
+  }
+  root.addEventListener('hashchange', function () { route(true); });
+
+  // ---------- right: one session ----------
+  function fact(k, v, tip) { return '<div class="fact"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(k) + '<b>' + v + '</b></div>'; }
+  function paceLink(s) { return 'pace.html#t=' + encodeURIComponent(R.trackKey(s.track, s.layout)) + '&c=' + encodeURIComponent(s.car); }
+  function lapLink(r, id) { return 'lapview.html#f=' + encodeURIComponent(r.track) + '&s=' + r.start + (id ? '&a=' + encodeURIComponent(id) : '&b=best'); }
+  function detail() {
+    var s = cur, my = ++token, box = $('detail');
+    if (!s) {
+      box.innerHTML = '<h2 class="view-t"><b>' + (data.error ? 'Your sessions could not be read' : 'No sessions yet') + '</b></h2><p>' + esc(data.error || 'Drive a session, or tick the driver names you race under.') + '</p>' +
+        '<div class="view-do"><a class="btn lime" href="settings.html">Set your driver names</a></div>';
+      return;
+    }
+    var a = M.session(s, SLOW), wet = !a.dry.best && !!a.wet.best, d = wet ? a.wet : a.dry, both = a.dry.best && a.wet.best, r = recOf(s);
+    box.innerHTML = '<h2 class="view-t"><b>' + esc(trackOf(s)) + '</b> in the ' + esc(s.car) + ', ' + esc((wet ? 'wet ' : '') + typeOf(s).toLowerCase()) + ' on ' + esc(F.day(s.time) + ' (' + F.wallClock(s.time * 1000) + ')') + (s.live ? ' <span class="chip lime">LIVE</span>' : '') + '</h2>' +
+      '<div class="view-hero"><div class="big" title="Your best lap">' + (d.best ? F.lap(d.best) : 'No time') + '</div>' +
+      (s.classPos && s.type !== 'Practice' ? fact(s.type === 'Race' ? 'Finished' : 'Qualified', 'P' + s.classPos + (s.classCars ? ' of ' + s.classCars : ''), 'In your class') : '') +
+      (d.pace ? fact(wet ? 'Pace in the wet' : 'Race pace', F.lap(d.pace), 'The average of the laps that count') : '') +
+      fact('Laps that count', (a.dry.clean + a.wet.clean) + ' of ' + s.laps.length) + (both ? fact('Best in the wet', F.lap(a.wet.best)) : '') + '</div>' +
+      '<h3 id="barsT"></h3><div id="bars"></div><div id="turns"></div>' + more(s, a, d);
+    bars(s, a, d, r, null);
+    if (r) H.json('api/laps?folder=' + encodeURIComponent(r.track) + '&session=' + r.start).then(function (h) { if (my === token) bars(s, a, d, r, h); }, function () {});
+    turns(s, r, wet, my);
+  }
+
+  // one bar per lap; a recorded lap is a link to the lap viewer
+  var WHY = { '': 'counts', slow: 'slower than the limit (incident, traffic, yellow)', pit: 'pit lap', out: 'out lap / start', invalid: 'no time' }, again = null;
+  function bars(s, a, d, r, heads) {
+    again = function () { bars(s, a, d, r, heads); };
+    var el = $('bars'), l = d.best ? M.bars(a.laps, d.best) : [], w = el.clientWidth || 900, step = Math.min(110, w / Math.max(1, l.length)), gap = step > 24 ? 10 : 2, every = Math.ceil(30 / step), top = l.filter(function (b) { return b.lap.t === d.best; })[0], links = 0;
+    if (!l.length) { $('barsT').textContent = 'No timed laps'; el.innerHTML = ''; return; }
+    el.innerHTML = '<svg class="lapbars" preserveAspectRatio="xMinYMin" height="172" viewBox="0 0 ' + w + ' 172">' + l.map(function (b, i) {
+      var q = b.lap, h = 26 + b.h * 118, x = i * step, m = r && M.recorded(q, heads);
+      var g = '<rect x="' + x.toFixed(1) + '" y="' + (148 - h).toFixed(1) + '" width="' + (step - gap).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(5, step / 4).toFixed(1) + '" style="fill:var(--' + (b === top ? 'purple' : q.why ? 'tile2' : q.wet && a.dry.best ? 'blue' : 'faint') + ')"/>' +
+        (i % every ? '' : '<text x="' + (x + (step - gap) / 2).toFixed(1) + '" y="167">' + q.n + '</text>') +
+        '<title>' + esc('Lap ' + q.n + ': ' + F.lap(q.t) + '\nS1 ' + F.sector(q.s[0]) + ', S2 ' + F.sector(q.s[1]) + ', S3 ' + F.sector(q.s[2]) + '\n' + (q.wet ? 'wet tyres, ' : '') + WHY[q.why] + (m ? '\nClick to open it' : '')) + '</title>';
+      if (m) links++;
+      return m ? '<a href="' + esc(lapLink(r, m.id)) + '" aria-label="Open lap ' + q.n + '">' + g + '</a>' : '<g>' + g + '</g>';
+    }).join('') + '</svg>';
+    $('barsT').innerHTML = 'Your best was lap ' + top.lap.n + '<small>shorter is faster, dark laps do not count' + (a.dry.best && a.wet.laps ? ', blue is wet' : '') + (links ? ', click a lap to open it' : '') + '</small>';
+  }
+  var rt; root.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (again && $('bars')) again(); }, 150); });
+
+  // every lap with its sectors, folded
+  function more(s, a, d) {
+    var h = '<details id="more"' + (moreOpen ? ' open' : '') + '><summary>All lap times and sectors</summary><p style="margin-top:12px">' + (d.optimal ? 'Your best sectors together: ' + F.lap(d.optimal) + '. ' : '') + (d.sd ? 'Your laps differ by ' + F.spread(d.sd) + ' on average. ' : '') +
+      (d.best && s.classBest ? 'Best lap in your class: ' + F.lap(s.classBest) + '. ' : '') + (s.version > 0 ? 'Game version ' + s.version.toFixed(2) + '.' : '') + '</p>' +
+      '<table class="tbl"><thead><tr><th class="num">Lap</th><th class="num">Time</th><th class="num">S1</th><th class="num">S2</th><th class="num">S3</th><th class="num">Position</th><th>Counts for the pace</th></tr></thead><tbody>';
     a.laps.forEach(function (l) {
-      h += '<tr><td class="num">' + l.n + '</td><td class="num' + (l.t && l.t === best ? ' purple' : '') + '">' + F.lap(l.t) + '</td><td class="num muted">' + F.sector(l.s[0]) + '</td><td class="num muted">' + F.sector(l.s[1]) +
-        '</td><td class="num muted">' + F.sector(l.s[2]) + '</td><td class="num">' + (l.pos ? 'P' + l.pos : '--') + '</td><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:' + colour(l) + ';margin-right:6px"></i>' + esc(WHY[l.why]) + (l.wet ? ' · wet' : '') + '</td></tr>';
+      h += '<tr><td class="num">' + l.n + '</td><td class="num' + (l.t && l.t === d.best ? ' purple' : '') + '">' + F.lap(l.t) + '</td><td class="num muted">' + F.sector(l.s[0]) + '</td><td class="num muted">' + F.sector(l.s[1]) + '</td><td class="num muted">' + F.sector(l.s[2]) +
+        '</td><td class="num">' + (l.pos ? 'P' + l.pos : '--') + '</td><td>' + esc(WHY[l.why]) + (l.wet ? ', wet' : '') + '</td></tr>';
     });
-    $('lapTbl').innerHTML = h + '</tbody>';
+    return h + '</tbody></table></details>';
+  }
+  var moreOpen = false;
+  $('detail').addEventListener('toggle', function (e) { if (e.target.id === 'more') moreOpen = e.target.open; }, true);
+
+  // the turns where you lose the most: your recent sessions on this track with THIS car (the segment times are kept per track + car, not per session)
+  function segsHere(s) { return segs.filter(function (x) { return (R.trackName(x.track, '') || x.track) === trackOf(s) && clsOf({ 'class': x.cls }) === clsOf(s) && x.car === s.car; }); }
+  function turns(s, r, wet, my) {
+    var g = segsHere(s)[0], about = '<a href="' + esc(paceLink(s)) + '">All about ' + esc(trackOf(s)) + '</a>', go = r ? '<a class="btn lime" href="' + esc(lapLink(r)) + '">Compare my laps</a>' : '';
+    Promise.all([g ? H.json('api/segments?key=' + encodeURIComponent(g.key)) : null, U.ready]).then(function (x) {
+      if (my !== token) return;
+      var q = x[0], z = q && U.zones(q, 5); if (!z || !z.zones.length) return none(s, go, about, wet, my);
+      $('turns').innerHTML = '<div class="view-two"><div><h3>' + esc(TM.name(z.zones[0]).split(' · ')[0]) + (/^Turns/.test(TM.name(z.zones[0])) ? ' cost' : ' costs') + ' you the most</h3><p>Time lost per lap against your own best, in your last ' + (z.sessions > 1 ? z.sessions + ' sessions' : 'session') + ' here with this car.</p>' +
+        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '<div class="view-do">' + go + about + '</div></div>' +
+        '<div class="map">' + TM.draw(q, TM.vals(q, z, U.segments(q), 'loss'), { zones: z.zones, W: 820, H: 500, title: function (i) { return 'Segment ' + (i + 1); } }) + '</div></div>';
+    }).catch(function () { if (my === token) none(s, go, about, wet, my); });
+  }
+  // no turn times: why, and a car that has them here
+  function none(s, go, about, wet, my) {
+    var o = data.sessions.filter(function (x) { return x.car !== s.car && trackOf(x) === trackOf(s) && segsHere(x).length; }).sort(function (a, b) { return b.time - a.time; })[0];
+    $('turns').innerHTML = '<div class="view-two"><div><h3>No turn by turn yet</h3><p>That needs a few ' + (wet ? 'dry ' : '') + 'laps in this car here, driven with the app open.' + (o ? ' You do have them in the ' + esc(o.car) + ', from ' + esc(F.day(o.time)) + '.' : '') + '</p>' +
+      '<div class="view-do">' + (go || (o ? '<a class="btn lime" href="#s=' + esc(encodeURIComponent(keyOf(o))) + '">Show the ' + esc(o.car) + ' here</a>' : '')) + about + '</div></div><div class="map" id="plain"></div></div>';
+    H.json('api/tracks?name=' + encodeURIComponent(s.track)).then(function (t) { if (my === token) $('plain').innerHTML = TM.outline(t && t.paths, { W: 820, H: 500 }); }, function () {});
   }
 
   // ---------- data ----------
   function load() {
     H.loadPace(function (i) { $('count').textContent = 'Reading result files: ' + i.done + ' / ' + i.total; }, function (i) {
-      data = i; H.setWho(i.names && i.names[0]); classButtons(); list(); route();
-      if (!watching) { watching = true; H.watchPace(i.gen, function (n) { data = n; recLoad(); }); }   // new laps / files: the recorded laps too (a live session gets its laps)
+      data = i; H.setWho(i.names && i.names[0]); classes(); route(true); recLoad();
+      if (!watching) { watching = true; H.watchPace(i.gen, function (n) { data = n; classes(); route(); recLoad(); }); }   // new laps / files: the recorded laps and turn times too
     });
-    recLoad();
   }
   function recLoad() {
-    if (H.inApp) H.json('api/laps?list=1').then(function (r) { rec = Array.isArray(r) ? r : []; if (data) { classButtons(); list(); route(); } }, function () {});
+    if (!H.inApp) return;
+    Promise.all([H.json('api/laps?list=1').catch(function () { return []; }), H.json('api/segments').catch(function () { return {}; })]).then(function (x) {
+      rec = Array.isArray(x[0]) ? x[0] : []; segs = x[1].list || []; if (data) route();
+    });
   }
   var watching = false;
   document.addEventListener('pw-names', function () { setTimeout(load, 300); });
-
-  // ---------- manage result files (was the My sessions page) ----------
-  var files = null, show = '', mFind = '', ticked = {};
-  function who(f) { return f.hidden ? 'hidden' : f.owner ? 'guest' : 'mine'; }
-  function text(f) { return f.sessions.map(function (s) { return [s.track, R.trackName(s.track, s.layout) || '', s.car, s.cls, R.classLabel(s.cls), s.type].join(' '); }).join(' ') + ' ' + (f.owner || ''); }
-  function fileList() {
-    return (files ? files.files : []).filter(function (f) { return (!show || who(f) === show) && (!mFind || text(f).toLowerCase().indexOf(mFind) >= 0); });
-  }
-  function render() {
-    if (!files) return;
-    var l = fileList(), all = files.files.length;
-    $('mCount').textContent = l.length + (l.length === all ? '' : ' of ' + all) + ' result files' + (files.scanning ? ' (still reading your result files...)' : '');
-    if (!l.length) { $('tbl').innerHTML = '<tbody><tr><td class="empty">' + (all ? 'Nothing here.' : 'No result files with your laps yet.') + '</td></tr></tbody>'; sel(); return; }
-    var h = '<thead><tr><th><input type="checkbox" id="all"></th><th>Date</th><th>Track</th><th>Session</th><th>Car</th><th class="num">Laps</th><th class="num">Best</th><th>Whose</th></tr></thead><tbody>';
-    l.forEach(function (f) {
-      var s0 = f.sessions[0], laps = 0, best = null, types = [];
-      f.sessions.forEach(function (s) { laps += s.laps; if (s.best && (!best || s.best < best)) best = s.best; if (types.indexOf(s.type) < 0) types.push(s.type); });
-      var chip = f.hidden ? '<span class="chip dim">HIDDEN</span>' : f.owner ? '<span class="chip pit">' + esc(f.owner.toUpperCase()) + '</span>' : '<span class="chip lime">YOU</span>';
-      h += '<tr class="click' + (ticked[f.file] ? ' sel' : '') + '" data-f="' + esc(f.file) + '"><td><input type="checkbox"' + (ticked[f.file] ? ' checked' : '') + '></td><td>' + esc(F.wallClock(f.time * 1000)) +
-        '<span class="two">' + esc(F.day(f.time)) + '</span></td><td>' + esc(R.trackName(s0.track, s0.layout) || s0.track) + '</td><td>' + esc(types.join(' + ')) + '</td><td>' + esc(s0.car) +
-        '<span class="two">' + esc(R.classLabel(s0.cls)) + '</span></td><td class="num">' + laps + '</td><td class="num">' + F.lap(best) + '</td><td>' + chip + '</td></tr>';
-    });
-    $('tbl').innerHTML = h + '</tbody>';
-    $('all').checked = l.every(function (f) { return ticked[f.file]; });
-    $('all').onclick = function (e) { e.stopPropagation(); var on = this.checked; l.forEach(function (f) { if (on) ticked[f.file] = 1; else delete ticked[f.file]; }); render(); };
-    sel();
-  }
-  $('tbl').onclick = function (e) {
-    var r = e.target.closest('tr[data-f]'); if (!r) return;
-    var f = r.getAttribute('data-f'); if (ticked[f]) delete ticked[f]; else ticked[f] = 1; render();
-  };
-  function picked() { return Object.keys(ticked).filter(function (f) { return files && files.files.some(function (x) { return x.file === f; }); }); }
-  function sel() {
-    var p = picked(), fs = files ? files.files.filter(function (f) { return ticked[f.file]; }) : [];
-    $('selInfo').textContent = p.length ? p.length + ' ticked' : 'Nothing ticked';
-    $('bHide').disabled = !fs.some(function (f) { return !f.hidden; }); $('bRestore').disabled = !fs.some(function (f) { return f.hidden; });
-    $('bGuest').disabled = !p.length; $('bMine').disabled = !fs.some(function (f) { return f.owner; }); $('bDelete').disabled = !p.length;
-    var here = H.inApp && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    if (!here) ['bHide', 'bRestore', 'bGuest', 'bMine', 'bDelete'].forEach(function (b) { $(b).disabled = true; });
-  }
-  function act(what, name) {
-    var fs = picked(); if (!fs.length) return;
-    $('msg').textContent = 'Working...';
-    fetch('api/sessions', { method: 'POST', body: JSON.stringify({ do: what, files: fs, name: name || null }) }).then(function (r) { return r.json(); }).then(function (r) {
-      $('msg').textContent = r.changed + ' result file' + (r.changed === 1 ? '' : 's') + ' changed'; ticked = {}; setTimeout(loadFiles, what === 'delete' ? 1500 : 0);
-    }, function () { $('msg').textContent = 'That did not work'; });
-  }
-  $('bHide').onclick = function () { act('hide'); };
-  $('bRestore').onclick = function () { act('restore'); };
-  $('bMine').onclick = function () { act('mine'); };
-  $('bGuest').onclick = function () {
-    var g = (files.guests || []);
-    MyLMUHub.dialog.prompt('Give the ticked sessions to which guest?' + (g.length ? '\n\nYour guests: ' + g.join(', ') : '') + '\n\nHe sees them when guest mode is on with his name; they are no longer in your data.', g[0] || '', { title: 'Give to a guest', ok: 'Give' }).then(function (n) { if (n && n.trim()) act('guest', n.trim()); });
-  };
-  $('bDelete').onclick = function () {
-    var n = picked().length;
-    MyLMUHub.dialog.confirm('They go to the Windows Recycle Bin (you can still get them back from there) and leave your data and any guest\'s.', { title: 'Delete ' + n + ' result file' + (n === 1 ? '' : 's') + '?', ok: 'Delete', danger: true }).then(function (y) { if (y) act('delete'); });
-  };
-  $('segShow').onclick = function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); show = b.getAttribute('data-v'); render();
-  };
-  $('mFind').oninput = function () { mFind = this.value.trim().toLowerCase(); render(); };
-  // read only when the box is opened (most visits are for the list above)
-  function loadFiles() {
-    if (!H.inApp) { $('tbl').innerHTML = '<tbody><tr><td class="empty">Open this page in the app.</td></tr></tbody>'; return; }
-    H.json('api/sessions').then(function (d) { files = d; render(); if (d.scanning) setTimeout(loadFiles, 1500); }, function () { $('tbl').innerHTML = '<tbody><tr><td class="empty">Could not read your sessions.</td></tr></tbody>'; });
-  }
-  $('manageBox').addEventListener('toggle', function () { if (this.open && !files) loadFiles(); });
-  document.addEventListener('pw-names', function () { if (files) setTimeout(loadFiles, 300); });
-
-  load(); route();
+  load();
 })(window);

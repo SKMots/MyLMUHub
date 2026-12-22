@@ -417,5 +417,5 @@
     }).join('') + '</svg>';
   }
 
-  P.trackMap = { draw: drawMap, where: where, mount: mount, outline: outline, vals: layerVals };
+  P.trackMap = { draw: drawMap, where: where, name: nameOf, mount: mount, outline: outline, vals: layerVals };
 })(window);

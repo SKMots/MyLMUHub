@@ -6,6 +6,7 @@
   --bg:#1B2130; --card:#232A3A; --tile:#2D3548; --tile2:#3A4560; --line:#364056; --text:#EDF1F7; --muted:#A6B0C3; --faint:#8D98AE;
   --accent:#FF9F43; --accent-hover:#FFB067; --accent-text:#FFB366; --accent-tint:#3B3027; --on-accent:#1A0E00;
   --lime:var(--accent); --lime-ink:var(--on-accent); --lime-dim:var(--accent-tint);
+  --side:#161B28;
   --purple:#B794FF; --green:#3FCB8B; --red:#F67F7F; --yellow:#F2B84B; --blue:#5AA9FF; --cyan:#35D0E3;
   /* Race Pace levels (the sheet's colours): --cat0..5 = Alien .. Offline, --col0..7 = the 100 % .. 107 % columns; --cat-ink = text on a filled one */
   --cat0:#FFFFFF; --cat1:#8AB4F8; --cat2:#93D07E; --cat3:#FFD966; --cat4:#EA8A8A; --cat5:#D7705C; --cat-ink:#111111;
@@ -220,6 +221,7 @@ tr.click:hover td { background:var(--tile); }
   --accent:#B85400; --accent-hover:#A04A00; --accent-text:#A34800; --accent-tint:#FFEBD6; --on-accent:#FFFFFF;
   --cat0:#1F2A44; --cat1:#1D5FD0; --cat2:#1F7A3A; --cat3:#8A6100; --cat4:#C0392B; --cat5:#8B2E1F; --cat-ink:#FFFFFF;
   --col0:#1F2A44; --col1:#1D5FD0; --col2:#0E7C8A; --col3:#1F7A3A; --col4:#8A6100; --col5:#B45309; --col6:#C0392B; --col7:#8B2E1F;
+  --side:#E4E9F1;
   --purple:#6D3FD0; --green:#167A4C; --red:#C53030; --yellow:#E2A800; --blue:#1F6FD1; --cyan:#0E8FA8; color-scheme:light; }
 [data-hub-theme="light"] .card, [data-hub-theme="light"] .hdr { box-shadow:0 1px 3px rgba(20,30,40,.06); }
 [data-hub-theme="light"] .pop { box-shadow:0 14px 40px rgba(20,30,40,.18); }
@@ -341,3 +343,24 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .lb-row > .btn.quiet { padding:2px 8px; font-size:11px; opacity:.7; } .lb-row:hover > .btn.quiet { opacity:1; }
 #lbOn select { background:var(--tile); color:var(--text); border:1px solid var(--line, transparent); border-radius:8px; padding:4px 8px; max-width:100%; }
 #lbSrcBar[hidden], #lbOn[hidden] { display:none; }
+/* the Analyse workspace (owner 2026-12-22, DESIGN.md section 7, direction B): a list on the left, the chosen one on the right, no cards. Used by Sessions; Tracks follows */
+.work { display:grid; grid-template-columns:400px minmax(0,1fr); gap:56px; align-items:start; margin-top:14px; }
+.side { position:sticky; top:124px; height:calc(100vh - 140px); display:flex; flex-direction:column; background:var(--side); border-radius:12px; overflow:hidden; }
+.side-top { padding:16px 16px 8px; } .side-top .input { width:100%; min-width:0; } .side-pick { display:flex; gap:8px; margin-top:8px; } .side-pick .sel { flex:1; min-width:0; }
+.side-list { flex:1; overflow-y:auto; padding-bottom:8px; position:relative; } .side-foot { padding:8px 24px; font-size:12px; color:var(--muted); }
+.side-day { padding:12px 24px 4px; font-size:12px; color:var(--muted); }
+.side-row { display:flex; align-items:center; gap:16px; height:42px; padding:0 24px; } .side-row:hover { background:var(--tile); } .side-row.on { background:var(--tile2); }
+.side-row:focus-visible, .view a:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.side-row > span:first-child { flex:1; min-width:0; } .side-row b, .side-row small { display:block; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.side-row small { font-size:12px; color:var(--muted); } .side-row > span:last-child { font-variant-numeric:tabular-nums; }
+.view { padding:8px 40px 32px 0; min-width:0; } .view-t { font-size:20px; color:var(--muted); margin:0 0 8px; font-weight:400; } .view-t b { color:var(--text); }
+.view-hero { display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px 56px; font-variant-numeric:tabular-nums; } .view-hero .big { font-size:84px; font-weight:700; line-height:1; letter-spacing:-2px; }
+.view-hero .fact { font-size:14px; color:var(--muted); } .view-hero .fact b { display:block; font-size:28px; line-height:1.25; color:var(--text); }
+.view h3 { font-size:20px; margin:32px 0 12px; } .view h3 small { font-size:14px; font-weight:400; color:var(--muted); margin-left:8px; }
+.view-two { display:grid; grid-template-columns:minmax(320px,2fr) minmax(0,3fr); gap:56px; } .view-two .map { padding-top:24px; max-width:860px; }
+.view-lose { display:flex; justify-content:space-between; gap:16px; align-items:baseline; padding:12px 0; font-size:18px; } .view-lose b { font-size:22px; color:var(--red); font-variant-numeric:tabular-nums; }
+.view-do { display:flex; flex-wrap:wrap; align-items:center; gap:24px; margin-top:24px; } .view-do .btn { font-size:16px; padding:12px 24px; } .view-do a:not(.btn) { font-weight:600; } .view-do a:not(.btn):hover { text-decoration:underline; }
+.view p { font-size:16px; line-height:1.5; color:var(--muted); margin:0; } .view details { margin-top:32px; } .view details > summary { font-weight:600; } .view details .tbl { max-width:900px; margin-top:12px; }
+.lapbars { display:block; width:100%; } .lapbars a:hover rect { stroke:var(--text); stroke-width:2; } .lapbars text { fill:var(--muted); font-size:12px; text-anchor:middle; }
+@media (max-width:1500px) { .work { grid-template-columns:320px minmax(0,1fr); gap:32px; } .view { padding-right:16px; } .view-hero .big { font-size:64px; } .view-two { gap:32px; } }
+@media (max-width:1100px) { .work { grid-template-columns:1fr; } .side { position:static; height:380px; } .view-two { grid-template-columns:1fr; } .view { padding-left:8px; } }

@@ -85,7 +85,7 @@
   var GROUPS = [
     { id: 'drive', label: 'Drive', sub: 'Race Control', pages: [['rc', 'racecontrol.html', 'Race Control', 'The dashboard for your second screen: open it, views, theme, spectate, hotkeys']] },
     { id: 'analyse', label: 'Analyse', sub: 'Sessions, pace, laps', pages: [
-      ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: open one for its laps (V4: and the laps the app recorded); hide, give to a guest or delete result files'],
+      ['sessions', 'sessions.html', 'Sessions', 'Every session you drove: pick one for its laps and where you lost time'],
       ['pace', 'pace.html', 'Race Pace', 'Your race pace and best lap on every track and car, and your level against the alien times'],
       ['potential', 'potential.html', 'Improve', 'What to work on next: the tracks and turns where you lose the most'],
       ['lapview', 'lapview.html', 'Lap viewer', 'The laps the app recorded: speed, throttle, brake and line, turn by turn, against another lap']] },

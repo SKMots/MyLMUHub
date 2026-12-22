@@ -6,77 +6,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="css/hub.css">
 <script>try { var t = localStorage.getItem('pw-hub-theme'); if (t) document.documentElement.setAttribute('data-hub-theme', t); } catch (e) {}</script>
-<style>
-  .ty { display:inline-block; min-width:22px; text-align:center; font-weight:800; font-size:11px; padding:2px 6px; border-radius:5px; background:transparent; color:var(--text); box-shadow:inset 0 0 0 1px var(--faint); }   /* P = outlined */
-  .ty.R { background:var(--accent); color:var(--on-accent); box-shadow:none; } .ty.Q { background:var(--purple); color:var(--bg); box-shadow:none; }
-  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
-  details.manage > summary { cursor:pointer; list-style:none; } details.manage > summary::-webkit-details-marker { display:none; }
-  details.manage > summary h2 { display:inline; } details.manage > summary::after { content:' \25BE'; color:var(--faint); }
-</style>
 </head>
 <body>
 <div class="wrap">
   <header id="hdr"></header>
 
-  <!-- the list: every session of yours (result files + the one you drive now), newest first -->
-  <section class="card" style="margin-top:14px" id="listCard">
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-      <div><div class="clabel">Your sessions</div><h2>Every race, qualifying and practice</h2></div><span class="faint" id="count">Reading your result files...</span>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px">
-      <span class="seg" id="segCls"></span>
-      <span class="seg" id="segType"><button data-v="" class="on">All</button><button data-v="Practice">Practice</button><button data-v="Qualify">Qualifying</button><button data-v="Race">Race</button></span>
-      <input class="input" id="find" placeholder="Find a track or car" style="min-width:220px">
-    </div>
-    <div class="scroll" style="margin-top:14px;max-height:640px"><table class="tbl" id="list" data-load style="--ph:420px"></table></div>
-  </section>
-
-  <!-- one session (#s=file|car) -->
-  <section class="card" id="detail" style="margin-top:14px" hidden>
-    <div class="back" id="back">&larr; All sessions</div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:6px">
-      <h2 id="dTitle">-</h2><span id="dChips"></span>
-    </div>
-    <div class="sub" id="dSub"></div>
-    <div class="actions" id="dActions"></div>
-    <div class="faint" id="dRec" style="margin:4px 0 10px"></div>
-    <div class="tiles" id="dTiles"></div>
-    <div class="clabel" style="margin-top:16px">Laps</div>
-    <h2 id="lapTitle">Laps</h2>
-    <div id="lapChart" style="margin-top:8px"></div>
-    <div class="scroll" style="margin-top:14px;max-height:520px"><table class="tbl" id="lapTbl"></table></div>
-  </section>
-
-  <!-- the result files themselves (was "My sessions" under Settings): hide, give to a guest, take back, restore, delete -->
-  <section class="card" style="margin-top:14px" id="manage">
-    <details class="manage" id="manageBox">
-      <summary><h2>Manage result files</h2> <span class="faint">hide, give to a guest, delete</span></summary>
-      <div class="sub" style="margin-top:10px">Every result file with laps under your driver names. Someone else drove on your rig without guest mode? Tick those sessions and hide them
-        from your data, give them to a guest (he sees them in guest mode) or delete them (the file goes to the Recycle Bin). Race Pace, Improve, Home and the best lap ever follow straight away.</div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
-        <span class="seg" id="segShow"><button data-v="" class="on">All</button><button data-v="mine">Mine</button><button data-v="hidden">Hidden</button><button data-v="guest">Guests</button></span>
-        <input class="input" id="mFind" placeholder="Search track, car, guest" style="min-width:220px">
-        <span class="faint" id="mCount"></span>
+  <div class="work">
+    <!-- left: every session of yours (result files + the one you drive now), newest first -->
+    <aside class="side">
+      <div class="side-top">
+        <input class="input" id="find" type="search" placeholder="Find a track or car" aria-label="Find a track or car">
+        <div class="side-pick"><select class="sel" id="selCls" aria-label="Class"></select>
+          <select class="sel" id="selType" aria-label="Kind of session"><option value="">All sessions</option><option value="Practice">Practice</option><option value="Qualify">Qualifying</option><option value="Race">Race</option></select></div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px">
-        <span class="muted" id="selInfo">Nothing ticked</span>
-        <button class="btn" id="bHide" disabled>Hide from my data</button>
-        <button class="btn" id="bRestore" disabled>Restore</button>
-        <button class="btn" id="bGuest" disabled>Give to a guest</button>
-        <button class="btn" id="bMine" disabled>Back to me</button>
-        <button class="btn" id="bDelete" disabled>Delete</button>
-        <span class="faint" id="msg"></span>
-      </div>
-      <div class="scroll" style="margin-top:14px"><table class="tbl" id="tbl"></table></div>
-    </details>
-  </section>
+      <nav class="side-list" id="list" aria-label="Your sessions"></nav>
+      <div class="side-foot" id="count">Reading your result files...</div>
+    </aside>
+
+    <!-- right: the chosen one (#s=file|car; without it the one you drove last) -->
+    <main class="view" id="detail"></main>
+  </div>
 </div>
-<div class="tip" id="tip"></div>
 <script src="js/format.js"></script>
 <script src="js/pace-math.js"></script>
 <script src="js/pace-ref.js"></script>
+<script src="js/potential-math.js"></script>
+<script src="js/lapview-math.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/hub.js"></script>
+<script src="js/trackmap.js"></script>
 <script src="js/sessions.js"></script>
 </body>
 </html>

@@ -12,6 +12,8 @@
   .namelist label:hover { background:var(--tile); } .namelist small { margin-left:auto; color:var(--faint); }
   .row { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
   .state { font-weight:700; } .state.ok { color:var(--green); } .state.bad { color:var(--red); }
+  details.manage > summary { cursor:pointer; list-style:none; } details.manage > summary::-webkit-details-marker { display:none; }
+  details.manage > summary h2 { display:inline; } details.manage > summary::after { content:' \25BE'; color:var(--faint); }
 </style>
 </head>
 <body>
@@ -32,8 +34,8 @@
       <div class="namelist" id="nameList"><span class="faint">Loading...</span></div>
       <label class="field" style="margin-top:12px">Add a name (exactly as in the game)<input class="input" id="addName" placeholder="e.g. Alex D#1234"></label>
       <label class="field" style="margin-top:10px">Results folder (empty = found through Steam)<input class="input" id="folder"></label>
-      <div class="row" style="margin-top:12px;justify-content:space-between"><a class="btn" href="sessions.html#manage">Manage result files</a><button class="btn lime" id="saveNames">Save</button></div>
-      <div class="faint" style="margin-top:6px">Hide or delete sessions someone else drove on your account: on Analyse &gt; Sessions.</div>
+      <div class="row" style="margin-top:12px;justify-content:space-between"><a class="btn" href="#manage">Manage result files</a><button class="btn lime" id="saveNames">Save</button></div>
+      <div class="faint" style="margin-top:6px">Hide or delete sessions someone else drove on your account: at the bottom of this page.</div>
     </section>
 
     <!-- Online (B3): Discord login, your name, sharing, your devices -->
@@ -94,10 +96,36 @@
       <div class="faint" style="margin-top:8px">In the tray (the icons next to the clock) the app keeps reading the game, sharing your live data with your team and listening to your hotkeys. Click its icon to open it again; right-click it to quit.</div>
     </section>
   </div>
+
+  <!-- the result files themselves (was on Sessions): hide, give to a guest, take back, restore, delete -->
+  <section class="card" style="margin-top:14px;scroll-margin-top:120px" id="manage">
+    <details class="manage" id="manageBox">
+      <summary><h2>Manage result files</h2> <span class="faint">hide, give to a guest, delete</span></summary>
+      <div class="sub" style="margin-top:10px">Every result file with laps under your driver names. Someone else drove on your rig without guest mode? Tick those sessions and hide them
+        from your data, give them to a guest (he sees them in guest mode) or delete them (the file goes to the Recycle Bin). Race Pace, Improve, Home and the best lap ever follow straight away.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="seg" id="segShow"><button data-v="" class="on">All</button><button data-v="mine">Mine</button><button data-v="hidden">Hidden</button><button data-v="guest">Guests</button></span>
+        <input class="input" id="mFind" placeholder="Search track, car, guest" style="min-width:220px">
+        <span class="faint" id="mCount"></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px">
+        <span class="muted" id="selInfo">Nothing ticked</span>
+        <button class="btn" id="bHide" disabled>Hide from my data</button>
+        <button class="btn" id="bRestore" disabled>Restore</button>
+        <button class="btn" id="bGuest" disabled>Give to a guest</button>
+        <button class="btn" id="bMine" disabled>Back to me</button>
+        <button class="btn" id="bDelete" disabled>Delete</button>
+        <span class="faint" id="msg"></span>
+      </div>
+      <div class="scroll" style="margin-top:14px"><table class="tbl" id="tbl"></table></div>
+    </details>
+  </section>
 </div>
 <script src="js/format.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/hub.js"></script>
+<script src="js/pace-ref.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/manage-files.js"></script>
 </body>
 </html>
