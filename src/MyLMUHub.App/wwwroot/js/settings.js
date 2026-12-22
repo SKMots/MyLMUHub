@@ -30,7 +30,7 @@
     var list = [].slice.call(document.querySelectorAll('#nameList input:checked')).map(function (x) { return x.value; }), add = $('addName').value.trim();
     if (add) list.push(add);
     var folder = $('folder').value.trim();
-    fetch('api/pace', { method: 'PUT', body: JSON.stringify({ names: list, folder: paceInfo && folder === (paceInfo.folder || '') ? null : folder }) })
+    fetch('api/pace', { method: 'PUT', body: JSON.stringify({ names: list, folder: paceInfo && folder === (paceInfo.folder || '') ? null : folder }) }).then(H.ok)
       .then(function () { $('addName').value = ''; info('Saved.'); H.setWho(list[0]); document.dispatchEvent(new CustomEvent('pw-names')); loadNames(); }, function () { info('Not saved.', true); });
   };
 

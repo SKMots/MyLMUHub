@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net.Http;
+using MyLMUHub.Core;
 
 namespace MyLMUHub.App;
 
@@ -30,7 +31,7 @@ public sealed class ReferenceTimes
                     string csv = await http.GetStringAsync(Url);
                     if (csv.Contains("LMGT3") && csv.Contains("Track"))                   // looks like the sheet (not an error page)
                     {
-                        Directory.CreateDirectory(Path.GetDirectoryName(CachePath)); await File.WriteAllTextAsync(CachePath, csv);
+                        SafeFile.WriteAllText(CachePath, csv);
                         return new { csv, source = "online", date = DateTime.UtcNow, link = SheetLink };
                     }
                 }

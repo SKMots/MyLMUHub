@@ -115,15 +115,14 @@ public sealed class PaceService
     void Remember(PaceSession s)
     {
         if (s == null || !s.Laps.Any(l => l[7] != null || l[8] != null)) return;
-        recorded ??= LoadRecorded();
+        try { recorded ??= LoadRecorded(); } catch (Exception) { return; }                      // the file is in use: not saved over, the next lap tries again
         recorded.RemoveAll(r => r.Time == s.Time && r.Veh == s.Veh && r.Track == s.Track);
         recorded.Add(s); while (recorded.Count > 60) recorded.RemoveAt(0);
-        try { Directory.CreateDirectory(Path.GetDirectoryName(RecordedPath)); File.WriteAllText(RecordedPath, JsonSerializer.Serialize(recorded, Opt)); } catch (Exception) { }
+        try { SafeFile.WriteAllText(RecordedPath, JsonSerializer.Serialize(recorded, Opt)); } catch (Exception) { }
     }
     List<PaceSession> LoadRecorded()
     {
-        try { if (File.Exists(RecordedPath)) return JsonSerializer.Deserialize<List<PaceSession>>(File.ReadAllText(RecordedPath), Opt) ?? new(); } catch (Exception) { }
-        return new();
+        return SafeFile.Read(RecordedPath, t => JsonSerializer.Deserialize<List<PaceSession>>(t, Opt)) ?? new();
     }
     /// <summary>A session from a result file: the VE / wear the app recorded live go into its laps that have none (matched by lap time).</summary>
     internal static void Fill(PaceSession file, IEnumerable<PaceSession> rec)
@@ -326,7 +325,7 @@ public sealed class PaceService
             else todo.Add((name, key, f));
         }
         total = todo.Count; done = 0;
-        List<PaceSession> rec; lock (gate) rec = (recorded ??= LoadRecorded()).ToList();
+        List<PaceSession> rec; lock (gate) { try { rec = (recorded ??= LoadRecorded()).ToList(); } catch (Exception) { rec = new(); } }
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, Entry>();
         Parallel.ForEach(todo, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, t =>
         {
@@ -424,6 +423,6 @@ public sealed class PaceService
 
     void SaveCache()
     {
-        try { Directory.CreateDirectory(Path.GetDirectoryName(CachePath)); File.WriteAllText(CachePath, JsonSerializer.Serialize(cache, Opt)); } catch (Exception) { }
+        try { SafeFile.WriteAllText(CachePath, JsonSerializer.Serialize(cache, Opt)); } catch (Exception) { }
     }
 }

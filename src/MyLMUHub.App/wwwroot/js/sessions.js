@@ -62,12 +62,14 @@
 
   // ---------- one session ----------
   $('back').onclick = function () { location.hash = ''; };
+  var openHash = null;                                                                 // scroll only when another page part opens, not when new data comes in
   function route() {
+    var fresh = location.hash !== openHash; if (data) openHash = location.hash;
     var h = new URLSearchParams(location.hash.slice(1)), k = h.get('s');
-    if (location.hash === '#manage') { $('manageBox').open = true; $('manage').scrollIntoView(); }
+    if (location.hash === '#manage') { $('manageBox').open = true; if (fresh) $('manage').scrollIntoView(); }
     var s = k && data && data.sessions.filter(function (x) { return keyOf(x) === k; })[0];
     $('detail').hidden = !s; $('listCard').hidden = !!s;
-    if (s) { detail(s); window.scrollTo(0, 0); }
+    if (s) { detail(s); if (fresh) window.scrollTo(0, 0); }
   }
   window.addEventListener('hashchange', route);
 

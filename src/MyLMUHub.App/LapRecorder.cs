@@ -123,7 +123,8 @@ public sealed class LapRecorder : IDisposable
                            str = LapTracer.Delta(l.Str), gear = LapTracer.Delta(l.Gear), rpm = LapTracer.Delta(l.Rpm), lat = LapTracer.Delta(l.Lat), edge = LapTracer.Delta(l.Edge) },
             };
             string f = Path.Combine(dir, sessStart + "-" + now + (l.Valid ? "" : "-x") + ".json.gz");   // the name says the session (its start) and whether the lap was valid: listing needs no unzip
-            using (var fs = File.Create(f)) using (var gz = new GZipStream(fs, CompressionLevel.Optimal)) JsonSerializer.Serialize(gz, o, Opt);
+            using var ms = new MemoryStream(); using (var gz = new GZipStream(ms, CompressionLevel.Optimal, true)) JsonSerializer.Serialize(gz, o, Opt);
+            SafeFile.WriteAllBytes(f, ms.ToArray());
             Saved++; curFolder = Path.GetFileName(dir); curLaps++; LastWet = wetMax; wetMax = WetNow;
             LastLap = new { track, car, lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, wet = Math.Round(LastWet, 3), points = l.Count, kb = Math.Round(new FileInfo(f).Length / 1024.0, 1) };
         }
@@ -299,7 +300,7 @@ public sealed class LapRecorder : IDisposable
         if (old == null && from is "team" or "online")                                        // a team-mate's / online driver's new fastest lap replaces their older one
             foreach (var t in Directory.EnumerateFiles(dir, "*-" + from + ".json.gz")) { var h = HeadOf(t); if (h != null && h.Driver == info.Driver && h.Car == info.Car) { try { File.Delete(t); } catch (IOException) { } } }
         string f = old ?? Path.Combine(dir, info.At + "-" + hash + "-" + (from is "team" or "online" ? from : "file") + ".json.gz");
-        if (old == null) File.WriteAllBytes(f, gz);
+        if (old == null) SafeFile.WriteAllBytes(f, gz);
         return new { folder = Path.GetFileName(dir), id = Path.GetFileName(f), track = info.Track, car = info.Car, driver = info.Driver, time = info.Time };
     }
 

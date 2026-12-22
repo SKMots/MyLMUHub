@@ -126,7 +126,7 @@ public static class TrackStore
     }
     public static void Save(string track, string json)
     {
-        try { var p = PathFor(track); Directory.CreateDirectory(Path.GetDirectoryName(p)); File.WriteAllText(p, json); } catch (Exception) { }
+        try { var p = PathFor(track); SafeFile.WriteAllText(p, json); } catch (Exception) { }
     }
 }
 
@@ -143,7 +143,7 @@ public static class SpectateStore
     }
     public static void Save(SpectateTarget t)
     {
-        try { if (t == null) File.Delete(AppPaths.Spectate); else File.WriteAllText(AppPaths.Spectate, JsonSerializer.Serialize(t, Opt)); } catch (Exception) { }
+        try { if (t == null) File.Delete(AppPaths.Spectate); else SafeFile.WriteAllText(AppPaths.Spectate, JsonSerializer.Serialize(t, Opt)); } catch (Exception) { }
     }
 }
 
@@ -153,14 +153,20 @@ public static class SettingsStore
 
     public static AppSettings Load()
     {
-        try { if (File.Exists(AppPaths.Settings)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.Settings), Opt) ?? new AppSettings(); }
-        catch (Exception) { /* a broken file must not stop the app: fall back to defaults */ }
+        // a broken file must not stop the app: it is kept as settings.json.bad and the app starts with defaults; one that cannot be opened is left alone (no saving this run)
+        try { if (SafeFile.Read(AppPaths.Settings, Parse) is { } saved) return saved; }
+        catch (Exception) { unread = true; }
         var s = new AppSettings(); Save(s); return s;
     }
+    /// <summary>The file as it is now, null = not readable (e.g. half edited by hand): nothing is changed.</summary>
+    public static AppSettings Peek() { try { return Parse(File.ReadAllText(AppPaths.Settings)); } catch (Exception) { return null; } }
+    static AppSettings Parse(string t) => JsonSerializer.Deserialize<AppSettings>(t, Opt);
+    static bool unread;
     static readonly object Gate = new();
     public static void Save(AppSettings s)
     {
-        lock (Gate) { try { File.WriteAllText(AppPaths.Settings, JsonSerializer.Serialize(s, Opt)); } catch (Exception) { } }   // windows and the Race Pace page save from different threads
+        if (unread) return;
+        lock (Gate) { try { SafeFile.WriteAllText(AppPaths.Settings, JsonSerializer.Serialize(s, Opt)); } catch (Exception) { } }   // windows and the Race Pace page save from different threads
     }
     public static DateTime Stamp() => File.Exists(AppPaths.Settings) ? File.GetLastWriteTimeUtc(AppPaths.Settings) : DateTime.MinValue;
 }

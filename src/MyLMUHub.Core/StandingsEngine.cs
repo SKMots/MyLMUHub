@@ -8,10 +8,13 @@ public sealed class PersonalBests
     readonly Dictionary<string, Pb> pbs = new();
     readonly Dictionary<int, double> seen = new();
     int session = int.MinValue; double et = -1;
+    /// <summary>The last Update was the first of a session (another one, or the same one started again).</summary>
+    public bool NewSession { get; private set; }
 
     public PbInfo Update(IReadOnlyList<CarSnap> cars, int sessionId, double sessionEt)
     {
-        if (sessionId != session || (et >= 0 && sessionEt < et - 5.0)) { pbs.Clear(); seen.Clear(); }
+        NewSession = sessionId != session || (et >= 0 && sessionEt < et - 5.0);
+        if (NewSession) { pbs.Clear(); seen.Clear(); }
         session = sessionId; et = sessionEt;
         CarSnap player = null;
         foreach (var c in cars)
@@ -147,6 +150,7 @@ public sealed class StandingsEngine
         double best = 0;
         foreach (var c in cl) if (c.S.Best > 0 && (best == 0 || c.S.Best < best)) best = c.S.Best;
 
+        if (pbTracker.NewSession) foreach (var l in hist.Values) l.Clear();                             // histLast stays: a last lap still shown from before does not count
         foreach (var c in cl)                                                                         // lap history for the 5-lap average
         {
             string key = HKey(c.S);

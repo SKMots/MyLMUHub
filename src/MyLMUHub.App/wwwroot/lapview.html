@@ -8,11 +8,12 @@
 <script>try { var t = localStorage.getItem('pw-hub-theme'); if (t) document.documentElement.setAttribute('data-hub-theme', t); } catch (e) {}</script>
 <style>
   /* fixed colours per channel (mockup 2A): your lap in the channel's colour, the lap you compare with always orange */
-  :root { --lvA:#35C8C0; --lvB:#F2994A; --lvSpeed:#35C8C0; --lvThr:#3FD07A; --lvBrk:#FF6B6B; --lvStr:#7FB2FF; --lvGear:#F2C94C; --lvDelta:#C9A2FF; --lvBad:#FF8A6B; --lvGood:#3FD07A; }
+  :root { --lvA:#35C8C0; --lvB:#F2994A; --lvSpeed:#35C8C0; --lvThr:#3FD07A; --lvBrk:#FF6B6B; --lvStr:#7FB2FF; --lvGear:#F2C94C; --lvDelta:#C9A2FF; --lvBad:#FF8A6B; --lvGood:#3FD07A; --lvInkA:#06201E; --lvInkB:#231203; }
+  :root[data-hub-theme="light"] { --lvA:#0E7C8A; --lvB:#B45309; --lvSpeed:#0E7C8A; --lvThr:#167A4C; --lvBrk:#C53030; --lvStr:#1D5FD0; --lvGear:#8A6100; --lvDelta:#6D3FD0; --lvBad:#B5431F; --lvGood:#167A4C; --lvInkA:#fff; --lvInkB:#fff; }
   .lv-head { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
   .lv-laps td, .lv-laps th { padding:6px 6px; } .lv-laps tr.a td { background:color-mix(in srgb, var(--lvA) 16%, transparent); } .lv-laps .chip { font-size:10px; padding:1px 5px; }
   .lv-laps .ab { display:inline-flex; gap:4px; } .lv-laps .ab b { display:inline-block; width:20px; text-align:center; border-radius:4px; font-size:11px; cursor:pointer; color:var(--faint); border:1px solid var(--line); }
-  .lv-laps .ab b.on.A { background:var(--lvA); color:#06201E; border-color:var(--lvA); } .lv-laps .ab b.on.B { background:var(--lvB); color:#231203; border-color:var(--lvB); }
+  .lv-laps .ab b.on.A { background:var(--lvA); color:var(--lvInkA); border-color:var(--lvA); } .lv-laps .ab b.on.B { background:var(--lvB); color:var(--lvInkB); border-color:var(--lvB); }
   .lv-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; margin-top:14px; align-items:start; }
   .lv-layout.nopanel { grid-template-columns:minmax(0,1fr); } .lv-layout.nopanel .lv-panel { display:none; }
   .lv-main > .card { margin-top:0; }

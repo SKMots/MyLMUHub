@@ -315,11 +315,11 @@
     function tc(f) { return '<td>' + esc(nameOf(f)) + '<span class="two">' + esc(f.car) + '</span></td>'; }
     function dots(n, of) { var d = ''; for (var k = 0; k < of; k++) d += '<i class="' + (k < n ? 'on' : '') + '"></i>'; return '<span class="dots">' + d + '</span>'; }
     if (rankTab === 'tracks') {
-      $('rankSub').textContent = 'How much faster your average lap could be on each track, most first. One row per track (your fastest car there). Hover a column title for what it means.';
+      $('rankSub').textContent = 'How much faster your average lap could be on each track. Most first as a share of the lap (the %), so a long track does not always come first. One row per track (your fastest car there). Hover a column title for what it means.';
       list = focList.slice(0, 30);
       h = '<thead><tr><th>Track</th><th class="num" title="Average vs optimal + behind your level">Possible gain per lap</th><th class="num" title="Your average lap against your optimal lap (your best three sectors in one lap): time you already showed you can do">Average vs optimal</th><th class="num" title="How much slower this track is than your level on your other tracks (against the alien times)">Behind your level</th><th class="num" title="Your average lap against your best lap">Best vs average</th><th>Weakest sector</th><th>Last</th><th></th></tr></thead><tbody>' +
         list.map(function (f) {
-          return row(f, tc(f) + '<td class="num red">' + F.plusSec(f.score) + '</td><td class="num">' + F.plusSec(f.potential) + '</td><td class="num">' + (f.behind > 0 ? F.plusSec(f.behind) : '<span class="faint">--</span>') +
+          return row(f, tc(f) + '<td class="num red">' + F.plusSec(f.score) + '<span class="two">' + F.pct(f.rel * 100, 1) + ' of the lap</span></td><td class="num">' + F.plusSec(f.potential) + '</td><td class="num">' + (f.behind > 0 ? F.plusSec(f.behind) : '<span class="faint">--</span>') +
             '</td><td class="num">' + F.plusSec(f.spread) + '</td><td>' + SEC[f.top] + ' <span class="faint">' + F.plusSec(f.sectors[f.top].loss) + '</span>' + (f.stale ? ' <span class="chip pit">STALE</span>' : '') + '</td><td>' + F.day(f.last) + '</td>');
         }).join('');
     } else if (rankTab === 'sectors') {

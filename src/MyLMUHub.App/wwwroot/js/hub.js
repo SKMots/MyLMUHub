@@ -7,6 +7,9 @@
 
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function json(url, opt) { return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function ok(r) { if (!r.ok) throw new Error(r.status); return r; }                       // a refused save is not "Saved"
+  // a saved file of yours: null = nothing saved yet (404); any other problem rejects, so a page never saves an empty start over your data
+  function saved(url) { return json(url).catch(function (e) { if (e.message === '404') return null; throw e; }); }
   var here = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);              // false = opened from another PC on the network
   function openRaceControl() { if (inApp && here) fetch('api/open?what=racecontrol', { method: 'POST' }); else location.href = 'index.html'; }
 
@@ -324,5 +327,5 @@
     svg.onmouseleave = hideTip;
     svg.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k !== null && o.click) o.click(o.marks[k]); };
   }
-  P.hub = { online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
+  P.hub = { online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
 })(typeof window !== 'undefined' ? window : globalThis);

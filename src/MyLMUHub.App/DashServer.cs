@@ -281,15 +281,17 @@ public sealed class DashServer : IDisposable
     {
         if (ctx.Request.HttpMethod == "GET")
         {
-            if (!File.Exists(file)) { await Send(ctx, 404, "application/json", Encoding.UTF8.GetBytes("{}")); return; }
-            await Send(ctx, 200, "application/json; charset=utf-8", await File.ReadAllBytesAsync(file));
+            // 404 = nothing saved yet (a broken file is kept as .bad); in use = no answer, so the page knows it must not save over it
+            string text = SafeFile.Read(file, t => { using var _ = JsonDocument.Parse(t); return t; });
+            if (text == null) { await Send(ctx, 404, "application/json", Encoding.UTF8.GetBytes("{}")); return; }
+            await Send(ctx, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(text));
         }
         else if (ctx.Request.HttpMethod == "PUT" || ctx.Request.HttpMethod == "POST")
         {
             using var ms = new MemoryStream(); await ctx.Request.InputStream.CopyToAsync(ms);
             if (ms.Length > 1_000_000) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
             try { using var _ = JsonDocument.Parse(ms.ToArray()); } catch (Exception) { await Send(ctx, 400, "text/plain", Encoding.UTF8.GetBytes("not json")); return; }
-            await File.WriteAllBytesAsync(file, ms.ToArray());
+            SafeFile.WriteAllBytes(file, ms.ToArray());
             await Send(ctx, 200, "text/plain", Encoding.UTF8.GetBytes("ok"));
         }
         else await Send(ctx, 405, "text/plain", Encoding.UTF8.GetBytes("method not allowed"));

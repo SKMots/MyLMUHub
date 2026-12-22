@@ -17,11 +17,11 @@
   // setPlan: only when you pick the plan here (else the choice made on the hub's Race Control page stays)
   function saveOpt(target, setPlan) {
     if (!H.inApp) return;
-    H.json('api/strategy-live').catch(function () { return {}; }).then(function (o) {
+    H.saved('api/strategy-live').then(function (o) {
       o = o || {}; if (setPlan) o.plan = opt.plan; else opt.plan = o.plan || ''; o.pace = opt.pace; o.natural = opt.natural; o.target = target || null;
       if (o.accepted && o.accepted.plan !== opt.plan) delete o.accepted; opt.accepted = o.accepted || null;
       fetch('api/strategy-live', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
-    });
+    }).catch(function () {});
   }
   function trackMatches(p) {
     if (!p || !p.track || !L.track) return true;
@@ -233,7 +233,7 @@
     $('paceSel').value = opt.pace;
     var hi = 0; stintsSoFar().forEach(function (x) { var st = SM.stintStats(x.lapLog, x.veStart); if (st.ve && st.veLaps >= 5 && st.ve > hi) hi = st.ve; });
     var nat = opt.natural > 0 ? opt.natural : hi > 0 ? hi : use > 0 ? use : 0, natWhy = opt.natural > 0 ? 'typed' : hi > 0 ? 'your highest stint average in this race' : 'your use now';
-    var p0 = plan(), cost = p0 && p0.from && p0.from.cost > 0 ? p0.from.cost : null;
+    var p0 = plan(), cost = SM.liftCost(p0 && p0.from);
     var ro = SM.stintLaps(q.ve) < Infinity ? P.alertsMath.restOptions(q, L, { natural: nat, cost: cost }) : null;
     if (!ro) { $('optSub').textContent = 'Needs a plan with a stint length or a VE per lap.'; $('optTbl').innerHTML = ''; return; }
     // the best: what lifting costs known = restOptions' pick (laps, then the earliest finish). Not known: the most laps at the finish, then the fewest stops,
@@ -264,7 +264,7 @@
   function choose(laps) {
     var p = plan(); if (!p || !H.inApp) return;
     opt.accepted = laps > 0 ? { plan: p.id, laps: laps, at: Date.now() } : null; sentTarget = ''; lastKey = '';
-    H.json('api/strategy-live').catch(function () { return {}; }).then(function (o) {
+    H.saved('api/strategy-live').then(function (o) {
       o = o || {}; if (opt.accepted) o.accepted = opt.accepted; else delete o.accepted;
       return fetch('api/strategy-live', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
     }).then(render, render);

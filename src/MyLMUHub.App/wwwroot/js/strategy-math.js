@@ -310,6 +310,13 @@
   // what saving costs: lap time against VE inside each session (as suggest, 20+ laps, 0.15 % spread), else from a no-saving and a saving session:
   // (saving pace - normal pace) / (normal VE - saving VE). rate / kind = what a plan starts from: your normal VE when known, else the saving VE.
   // -> { rows: [{ s, kind, x (fromRace) }], pace, pacePush, paceLift, vePush, veLift, rate, kind, cost, costFrom: 'laps' | 'pair' | null, wear, pitLoss, laps }
+  // the sessions a new plan starts with: your newest ones with VE (up to 3), all of ONE track and car (the plan's, else those of the newest)
+  function firstPick(sessions, track, car, trackOf) {
+    var ok = sessions.filter(function (s) { return (!track || trackOf(s) === track) && (!car || s.car === car) && s.laps.some(function (l) { return l[7] > 0; }); }).sort(function (a, b) { return b.time - a.time; });
+    return ok.filter(function (s) { return trackOf(s) === trackOf(ok[0]) && s.car === ok[0].car; }).slice(0, 3);
+  }
+  // what lifting 1 % VE costs per lap (s) as kept in a plan: measured from its sessions, else typed; null = not known
+  function liftCost(from) { return from && from.measured > 0 ? from.measured : from && from.cost > 0 ? Number(from.cost) : null; }
   function combine(items, o) {
     var M = P.paceMath, max = num(o && o.max, 100), res = num(o && o.reserve, 0), rows = [], pts = [], losses = [], wearS = 0, wearN = 0, laps = 0;
     var by = { push: { ve: 0, n: 0, race: [], other: [] }, lift: { ve: 0, n: 0, race: [], other: [] }, mixed: { ve: 0, n: 0, race: [], other: [] } };
@@ -539,6 +546,6 @@
     return { laps: n, left: left, pitLap: finish ? null : done + left, target: left > 0 ? ve / (left + (finish ? 0 : res)) : null, ve: ve, veNow: cur.ve, finish: finish };
   }
 
-  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, suggest: suggest, stintOptions: stintOptions, combine: combine, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
+  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, suggest: suggest, stintOptions: stintOptions, combine: combine, firstPick: firstPick, liftCost: liftCost, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
   if (typeof module !== 'undefined') module.exports = P.strategyMath;
 })(typeof window !== 'undefined' ? window : globalThis);

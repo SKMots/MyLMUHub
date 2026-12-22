@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MyLMUHub.Core;
 
 namespace MyLMUHub.App;
 
@@ -150,9 +151,7 @@ public sealed class UpdateService : IDisposable
                     if (Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant() != sha) throw new Exception("download damaged (checksum)");
                 }
                 if (r != first) r.Dispose();
-                string old = exe + ".old";
-                if (File.Exists(old)) File.Delete(old);
-                File.Move(exe, old); File.Move(part, exe);
+                SafeFile.SwapIn(exe, part, exe + ".old");                                    // fails = this exe is back in its place
                 State = "ready";
                 var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };            // the same start options, minus an earlier --after-update
                 var a = Environment.GetCommandLineArgs().Skip(1).ToList(); int w = a.IndexOf("--after-update"); if (w >= 0) a.RemoveRange(w, Math.Min(2, a.Count - w));

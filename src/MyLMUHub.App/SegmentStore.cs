@@ -66,7 +66,7 @@ public sealed class SegmentStore
             {
                 Directory.CreateDirectory(Dir);
                 string f = FileOf(track, car, r.N);
-                var rec = Load(f) ?? new Record { Track = track, Car = car, Cls = cls, N = r.N, Length = r.Length };
+                var rec = SafeFile.Read(f, t => JsonSerializer.Deserialize<Record>(t, Opt)) ?? new Record { Track = track, Car = car, Cls = cls, N = r.N, Length = r.Length };
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (rec.Best.Length != r.N) { rec.Best = Enumerable.Repeat(-1.0, r.N).ToArray(); rec.BestAt = new long[r.N]; }
                 var newBest = new List<int>();
@@ -78,7 +78,7 @@ public sealed class SegmentStore
                 if (rec.Sectors == null || rec.Sectors.Length != 2) rec.Sectors = new double[] { -1, -1 };
                 for (int i = 0; i < 2; i++) if (r.SectorAt[i] > 0) rec.Sectors[i] = r.SectorAt[i];
                 AddToSession(rec, lap, now);
-                File.WriteAllText(f, JsonSerializer.Serialize(rec, Opt));
+                SafeFile.WriteAllText(f, JsonSerializer.Serialize(rec, Opt));
                 if (lap.Line.Length >= SegmentRecorder.Stride * 20) SaveLine(LinesDir(f), r, lap, now, bestLap, newBest);
                 Generation++;
             }
@@ -115,17 +115,16 @@ public sealed class SegmentStore
         {
             Directory.CreateDirectory(dir);
             string json = JsonSerializer.Serialize(new LineLap { T = now, Time = lap.Time, Line = lap.Line }, Opt);
-            File.WriteAllText(Path.Combine(dir, now + ".json"), json);
+            SafeFile.WriteAllText(Path.Combine(dir, now + ".json"), json);
             foreach (var t in LapFiles(dir).Skip(KeepLines)) File.Delete(Path.Combine(dir, t + ".json"));
-            if (bestLap) File.WriteAllText(Path.Combine(dir, "best.json"), json);
+            if (bestLap) SafeFile.WriteAllText(Path.Combine(dir, "best.json"), json);
             if (newBest.Count > 0)
             {
-                string of = Path.Combine(dir, "optimal.json"); Optimal opt = null;
-                try { if (File.Exists(of)) opt = JsonSerializer.Deserialize<Optimal>(File.ReadAllText(of), Opt); } catch (Exception) { }
+                string of = Path.Combine(dir, "optimal.json"); var opt = SafeFile.Read(of, t => JsonSerializer.Deserialize<Optimal>(t, Opt));
                 if (opt == null || opt.N != r.N || opt.Pieces == null || opt.Pieces.Length != r.N) opt = new Optimal { N = r.N, Length = r.Length, Pieces = new LineLap[r.N] };
                 double step = r.Length / r.N;
                 foreach (int i in newBest) opt.Pieces[i] = new LineLap { T = now, Time = lap.Segs[i], Line = Piece(lap.Line, i * step, (i + 1) * step) };
-                File.WriteAllText(of, JsonSerializer.Serialize(opt, Opt));
+                SafeFile.WriteAllText(of, JsonSerializer.Serialize(opt, Opt));
             }
         }
         catch (Exception) { }

@@ -10,7 +10,7 @@
     save: function (l) { try { root.localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} return Promise.resolve(); }
   };
   P.httpPersist = {
-    load: function () { return root.fetch('/api/layout').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); },
+    load: function () { return root.fetch('/api/layout').then(function (r) { if (r.ok) return r.json(); if (r.status === 404) return null; throw new Error(r.status); }); },   // null = no layout yet; a problem rejects, so save() below never writes over views it could not read
     save: function (l) { return root.fetch('/api/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Page': P.pageId }, body: JSON.stringify(l) }).catch(function () {}); }
   };
 
@@ -22,7 +22,7 @@
     var urlView = (function () { try { return new URLSearchParams(root.location.search).get('view'); } catch (e) { return null; } })(), base = null, chain = Promise.resolve();
     function norm(l) { return JSON.parse(JSON.stringify(P.normalizeViews(l, P.defaultLayout))); }
     var syncPersist = {
-      load: function () { return P.httpPersist.load().then(function (l) { base = norm(l); return l; }); },
+      load: function () { return P.httpPersist.load().catch(function () { return null; }).then(function (l) { base = norm(l); return l; }); },
       save: function (file) {
         chain = chain.then(function () { return P.httpPersist.load(); }).then(function (latest) {
           var merged = P.mergeLayouts(base, file, latest ? norm(latest) : null, !!urlView);
@@ -148,7 +148,7 @@
         if (JSON.stringify(f.theme) !== oldTh) { P.theme.applyTheme(doc.documentElement, f.theme); if ((f.theme && f.theme.textSize) !== oldSize) lm.setLayout(onScreen()); }
         sendKeys();
         if (!urlView && !lm.edit && n.current !== f.current && f.views[n.current]) { lm.flush(); if (ws.select(n.current)) show(); } else fillViews();
-      });
+      }, function () {});
     }
     // spectating a team-mate whose app shares its live data (TeamClient): a small tag, so you know these car numbers are theirs (exact), not the game's spectator view
     var liveTag = doc.createElement('div'), liveFrom = null; liveTag.className = 'pw-livetag'; liveTag.hidden = true; doc.body.appendChild(liveTag);

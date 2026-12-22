@@ -58,7 +58,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         List<string> FocusNames()
         {
             var st = SettingsStore.Stamp();
-            if (st != stamp) { stamp = st; settings.FocusNames = SettingsStore.Load().FocusNames; focus = extraFocus.Concat(settings.FocusNames).ToList(); }
+            if (st != stamp) { stamp = st; settings.FocusNames = SettingsStore.Peek()?.FocusNames ?? settings.FocusNames; focus = extraFocus.Concat(settings.FocusNames).ToList(); }
             return focus;
         }
         var engine = new StandingsEngine(focus) { Spectate = SpectateStore.Load(), IncludeAll = true };

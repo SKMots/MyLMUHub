@@ -53,6 +53,7 @@
   function optimal(sessions, slow) {
     return M.groups(sessions.filter(function (s) { return !s.old; })).map(function (g) {
       var c = M.combine(g.sessions, slow, null).dry;
+      if (c.best && c.optimal > c.best) c.optimal = c.best;                                  // your best lap has no sector times: it is the optimal lap then
       return { key: g.key, track: g.track, layout: g.sessions[0].layout, car: g.car, cls: g.cls, last: g.last, best: c.best, optimal: c.optimal, sectors: c.sectors,
                gap: c.best && c.optimal ? c.best - c.optimal : null, pace: c.clean >= 5 ? c.pace : null, spread: c.clean >= 5 && c.best ? c.pace - c.best : null };
     }).filter(function (o) { return o.gap !== null; }).sort(function (a, b) { return b.gap - a.gap; });

@@ -61,7 +61,7 @@
     Promise.all([api('team', { team: id }), api('results', { team: id }), api('pace', { team: id }).catch(function () { return []; })]).then(function (a) {
       if (!team || team.id !== id) return;
       tinfo = a[0] || {}; members = tinfo.members || []; results = a[1] || []; pace = a[2] || [];
-      if (st.sharePace && !pace.some(function (p) { return p.me; })) { try { localStorage.removeItem('pw-team-pace'); } catch (e) {} sharePace(); }   // none of yours there: send it again
+      if (st.sharePace && !resent[id] && !pace.some(function (p) { return p.me; })) { resent[id] = true; try { localStorage.removeItem('pw-team-pace'); } catch (e) {} sharePace(); }   // none of yours there: send it again
       renderAsks();
       renderSummary(); renderResults(); renderMembers(); renderPace(); renderSettings(); renderTeamPace(); renderNews(); renderCards(); H.loaded();
     }, function (e) { info(e.message, true); });
@@ -225,7 +225,7 @@
   });
   $('profBack').onclick = function () { setTab('members'); };
   function renderResults() {
-    if (!results.length) { $('results').innerHTML = '<div class="faint">No races yet: send one from "New races for your teams".</div>'; return; }
+    if (!results.length) { $('results').innerHTML = '<div class="faint">No races yet: a special event you drive for this team shows here by itself.</div>'; return; }
     $('results').innerHTML = results.map(function (x) {
       var r = x.result, len = r.lengthKind === 'time' ? F.hm(r.length) : r.length + ' laps';
       var drv = (r.drivers || []).map(function (d) { return '<div class="drv">' + esc(d.name) + ' <span>' + d.laps + ' laps' + (d.avg ? ' · avg ' + F.lap(d.avg) : '') + (d.best ? ' · best ' + F.lap(d.best) : '') + '</span></div>'; }).join('');
@@ -268,7 +268,7 @@
       // sent without its laps (an older app): the summary only
       $('rvTiles').innerHTML = tile('Result', r.classPos ? 'P' + r.classPos : '--', r.pos ? 'class · P' + r.pos + ' overall' : '') + tile('Laps', r.laps, '') + tile('Best lap', r.best ? F.lap(r.best) : '--', '') +
         (r.drivers || []).map(function (d) { return tile(d.name, d.avg ? F.lap(d.avg) : '--', d.laps + ' laps · best ' + (d.best ? F.lap(d.best) : '--')); }).join('');
-      $('rvNoLaps').textContent = 'This race was sent without its laps (an older app version), so there is no full review. Whoever drove it can send it again from "New races for your teams" (show all): the laps are then added.';
+      $('rvNoLaps').textContent = 'This race was sent without its laps (an older app version), so there is no full review.';
       show('rvNoLaps', true); show('rvBody', false); return;
     }
     show('rvBody', true);
@@ -400,12 +400,13 @@
       return { track: g.track, car: g.car, cls: g.cls || '', best: c.best || 0, optimal: c.optimal || 0, pace: c.clean >= 3 ? c.pace : 0, sd: c.clean >= 3 && c.sd > 0 ? c.sd : 0, clean: c.clean || 0, laps: c.laps || 0, last: g.last };
     }).filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; });
   }
+  var resent = {};                                                                      // teams your pace was sent again for: once per visit
   function sharePace() {
     var rows = myRows(); if (!rows || !st || !st.member || !teams().length) return;
-    var sig = JSON.stringify(rows), h = String(sig.length) + ':' + sig.slice(-200), old = null;
+    var sig = JSON.stringify(rows), old = null;
     try { old = localStorage.getItem('pw-team-pace'); } catch (e) {}
-    if (old === h) return;
-    api('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} if (team) loadTeam(); }, function () {});
+    if (old === sig || (!rows.length && !old)) return;
+    api('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', sig); } catch (e) {} if (team) loadTeam(); }, function () {});
   }
 
   // ---------- members (v2: a manager or not, Driver and / or Engineer (both can be on), and one owner who can hand the team over) ----------
@@ -571,7 +572,7 @@
     var veC = F.veColor ? F.veColor(ve.now, { none: 'var(--faint)', low: 'var(--red)', mid: 'var(--yellow)', ok: 'var(--lime)' }) : 'var(--lime)';
     var cell = function (k, v, n, style) { return '<div class="lv-cell"><div class="k">' + k + '</div><div class="v"' + (style ? ' style="' + style + '"' : '') + '>' + v + '</div><div class="n">' + (n || '') + '</div></div>'; };
     $('lvStrip').innerHTML = cell('Lap', t.lap || '--', t.timeLeft >= 0 ? F.clock(t.timeLeft) + ' left' : t.lapsLeft >= 0 ? Math.ceil(t.lapsLeft) + ' laps left' : '') +
-      cell('Last lap', lap(t.last), t.lastDiff !== null && t.lastDiff !== undefined && t.last > 0 ? (t.lastDiff > 0 ? '+' : '') + t.lastDiff.toFixed(3) + ' to best' : '', 'color:' + lastC) +
+      cell('Last lap', lap(t.last), t.lastDiff !== null && t.lastDiff !== undefined && t.last > 0 ? (t.lastDiff > 0 ? '+' : '') + t.lastDiff.toFixed(3) + ' to the lap before' : '', 'color:' + lastC) +
       cell('Best', lap(t.best), '', 'color:var(--purple)') +
       cell('Stint', c.stintLaps >= 0 ? c.stintLaps + (c.stintLaps === 1 ? ' lap' : ' laps') : '--', '') +
       '<div class="lv-cell"><div class="k">Virtual energy</div><div class="v" style="color:' + veC + '">' + (ve.now >= 0 ? F.pct(ve.now, 1) : '--') + '</div>' + bar((ve.now || 0) / 100, veC) +

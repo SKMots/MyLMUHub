@@ -13,6 +13,11 @@ public static class LapFile
     const int MaxIn = 4 << 20, MaxOut = 32 << 20, MaxN = 50000;
     static readonly string[] Need = { "t", "x", "z", "v", "thr", "brk" }, Optional = { "str", "gear", "rpm", "lat", "edge" };
 
+    /// <summary>What still has to go online: the bests whose lap file is not the one sent last for that folder + game version (sent = key -> file, "" = none),
+    /// newest version first. Key "v2": the server refused every lap until its speed check was fixed (2026-12-17): all bests went once more.</summary>
+    public static IEnumerable<(string Key, string Folder, string Id, double Ver)> Unsent(IEnumerable<(string Folder, string Id, double Ver, double Time)> bests, Func<string, string> sent) =>
+        bests.OrderByDescending(b => b.Ver).Select(b => ("v2|" + b.Folder + "|" + b.Ver, b.Folder, b.Id, b.Ver)).Where(b => sent(b.Item1) != b.Id);
+
     /// <summary>B7: ver = the game version to write in (0 = keep the file's), driver = the name to write in (null = keep the file's, "" = none: uploads).
     /// ver (game version, 0 = unknown), wet (highest track wetness in the lap 0..1, -1 = unknown) and session (the game's session number, -1 = unknown) pass through.</summary>
     public static (byte[] Gz, Info Info, string Error) Clean(byte[] gz, double ver = 0, string driver = null)

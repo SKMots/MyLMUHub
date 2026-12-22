@@ -16,24 +16,29 @@
       tyres: { mode: 'stints', every: 2, wearPerLap: 0, minLeft: 30, compound: 'Medium', sets: 0 },
       drivers: [{ name: myNames[0] || '', lap: 0, maxStints: 0, maxTime: 0, minTime: 0 }], stints: [] };
   }
+  var loaded = false;                                                                  // nothing is saved before your plans were read
   function load() {
-    var p = H.inApp ? H.json('api/strategy').catch(function () { return null; })
+    var p = H.inApp ? H.saved('api/strategy')
       : Promise.resolve((function () { try { return JSON.parse(localStorage.getItem('pw-strategy')); } catch (e) { return null; } })());
     p.then(function (s) {
       if (s && Array.isArray(s.plans)) store = s;
       if (!store.plans.length) store.plans.push(blank());
-      choose(store.current);
-    });
+      loaded = true; $('saved').textContent = ''; choose(store.current);
+    }, function () { $('saved').textContent = 'Your plans cannot be read right now, trying again...'; setTimeout(load, 2000); });
   }
   var timer = null;
   function saveSoon() {
+    if (!loaded) return;
     $('saved').textContent = '';
-    clearTimeout(timer); timer = setTimeout(function () {
-      store.current = plan.id; var body = JSON.stringify(store);
-      if (H.inApp) fetch('api/strategy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body }).then(function (r) { $('saved').textContent = r.ok ? 'Saved' : 'Not saved'; }, function () { $('saved').textContent = 'Not saved'; });
-      else { try { localStorage.setItem('pw-strategy', body); $('saved').textContent = 'Saved in this browser'; } catch (e) { $('saved').textContent = 'Not saved'; } }
-    }, 400);
+    clearTimeout(timer); timer = setTimeout(save, 400);
   }
+  function save() {
+    clearTimeout(timer); timer = null;
+    store.current = plan.id; var body = JSON.stringify(store);
+    if (H.inApp) fetch('api/strategy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: body.length < 60000 }).then(function (r) { $('saved').textContent = r.ok ? 'Saved' : 'Not saved'; }, function () { $('saved').textContent = 'Not saved'; });
+    else { try { localStorage.setItem('pw-strategy', body); $('saved').textContent = 'Saved in this browser'; } catch (e) { $('saved').textContent = 'Not saved'; } }
+  }
+  window.addEventListener('pagehide', function () { if (timer) save(); });                             // a change just before you leave the page (keepalive: the browser takes up to 64 KB)
   function choose(id) {
     plan = store.plans.filter(function (p) { return p.id === id; })[0] || store.plans[0];
     if (plan.length && plan.length.time >= 100 * 3600) plan.length.time = parseDur(String(Math.round(plan.length.time / 3600)));   // "800" was read as 800 h: it meant 8:00
@@ -82,7 +87,7 @@
       var k = e.getAttribute('data-k'), v = e.hasAttribute('data-num') ? (k === 've.push' && e.value.trim() === '' ? null : Number(e.value) || 0) : e.value; set(k, v);   // push empty = the default 15 %
       if (k === 'name') $('planSel').options[$('planSel').selectedIndex].textContent = v || 'Unnamed';
       if ((k === 'track' || k === 'cls' || k === 'car') && plan.team) { drivers(); teamUi(); }      // the team race pace is per track + class
-      render(); saveSoon();
+      render(); saveSoon(); if (k === 'track' || k === 'car') fromRace();
     });
   });
   function segOn(id, v) { [].forEach.call($(id).children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); }
@@ -127,6 +132,7 @@
       (id && !teamList.some(function (t) { return t.id === id; }) ? '<option value="' + id + '" selected>' + esc(plan.team.name || 'team') + ' (not yours now)</option>' : '');
   }
   function loadTeamData() {
+    if (!plan) return;                                                                 // the plans are still loading: choose() asks again
     teamMembers = []; teamPace = []; teamResults = [];
     var id = plan && plan.team && plan.team.id;
     if (!id || !teamList.some(function (t) { return t.id === id; })) { teamUi(); drivers(); return; }
@@ -233,7 +239,7 @@
     $('planSub').textContent = [plan.track || 'no track yet', cls, plan.car, plan.length.kind === 'laps' ? plan.length.laps + ' laps' : F.hm(plan.length.time) + ' h race',
       isFinite(g) ? 'green flag ' + F.wallClock(g) : 'no start time: clock times hidden'].filter(Boolean).join(' · ');
     var maxL = SM.stintLaps(plan.ve);
-    var h = tile('Stints', r.stints.length, isFinite(maxL) ? 'up to ' + maxL + ' laps each' : 'set the VE per lap') + tile('Pit stops', r.stops, r.stints.filter(function (s) { return s.newSet; }).length - 1 + ' tyre changes') +
+    var h = tile('Stints', r.stints.length, isFinite(maxL) ? 'up to ' + maxL + ' laps each' : 'set the VE per lap') + tile('Pit stops', r.stops, Math.max(0, r.stints.filter(function (s) { return s.newSet; }).length - 1) + ' tyre changes') +
       tile('Laps', r.laps || '--', 'expected at the finish') + tile('Finish', F.clock(r.end), isFinite(g) ? F.wallClock(SM.clockAt(g, r.end)) : 'race time');
     plan.drivers.forEach(function (d) { var x = r.drivers[d.name]; if (x) h += tile(d.name || 'Driver', F.hm(x.time), x.stints + ' stints · ' + x.laps + ' laps'); });
     $('sumTiles').innerHTML = h;
@@ -368,8 +374,10 @@
     if (!fr.files) { fr.files = {}; if (fr.file) fr.files[fr.file] = fr.kind || 'push'; }                     // plans from before: their one session
     delete fr.file; delete fr.kind; delete fr.veLeft;
     if (!(fr.veStart > 0)) fr.veStart = plan.ve.max || 100;
-    if (!Object.keys(fr.files).length && races) {                                                          // first time: your newest sessions here with VE (up to 3)
-      races.filter(function (s) { return (!plan.track || trackOf(s) === plan.track) && s.laps.some(function (l) { return l[7] > 0; }); }).slice(0, 3).forEach(function (s) { fr.files[s.file] = 'push'; });
+    var key = plan.track + '|' + plan.car;
+    if (fr.auto !== undefined && fr.auto !== key) fr.files = {};                                          // ticked by the app for another track or car: pick again
+    if (!Object.keys(fr.files).length && races) {
+      fr.auto = key; SM.firstPick(races, plan.track, plan.car, trackOf).forEach(function (s) { fr.files[s.file] = 'push'; });
     }
     return fr;
   }
@@ -395,6 +403,11 @@
           '<td><select class="sel cell" data-kind' + (on ? '' : ' disabled') + '>' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + ((fr.files[s.file] || 'push') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></td></tr>';
       }).join('') + '</tbody></table></div>' + (more > 0 || showMore ? '<div style="margin-top:6px"><button class="btn" id="moreBtn">' + (showMore ? 'Show fewer' : 'Show ' + Math.min(more, 48) + ' more') + '</button></div>' : '');
     if (!picked.length) { $('fromBody').innerHTML = h + '<div class="faint" style="margin-top:10px">Tick one or more sessions.</div>'; $('fromBody')._c = null; return; }
+    var on = {}; picked.forEach(function (s) { on[trackOf(s)] = 1; }); on = Object.keys(on);
+    if (on.length > 1) {
+      if (fr.measured) { delete fr.measured; saveSoon(); }
+      $('fromBody').innerHTML = h + '<div class="warnbox">The ticked sessions are on different tracks (' + esc(on.join(', ')) + '), so there is no suggestion. Tick sessions of one track.</div>'; $('fromBody')._c = null; return;
+    }
     // together
     var costTxt = c.costFrom === 'laps' ? 'measured from your laps' : c.costFrom === 'pair' ? 'from your normal vs saving sessions' :
       c.costNote === 'faster' ? 'not measured: your saving session was faster (other conditions or VE settings?)' : 'not measured yet';
@@ -436,7 +449,7 @@
   $('allTracks').onchange = function () { allTracks = this.checked; fromRace(); };
   $('fromBody').onchange = function (e) {
     var tr = e.target.closest('tr[data-f]'); if (!tr) return;
-    var f = tr.getAttribute('data-f'), files = plan.from.files;
+    var f = tr.getAttribute('data-f'), files = plan.from.files; delete plan.from.auto;                    // your own choice from now on
     if (e.target.hasAttribute('data-pick')) { if (e.target.checked) files[f] = files[f] || 'push'; else delete files[f]; }
     else if (e.target.hasAttribute('data-kind')) files[f] = e.target.value;
     fromRace(); saveSoon();

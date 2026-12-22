@@ -106,6 +106,7 @@ tr.click:hover td { background:var(--tile); }
 .tile .k { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin-bottom:6px; }
 .tile .v { font-variant-numeric:tabular-nums; font-size:24px; font-weight:700; white-space:nowrap; }
 .tile .n { color:var(--faint); font-size:12px; margin-top:4px; }
+.tiles[hidden] { display:none; }
 .tiles { display:grid; gap:10px; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); }
 .big { font-size:32px; font-weight:700; letter-spacing:-.01em; }
 .btn { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; border:1px solid var(--accent-tint); background:var(--accent-tint); color:var(--accent-text); font-weight:600; cursor:pointer; }

@@ -257,7 +257,7 @@ public sealed class DataPump : IDisposable
     }
     void SaveLog()
     {
-        try { string j; lock (stintGate) j = JsonSerializer.Serialize(stints.Log); File.WriteAllText(AppPaths.RaceLog, j); } catch (Exception) { }
+        try { string j; lock (stintGate) j = JsonSerializer.Serialize(stints.Log); SafeFile.WriteAllText(AppPaths.RaceLog, j); } catch (Exception) { }
     }
 
     public void Dispose() { cts.Cancel(); source.Dispose(); web?.Dispose(); }

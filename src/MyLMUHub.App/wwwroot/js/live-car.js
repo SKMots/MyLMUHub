@@ -65,7 +65,7 @@
   }
 
   function bar(label, v) {
-    var col = F.condColor(v, { none: C.none, good: C.green, fair: C.light, bad: C.heavy });
+    var col = F.condColor(v, { none: 'var(--faint)', good: 'var(--green)', fair: 'var(--cat3)', bad: 'var(--red)' });
     return '<div class="lc-row"><b>' + label + '</b><div class="lc-bar"><i data-w="' + (v >= 0 ? Math.round(Math.max(0, Math.min(1, v)) * 100) : 0) + '" data-bg="' + col + '"></i></div><span data-col="' + col + '">' + (v >= 0 ? Math.round(v * 100) + '%' : '--') + '</span></div>';
   }
 

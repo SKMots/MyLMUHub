@@ -189,8 +189,9 @@
     if (pts.length < 2) { ti.textContent = id.title; el.innerHTML = '<div class="empty">' + id.empty + '</div>'; return; }
     var ys = pts.map(function (p) { return p.y; }).sort(function (a, b) { return a - b; }), top = Math.max(1, Math.min(15, ys[Math.floor(ys.length * 0.95)] * 1.15)), bottom = Math.min(0, ys[0]);
     var avg = pts.map(function (p, i) { var w = pts.slice(Math.max(0, i - 4), i + 1); return [p.x, M.mean(w.map(function (q) { return Math.min(q.y, top); }))]; });
-    var now = avg[avg.length - 1][1], t0 = pts[0].x, t1 = pts[pts.length - 1].x, n = Math.min(5, pts.length - 1);
-    var first = M.mean(pts.slice(0, n).map(function (q) { return Math.min(q.y, top); })), d = first - now, mon = MONTHS[new Date(t0 * 1000).getMonth()];
+    if (pts.length >= 6) avg = avg.slice(4);                                               // the line starts where the title starts: the average of the first 5 sessions
+    var now = avg[avg.length - 1][1], t0 = avg[0][0], t1 = pts[pts.length - 1].x;
+    var d = avg[0][1] - now, mon = MONTHS[new Date(t0 * 1000).getMonth()];
     ti.textContent = pts.length < 6 ? 'Your ' + what + ' is ' + now.toFixed(1) + ' % over the ' + ref
       : Math.abs(d) < 0.1 ? 'Your ' + what + ' is steady, ' + now.toFixed(1) + ' % over the ' + ref
       : 'Your ' + what + ' is now ' + Math.abs(d).toFixed(1) + ' % ' + (d > 0 ? 'closer to' : 'further from') + ' the ' + ref + ' than in ' + mon;

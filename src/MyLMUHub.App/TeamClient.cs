@@ -40,14 +40,13 @@ public sealed class TeamClient
         {
             var vers = (pace?.Sessions() ?? new List<PaceSession>()).Where(s => s.Version > 0).Select(s => (s.Time, s.Version)).ToList();
             var newest = vers.Select(v => v.Version).Distinct().OrderByDescending(v => v).Take(2).ToHashSet();
-            foreach (var b in LapRecorder.Bests(t => LapFile.VersionAt(t, vers)).Where(b => newest.Contains(b.Ver)).OrderByDescending(b => b.Ver))
+            foreach (var b in LapFile.Unsent(LapRecorder.Bests(t => LapFile.VersionAt(t, vers)).Where(b => newest.Contains(b.Ver)), online.SentLap))
             {
-                string k = "v2|" + b.Folder + "|" + b.Ver;   // "v2": the server refused every lap until its speed check was fixed (2026-12-17): all bests go once more if (online.SentLap(k) == b.Id) continue;
                 byte[] raw; try { raw = LapRecorder.Raw(b.Folder, b.Id); } catch (IOException) { continue; }
                 var (gz, _, _) = LapFile.Clean(raw, b.Ver, ""); if (gz == null || gz.Length > 160 * 1024) continue;
                 var (c, body) = await Call(HttpMethod.Post, "/api/v2/me/laps", new { lap = Convert.ToBase64String(gz) });
-                if (c == 200) { online.MarkSent(k, b.Id); LapsSent++; continue; }
-                if (c == 400) { online.MarkSent(k, b.Id); RefusedLog(b.Folder, body); continue; }                             // refused for good (an odd lap): not again
+                if (c == 200) { online.MarkSent(b.Key, b.Id); LapsSent++; continue; }
+                if (c == 400) { online.MarkSent(b.Key, b.Id); RefusedLog(b.Folder, body); continue; }                             // refused for good (an odd lap): not again
                 return;                                                                           // too many this hour / storage full / server short of space / offline: next round
             }
         }

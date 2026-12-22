@@ -16,14 +16,18 @@
   }
 
   // ---------- laps a stint per track ----------
-  var goals = {}, tracks = [], goalTimer = null;
+  var goals = {}, goalsRead = false, tracks = [], goalTimer = null;
   function saveGoals() {
+    if (!goalsRead) return;
     clearTimeout(goalTimer);
-    goalTimer = setTimeout(function () {
-      var out = {}; Object.keys(goals).forEach(function (k) { if (k && goals[k] > 0) out[k] = goals[k]; });
-      fetch('api/stintlaps', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).then(function () { $('goalInfo').textContent = 'Saved.'; setTimeout(function () { $('goalInfo').textContent = ''; }, 1500); });
-    }, 400);
+    goalTimer = setTimeout(putGoals, 400);
   }
+  function putGoals() {
+    clearTimeout(goalTimer); goalTimer = null;
+    var out = {}; Object.keys(goals).forEach(function (k) { if (k && goals[k] > 0) out[k] = goals[k]; });
+    fetch('api/stintlaps', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out), keepalive: true }).then(H.ok).then(function () { $('goalInfo').textContent = 'Saved.'; setTimeout(function () { $('goalInfo').textContent = ''; }, 1500); }, function () { $('goalInfo').textContent = 'Not saved.'; });
+  }
+  window.addEventListener('pagehide', function () { if (goalTimer) putGoals(); });
   function trackOptions(sel) {
     var list = tracks.slice(); if (sel && list.indexOf(sel) < 0) list.unshift(sel);
     return '<option value="">Pick a track</option>' + list.map(function (t) { return '<option' + (t === sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
@@ -70,7 +74,9 @@
     }, function () {});
   }
   gameNow(); setInterval(function () { if (!document.hidden) gameNow(); }, 10000);
-  H.json('api/stintlaps').then(function (j) { goals = j && typeof j === 'object' ? j : {}; renderGoals(); renderNow(); }, function () { goals = {}; renderGoals(); renderNow(); });
+  (function loadGoals() {
+    H.saved('api/stintlaps').then(function (j) { goalsRead = true; goals = j && typeof j === 'object' ? j : {}; renderGoals(); renderNow(); }, function () { setTimeout(loadGoals, 2000); });
+  })();
   H.json('api/reference').then(function (r) { tracks = Object.keys(R.parse(r.csv)).sort(); renderGoals(); renderNow(); }, function () {});
 
   // ---------- the layout file: theme, views, hotkeys ----------
@@ -78,13 +84,14 @@
   function load() {
     return fetch('api/layout').then(function (r) { return r.ok ? r.json() : null; }).then(function (raw) {
       if (!raw || !(raw.views || raw.widgets)) { ws = null; return; }
-      ws = new P.Workspace({ save: function (file) { return fetch('api/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Page': pageId }, body: JSON.stringify(file) }); } }, function () { return { widgets: [] }; });
+      ws = new P.Workspace({ save: function (file) { return fetch('api/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Page': pageId }, body: JSON.stringify(file) }).then(H.ok); } }, function () { return { widgets: [] }; });
       ws.load(raw);
     }, function () { ws = null; });
   }
   // change the file: read it fresh (the dashboard may have saved meanwhile), change, save; the open dashboard takes it over
   function change(fn, info) {
-    saving = saving.then(load).then(function () { if (!ws) return; fn(ws); return ws.save(); }).then(function () { renderLayout(); if (info) { $(info).textContent = 'Saved: the dashboard follows.'; setTimeout(function () { $(info).textContent = ''; }, 2000); } });
+    saving = saving.then(load).then(function () { if (!ws) throw new Error('no layout file'); fn(ws); return ws.save(); }).then(function () { renderLayout(); if (info) { $(info).textContent = 'Saved: the dashboard follows.'; setTimeout(function () { $(info).textContent = ''; }, 2000); } return true; })
+      .catch(function () { if (info) $(info).textContent = 'Not saved: try again.'; return false; });                       // caught: the next change starts fresh
   }
   function renderLayout() {
     var none = '<div class="faint">Open the dashboard once first: it makes its layout file.</div>';
@@ -121,7 +128,7 @@
       (data.theme ? MyLMUHub.dialog.confirm('Also use the theme (colours, fonts) of this layout?', { title: 'Import a layout', ok: 'Use the theme' }) : Promise.resolve(false)).then(function (theme) {
         var added = [];
         change(function (w) { added = w.importData(data, !!theme); }, 'viewInfo');
-        saving.then(function () { MyLMUHub.dialog.alert(added.length ? 'Added: ' + added.join(', ') : 'No views in that file.'); });
+        saving.then(function (saved) { MyLMUHub.dialog.alert(!saved ? 'Not saved: try again.' : added.length ? 'Added: ' + added.join(', ') : 'No views in that file.'); });
       });
     };
     rd.readAsText(file);
