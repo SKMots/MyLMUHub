@@ -62,7 +62,7 @@
     }).then(function (x) {
       if (my !== token || !x) return;
       var key = keyOf(); if (key === shownKey) return;   // a new result file changes nothing here
-      var turn = shownKey && c.t !== '' && T[+c.t] ? T[+c.t].label : '';
+      var turn = c.t !== '' && isNaN(c.t) ? c.t : shownKey && c.t !== '' && T[+c.t] ? T[+c.t].label : '';   // Sessions / Tracks link a turn by its name
       A = x[0]; B = x[1]; extra = x[2].filter(Boolean); road = x[3] && x[3].l ? x[3] : null;
       g = B ? V.gap(A, B) : null; recA = V.rec(A); T = U.turns(recA) || [];
       if (turn && !(T[+c.t] && T[+c.t].label === turn)) { c.t = String(V.sameTurn(T, turn)); history.replaceState(null, '', link({})); key = keyOf(); }

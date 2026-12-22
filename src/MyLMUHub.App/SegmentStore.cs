@@ -8,16 +8,13 @@ namespace MyLMUHub.App;
 /// Keeps the last 50 laps, your best ever time in every segment (and when), the best lap's own segments and where the segments are (to draw them),
 /// where the sector lines are, and a small summary of every session (the last 100: laps within 5 % of your best lap, per segment their sum, sum of squares
 /// and best) so the Improve page can say which places keep costing you time over many sessions.
-/// Driving lines (where the car went, km/h, throttle, brake: SegmentLap.Line) go next to it, in segments\lines\(the same name)\: one file per lap
-/// (the last 50, about 25 KB each), best.json (your best lap's line, kept) and optimal.json (per segment the line of the lap that set your best time there).</summary>
+/// Your best lap's driving line (where the car went, km/h, throttle, brake: SegmentLap.Line) goes to segments\lines\(the same name)\best.json: it gives the maps their shape
+/// and the turns. Older versions also kept one file per lap and optimal.json there; those files are left alone.</summary>
 public sealed class SegmentStore
 {
-    public sealed class Lap { public long T { get; set; } public double Time { get; set; } public double[] Segs { get; set; } }
-    /// <summary>A lap's driving line (a file in lines\): T = when (as in Laps), Line = SegmentLap.Line.</summary>
+    /// <summary>best.json: T = when (as in Laps), Line = SegmentLap.Line.</summary>
     public sealed class LineLap { public long T { get; set; } public double Time { get; set; } public double[] Line { get; set; } = Array.Empty<double>(); }
-    /// <summary>optimal.json: per segment the piece of line of the lap that set your best time there (null = not driven with lines yet).</summary>
-    public sealed class Optimal { public int N { get; set; } public double Length { get; set; } public LineLap[] Pieces { get; set; } = Array.Empty<LineLap>(); }
-    const int KeepLines = 50;
+    public sealed class Lap { public long T { get; set; } public double Time { get; set; } public double[] Segs { get; set; } }
     /// <summary>One session on this track + car (a new one after an hour without a lap).</summary>
     public sealed class Sess
     {
@@ -69,8 +66,7 @@ public sealed class SegmentStore
                 var rec = SafeFile.Read(f, t => JsonSerializer.Deserialize<Record>(t, Opt)) ?? new Record { Track = track, Car = car, Cls = cls, N = r.N, Length = r.Length };
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (rec.Best.Length != r.N) { rec.Best = Enumerable.Repeat(-1.0, r.N).ToArray(); rec.BestAt = new long[r.N]; }
-                var newBest = new List<int>();
-                for (int i = 0; i < r.N; i++) if (rec.Best[i] < 0 || lap.Segs[i] < rec.Best[i]) { rec.Best[i] = lap.Segs[i]; rec.BestAt[i] = now; newBest.Add(i); }
+                for (int i = 0; i < r.N; i++) if (rec.Best[i] < 0 || lap.Segs[i] < rec.Best[i]) { rec.Best[i] = lap.Segs[i]; rec.BestAt[i] = now; }
                 bool bestLap = rec.BestLap < 0 || lap.Time < rec.BestLap;
                 if (bestLap) { rec.BestLap = lap.Time; rec.BestLapSegs = lap.Segs; rec.BestLapAt = now; }
                 rec.Laps.Add(new Lap { T = now, Time = lap.Time, Segs = lap.Segs }); if (rec.Laps.Count > 50) rec.Laps.RemoveAt(0);
@@ -79,7 +75,7 @@ public sealed class SegmentStore
                 for (int i = 0; i < 2; i++) if (r.SectorAt[i] > 0) rec.Sectors[i] = r.SectorAt[i];
                 AddToSession(rec, lap, now);
                 SafeFile.WriteAllText(f, JsonSerializer.Serialize(rec, Opt));
-                if (lap.Line.Length >= SegmentRecorder.Stride * 20) SaveLine(LinesDir(f), r, lap, now, bestLap, newBest);
+                if (bestLap && lap.Line.Length >= SegmentRecorder.Stride * 20) SaveBestLine(LinesDir(f), lap, now);
                 Generation++;
             }
             catch (Exception) { }
@@ -108,71 +104,14 @@ public sealed class SegmentStore
 
     static string LinesDir(string recFile) => Path.Combine(Path.GetDirectoryName(recFile), "lines", Path.GetFileNameWithoutExtension(recFile));
 
-    // the lap's line: its own file (the oldest past 50 go), best.json when it is your best lap, its pieces in optimal.json where it set a best segment
-    static void SaveLine(string dir, SegmentRecorder r, SegmentLap lap, long now, bool bestLap, List<int> newBest)
+    static void SaveBestLine(string dir, SegmentLap lap, long now)
     {
         try
         {
             Directory.CreateDirectory(dir);
-            string json = JsonSerializer.Serialize(new LineLap { T = now, Time = lap.Time, Line = lap.Line }, Opt);
-            SafeFile.WriteAllText(Path.Combine(dir, now + ".json"), json);
-            foreach (var t in LapFiles(dir).Skip(KeepLines)) File.Delete(Path.Combine(dir, t + ".json"));
-            if (bestLap) SafeFile.WriteAllText(Path.Combine(dir, "best.json"), json);
-            if (newBest.Count > 0)
-            {
-                string of = Path.Combine(dir, "optimal.json"); var opt = SafeFile.Read(of, t => JsonSerializer.Deserialize<Optimal>(t, Opt));
-                if (opt == null || opt.N != r.N || opt.Pieces == null || opt.Pieces.Length != r.N) opt = new Optimal { N = r.N, Length = r.Length, Pieces = new LineLap[r.N] };
-                double step = r.Length / r.N;
-                foreach (int i in newBest) opt.Pieces[i] = new LineLap { T = now, Time = lap.Segs[i], Line = Piece(lap.Line, i * step, (i + 1) * step) };
-                SafeFile.WriteAllText(of, JsonSerializer.Serialize(opt, Opt));
-            }
+            SafeFile.WriteAllText(Path.Combine(dir, "best.json"), JsonSerializer.Serialize(new LineLap { T = now, Time = lap.Time, Line = lap.Line }, Opt));
         }
         catch (Exception) { }
-    }
-    // the lap files in a lines folder (their times), newest first
-    static List<long> LapFiles(string dir) => Directory.GetFiles(dir, "*.json").Select(x => long.TryParse(Path.GetFileNameWithoutExtension(x), out long v) ? v : -1)
-        .Where(t => t > 0).OrderByDescending(t => t).ToList();
-    // the readings from a to b (metres), with the one before and the one after, so the pieces join up
-    public static double[] Piece(double[] line, double a, double b)
-    {
-        int S = SegmentRecorder.Stride, n = line.Length / S, i0 = 0, i1 = n - 1;
-        while (i0 < n - 1 && line[(i0 + 1) * S] <= a) i0++;
-        while (i1 > 0 && line[(i1 - 1) * S] >= b) i1--;
-        if (n == 0 || i1 < i0) return Array.Empty<double>();
-        return line.Skip(i0 * S).Take((i1 - i0 + 1) * S).ToArray();
-    }
-
-    /// <summary>/api/segments?key=&amp;line=: list = { best: {t, time} | null, optimal: pieces known, n, laps: [{t, time}] newest first };
-    /// best / optimal / a lap's t = that file as it is. null = none.</summary>
-    public string Line(string key, string which)
-    {
-        if (string.IsNullOrEmpty(key) || key != Path.GetFileName(key) || !key.EndsWith(".json")) return null;
-        lock (gate)
-        {
-            try
-            {
-                string dir = LinesDir(Path.Combine(Dir, key));
-                if (which == "list")
-                {
-                    var laps = new List<object>(); object best = null; int pieces = 0, n = 0;
-                    if (Directory.Exists(dir))
-                    {
-                        var rec = Load(Path.Combine(Dir, key));
-                        foreach (long t in LapFiles(dir)) laps.Add(new { t, time = rec?.Laps.FirstOrDefault(x => x.T == t)?.Time ?? -1 });
-                        string bf = Path.Combine(dir, "best.json");
-                        if (File.Exists(bf)) { var b = JsonSerializer.Deserialize<LineLap>(File.ReadAllText(bf), Opt); if (b != null) best = new { t = b.T, time = b.Time }; }
-                        string of = Path.Combine(dir, "optimal.json");
-                        if (File.Exists(of)) { var o = JsonSerializer.Deserialize<Optimal>(File.ReadAllText(of), Opt); if (o?.Pieces != null) { n = o.N; pieces = o.Pieces.Count(x => x != null && x.Line.Length > 0); } }
-                    }
-                    return JsonSerializer.Serialize(new { best, optimal = pieces, n, laps }, Opt);
-                }
-                string file = which == "best" || which == "optimal" ? which : long.TryParse(which, out long tt) && tt > 0 ? tt.ToString() : null;
-                if (file == null) return null;
-                string path = Path.Combine(dir, file + ".json");
-                return File.Exists(path) ? File.ReadAllText(path) : null;
-            }
-            catch (Exception) { return null; }
-        }
     }
 
     // the best lap's line without the throttle: [d, x, z, km/h, brake %, ...] (null = none)

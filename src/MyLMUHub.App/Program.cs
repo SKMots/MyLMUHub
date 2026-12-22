@@ -73,7 +73,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         server.PaceInfo = pace.Info; pump.Pace = pace;
         server.PaceSet = pace.Set;
         server.CarLaps = pace.CarLaps;
-        var segments = new SegmentStore(); pump.Segments = replay == null ? segments : null; server.Segments = segments.Info; server.SegmentLine = segments.Line;   // segment times: only from the live game
+        var segments = new SegmentStore(); pump.Segments = replay == null ? segments : null; server.Segments = segments.Info;   // segment times: only from the live game
         var guests = new Guests(settings); pace.Guests = guests; segments.Guest = () => guests.Current;   // guest mode: a friend's data apart from yours
         guests.Changed += () => { pace.GuestChanged(); segments.Bump(); };
         server.GuestInfo = () => guests.Info(pace.GuestFiles);

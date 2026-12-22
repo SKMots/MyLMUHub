@@ -89,7 +89,7 @@
     ['strategy', 'strategy.html', 'Strategy', 'Plan an endurance race, and follow the plan during it'],
     ['team', 'team.html', 'Team', 'Your team: its races, everyone\'s race pace, the members']
   ];
-  var UNDER = { live: 'strategy', pace: 'tracks', potential: 'tracks', lapview: 'sessions' };   // pages without a word of their own
+  var UNDER = { live: 'strategy' };   // pages without a word of their own
   function menuHtml(active) {
     var on = UNDER[active] || active;
     return '<nav class="nav" aria-label="Menu">' + MENU.map(function (p) {
@@ -225,7 +225,7 @@
           (here ? '<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn" id="gStop">Stop: keep his data (hidden from you)</button><button class="btn" id="gDel">Stop and delete his data</button></div>' : '<div class="faint">Switch it on the PC the app runs on.</div>');
       } else {
         h = '<div class="pop-h">Guest driver</div><div class="muted" style="margin-bottom:12px">A friend drives on your rig? He drives under your game account, so the app tells his laps from yours by the time: switch this on when he sits down.' +
-          ' Until you switch it off, the app shows his laps (Race Pace, Improve, best lap ever, segments) and keeps them out of yours.</div>' +
+          ' Until you switch it off, the app shows his laps (sessions, tracks, best lap ever, turn times) and keeps them out of yours.</div>' +
           (here ? '<div class="bar" style="gap:8px"><input class="input" id="gName" placeholder="His name" maxlength="40" style="min-width:0;flex:1"><button class="btn lime" id="gStart">Start</button></div>' : '<div class="faint">Switch it on the PC the app runs on.</div>');
       }
       var old = (g.guests || []).filter(function (x) { return x.name !== g.current; });

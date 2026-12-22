@@ -165,8 +165,10 @@
     Promise.all([g ? H.json('api/segments?key=' + encodeURIComponent(g.key)) : null, U.ready]).then(function (x) {
       if (my !== token) return;
       var q = x[0], z = q && !M.wetOnly(q, data.sessions) && U.zones(q, 5); if (!z || !z.zones.length) return none(s, r, about, wet, my);
+      // the turn opens in this session's laps, else in your last session here with this car that has recorded laps
+      var from = r ? s : data.sessions.filter(function (x) { return x.car === s.car && trackOf(x) === trackOf(s) && recOf(x); }).sort(function (a, b) { return b.time - a.time; })[0];
       $('turns').innerHTML = '<div class="view-two"><div><h3>' + esc(TM.name(z.zones[0]).split(' · ')[0]) + (/^Turns/.test(TM.name(z.zones[0])) ? ' cost' : ' costs') + ' you the most</h3><p>Time lost per lap against your own best, in your last ' + (z.sessions > 1 ? z.sessions + ' sessions' : 'session') + ' here with this car.</p>' +
-        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '<div class="view-do">' + about + '</div></div>' +
+        TM.lose(z.zones, from && function (label) { return '#s=' + encodeURIComponent(keyOf(from)) + '&lap=best&t=' + encodeURIComponent(label); }, from && F.day(from.time)) + '<div class="view-do">' + about + '</div></div>' +
         '<div class="map">' + TM.draw(q, TM.vals(q, z, U.segments(q), 'loss'), { zones: z.zones, W: 820, H: 500, title: function (i) { return 'Segment ' + (i + 1); } }) + '</div></div>';
     }).catch(function () { if (my === token) none(s, r, about, wet, my); });
   }

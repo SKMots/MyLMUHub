@@ -81,19 +81,6 @@
              full: a.fullAt !== null && b.fullAt !== null ? b.fullAt - a.fullAt : null, exitV: b.exitV - a.exitV, peak: b.peak - a.peak };
   }
 
-  // the biggest difference in a turn in one sentence (Improve: 'what B does differently'); name = who B is
-  function why(f, name) {
-    var r = Math.round, c = [];
-    if (f.a.brakeAt === null && f.b.brakeAt !== null) c.push([9, name + ' brakes here, you only lift.']);
-    else if (f.b.brakeAt === null && f.a.brakeAt !== null) c.push([9, name + ' only lifts here, you brake.']);
-    else if (f.brake !== null && Math.abs(f.brake) >= 3) c.push([Math.abs(f.brake) / 3, name + ' brakes ' + r(Math.abs(f.brake)) + ' m ' + (f.brake > 0 ? 'later' : 'earlier') + '.']);
-    if (Math.abs(f.minV) >= 1) c.push([Math.abs(f.minV), name + ' carries ' + r(Math.abs(f.minV)) + ' km/h ' + (f.minV > 0 ? 'more' : 'less') + ' through the slowest point.']);
-    if (f.full !== null && Math.abs(f.full) >= 5) c.push([Math.abs(f.full) / 5, name + ' is back on full throttle ' + r(Math.abs(f.full)) + ' m ' + (f.full < 0 ? 'sooner' : 'later') + '.']);
-    if (Math.abs(f.exitV) >= 1) c.push([Math.abs(f.exitV) * 0.8, name + ' leaves the turn ' + r(Math.abs(f.exitV)) + ' km/h ' + (f.exitV > 0 ? 'faster' : 'slower') + '.']);
-    c.sort(function (x, y) { return y[0] - x[0]; });
-    return c.length ? c[0][1] : 'The difference is in the line, not in the pedals.';
-  }
-
   // which laps to open (heads: { id, time, ok = it counts, wet }). best: your fastest lap that counts, in the same weather, other than `but`.
   // pick: the lap asked for; else your best of this session; when that is your fastest here too, the next one of this session (so there is something to learn)
   function fastest(l) { return l.reduce(function (m, h) { return h.time > 0 && (!m || h.time < m.time) ? h : m; }, null); }
@@ -114,6 +101,6 @@
   // the turns are worked out per lap, so another lap may number them differently: the place of the same turn (by name), '' = this lap does not have it
   function sameTurn(T, name) { for (var i = 0; i < T.length; i++) if (T[i].label === name) return i; return ''; }
 
-  P.lapView = { judge: judge, sameTurn: sameTurn, best: best, pick: pick, why: why, decode: decode, at: at, gap: gap, gapAt: gapAt, rec: rec, turnGaps: turnGaps, undelta: undelta, turnDrive: turnDrive, turnFacts: turnFacts };
+  P.lapView = { judge: judge, sameTurn: sameTurn, best: best, pick: pick, decode: decode, at: at, gap: gap, gapAt: gapAt, rec: rec, turnGaps: turnGaps, undelta: undelta, turnDrive: turnDrive, turnFacts: turnFacts };
   if (typeof module !== 'undefined') module.exports = P.lapView;
 })(typeof window !== 'undefined' ? window : globalThis);

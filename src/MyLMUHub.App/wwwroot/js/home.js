@@ -1,4 +1,4 @@
-// Home page: live session summary, the last 7 days (pace-week.js), the two features, your recent sessions.
+// Home page: live session summary, the last 7 days (pace-week.js), Race Control, your recent sessions.
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, F = P.format, M = P.paceMath, R = P.paceRef, H = P.hub;
@@ -50,8 +50,7 @@
   });
 
   H.loadPace(function (i) {
-    $('rpProg').hidden = false; $('rpProg').firstChild.style.width = (i.total ? Math.round(100 * i.done / i.total) : 0) + '%';
-    $('rpNote').textContent = 'Reading result files: ' + i.done + ' / ' + i.total;
+    $('weekSub').textContent = 'Reading result files: ' + i.done + ' / ' + i.total;
   }, function (i) { show(i); H.watchPace(i.gen, show); });                                 // then follows new laps / result files by itself (hub.js watchPace)
 
   // Get started: your driver names, your results folder (found by itself), your team. A step is done by itself when the app sees it; Hide keeps it away.
@@ -61,7 +60,7 @@
     var hidden = false; try { hidden = localStorage.getItem('pw-start-hidden') === '1'; } catch (e) {}
     var S = [
       ['names', 'Your driver names', 'As the game shows them (part of the name is enough), so the app knows which laps are yours.', 'Settings: your driver names', 'settings.html'],
-      ['folder', 'Your result files', 'The game\'s results folder: found by itself through Steam. Your race pace and Improve come from it.', 'Settings: results folder', 'settings.html'],
+      ['folder', 'Your result files', 'The game\'s results folder: found by itself through Steam. Your sessions and race pace come from it.', 'Settings: results folder', 'settings.html'],
       ['team', 'Join your team (optional)', 'Log in with Discord and join with your team\'s invite link: team races, everyone\'s race pace and live races are shared.', 'Settings: Online', 'settings.html']
     ];
     var known = S.every(function (s) { return startData[s[0]] !== null; }), done = S.filter(function (s) { return startData[s[0]]; }).length;
@@ -81,16 +80,12 @@
 
   function show(i) {
     startData.names = !!(i.names && i.names.length && i.names[0]); startData.folder = !i.error && (i.sessions || []).length > 0; startCard();
-    $('rpProg').hidden = true; $('rpNote').textContent = i.error || '';
     H.setWho(i.names && i.names[0]);
     if (i.names && i.names[0]) $('hello').textContent = 'Welcome back, ' + i.names[0].split(/[ #]/)[0];
-    var ss = i.sessions || [], groups = M.groups(ss), tracks = {}, laps = 0;
-    ss.forEach(function (s) { tracks[s.track] = 1; laps += s.laps.length; });
-    $('rpSessions').textContent = F.count(ss.length); $('rpLaps').textContent = F.count(laps) + ' laps';
-    $('rpCombos').textContent = F.count(groups.length); $('rpTracks').textContent = Object.keys(tracks).length + ' tracks';
+    var ss = i.sessions || [];
     recent(ss.slice(-8).reverse());
     var refP = H.inApp ? H.json('api/reference') : Promise.reject();                          // the sheet's game patches (which sessions are an older version)
-    refP.then(function (r) { return R.parse(r.csv); }, function () { return {}; }).then(function (ref) { P.paceWeek(ss, ref); });
+    refP.then(function (r) { return R.parse(r.csv); }, function () { return {}; }).then(function (ref) { P.paceWeek(ss, ref); if (i.error) $('weekSub').textContent = i.error; });
   }
 
   function recent(list) {

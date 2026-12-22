@@ -30,7 +30,7 @@
     <!-- you: driver names, results folder, my sessions -->
     <section class="card">
       <h2>Your driver names</h2>
-      <div class="sub">Tick every name you race under (online and offline): Race Pace, Improve and your team's race pace count only these drivers' laps. Most seen in your result files:</div>
+      <div class="sub">Tick every name you race under (online and offline): your sessions, your tracks and your team's race pace count only these drivers' laps. Most seen in your result files:</div>
       <div class="namelist" id="nameList"><span class="faint">Loading...</span></div>
       <label class="field" style="margin-top:12px">Add a name (exactly as in the game)<input class="input" id="addName" placeholder="e.g. Alex D#1234"></label>
       <label class="field" style="margin-top:10px">Results folder (empty = found through Steam)<input class="input" id="folder"></label>
@@ -57,7 +57,7 @@
         <div class="faint" style="margin-top:4px">While you drive, a short summary (track, car, lap, position) goes to your teams every 30 s. Only while a team-mate watches you (their Live page, or spectating your car) do your car's own numbers (tyres, fuel, VE, damage, lap times) go every 2 s. Kept on the server only while you drive.</div>
         <div class="sub" style="margin:14px 0 6px">Your shared links</div>
         <div id="shareList" class="faint">Loading...</div>
-        <div class="faint" style="margin-top:4px">Lap viewer &gt; Share makes a link anyone can open for 3 days (no login needed). Stop sharing deletes it at once.</div>
+        <div class="faint" style="margin-top:4px">Share on an open lap makes a link anyone can open for 3 days (no login needed). Stop sharing deletes it at once.</div>
         <div class="sub" style="margin:14px 0 6px">Your devices</div>
         <div id="devList" class="faint">Loading...</div>
         <div class="faint" style="margin-top:10px">On your phone: open <span id="srvName">app.mylmuhub.com</span> and log in with Discord.</div>
@@ -102,7 +102,7 @@
     <details class="manage" id="manageBox">
       <summary><h2>Manage result files</h2> <span class="faint">hide, give to a guest, delete</span></summary>
       <div class="sub" style="margin-top:10px">Every result file with laps under your driver names. Someone else drove on your rig without guest mode? Tick those sessions and hide them
-        from your data, give them to a guest (he sees them in guest mode) or delete them (the file goes to the Recycle Bin). Race Pace, Improve, Home and the best lap ever follow straight away.</div>
+        from your data, give them to a guest (he sees them in guest mode) or delete them (the file goes to the Recycle Bin). Sessions, Tracks, Home and the best lap ever follow straight away.</div>
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
         <span class="seg" id="segShow"><button data-v="" class="on">All</button><button data-v="mine">Mine</button><button data-v="hidden">Hidden</button><button data-v="guest">Guests</button></span>
         <input class="input" id="mFind" placeholder="Search track, car, guest" style="min-width:220px">

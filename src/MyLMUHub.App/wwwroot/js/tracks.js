@@ -7,7 +7,7 @@
   'use strict';
   var P = root.MyLMUHub, F = P.format, M = P.paceMath, R = P.paceRef, U = P.potentialMath, TM = P.trackMap, H = P.hub, esc = H.esc;
   function $(id) { return document.getElementById(id); }
-  var data = null, ref = null, segs = [], cls = '', find = '', slow = 0.05, period = 0, old = true, all = null, shown = null, cur = null, token = 0, again = null, moreOpen = false;
+  var data = null, ref = null, segs = [], laps = [], cls = '', find = '', slow = 0.05, period = 0, old = true, all = null, shown = null, cur = null, token = 0, again = null, moreOpen = false;
   try { cls = localStorage.getItem('pw-pace-class') || ''; } catch (e) {}
   H.header('tracks');
 
@@ -154,8 +154,9 @@
       var q = null, z = null; x.slice(1).some(function (r) { var y = M.wetOnly(r, data.sessions) ? null : U.zones(r, 5); if (y && y.zones.length) { q = r; z = y; } return !!q; });
       if (!z) return none();
       var n = TM.name(z.zones[0]);
+      var s = t.sessions.filter(function (s) { return s.car === q.car && M.recordingOf(s, data.sessions, laps); }).sort(function (a, b) { return b.time - a.time; })[0];
       $('turns').innerHTML = '<div class="view-two"><div><h3>' + esc(n.split(' · ')[0]) + (/^Turns/.test(n) ? ' cost' : ' costs') + ' you the most</h3><p>Time lost per lap against your own best, in the ' + esc(q.car) + '.</p>' +
-        z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '</div>' +
+        TM.lose(z.zones, s && function (label) { return sesLink(s) + '&lap=best&t=' + encodeURIComponent(label); }, s && F.day(s.time)) + '</div>' +
         '<div class="map">' + TM.draw(q, TM.vals(q, z, U.segments(q), 'loss'), { zones: z.zones, W: 820, H: 460, title: function (i) { return 'Segment ' + (i + 1); } }) + '</div></div>';
     }).catch(function () { if (my === token) none(); });
     function none() {
@@ -187,7 +188,9 @@
       if (!watching) { watching = true; H.watchPace(i.gen, function (n) { data = n; route(); segLoad(); }); }                       // new laps / files: the turn times too
     });
   }
-  function segLoad() { if (H.inApp) H.json('api/segments').then(function (x) { segs = x.list || []; route(); }, function () {}); }
+  function segLoad() {
+    if (H.inApp) Promise.all([H.json('api/segments'), H.json('api/laps?list=1').catch(function () { return []; })]).then(function (x) { segs = x[0].list || []; laps = Array.isArray(x[1]) ? x[1] : []; route(); }, function () {});
+  }
   var watching = false;
   (H.inApp ? H.json('api/reference').then(function (r) { return r.csv; }) : Promise.resolve('')).catch(function () { return ''; }).then(function (csv) { ref = R.parse(csv); route(true); });
   P.board.change = function () { route(); };                                              // logged in or out

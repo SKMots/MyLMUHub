@@ -181,8 +181,6 @@
   // Race Pace page: time over a reference (+0.412), % over a reference (ratio 1.0123 -> +1.23%), consistency (± 0.456s), date (Oct 25, 2026), counts (12,345)
   function plusSec(d) { return has(d) && isFinite(d) ? diff(d, 3) : '--'; }
   function pctOver(r) { return r > 0 && isFinite(r) ? diff((r - 1) * 100, 2) + '%' : '--'; }
-  // Untapped potential: a difference of two ratios in % points (0.0123 -> '+1.23%'); metres round the lap as km ('1.25 km')
-  function pctPts(d) { return has(d) && isFinite(d) ? diff(d * 100, 2) + '%' : '--'; }
   function km(m) { return m >= 0 && isFinite(m) ? (m / 1000).toFixed(2) + ' km' : '--'; }
   function spread(s) { return s > 0 ? '± ' + s.toFixed(3) + 's' : '--'; }
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -206,7 +204,7 @@
                tyreTempColor: tyreTempColor, pressure: pressure, brakeTempColor: brakeTempColor, deg: deg, wear: wear, psi: psi, compound: compound, compoundColor: compoundColor,
                level: level, bias: bias, litres: litres, pct: pct, laps1: laps1, levelColor: levelColor, perLap: perLap, goalLevel: goalLevel, raceLaps: raceLaps,
                dentColor: dentColor, wheelColor: wheelColor, condColor: condColor, weatherText: weatherText, trackWet: trackWet, weatherColor: weatherColor, temp1: temp1,
-               hhmm: hhmm, timeOfDay: timeOfDay, forecastRows: forecastRows, plusSec: plusSec, pctOver: pctOver, pctPts: pctPts, km: km, spread: spread, day: day, count: count, wallClock: wallClock, hm: hm,
+               hhmm: hhmm, timeOfDay: timeOfDay, forecastRows: forecastRows, plusSec: plusSec, pctOver: pctOver, km: km, spread: spread, day: day, count: count, wallClock: wallClock, hm: hm,
                relGap: relGap, penalty: penalty, skyName: skyName, skyArt: skyArt, tempBand: tempBand, surface: surface, relLaps: relLaps, predGap: predGap, stops: stops, posMove: posMove };
   if (typeof module !== 'undefined') module.exports = P.format;
 })(typeof window !== 'undefined' ? window : globalThis);
