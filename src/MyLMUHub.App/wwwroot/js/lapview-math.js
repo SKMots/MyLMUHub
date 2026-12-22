@@ -8,12 +8,24 @@
   function undelta(a) { var r = new Array(a.length), s = 0; for (var i = 0; i < a.length; i++) { s += a[i]; r[i] = s; } return r; }
   function scale(a, k) { for (var i = 0; i < a.length; i++) a[i] *= k; return a; }
 
+  // the game gives gear 0 for 2 to 4 m between two gears (up shifts too): a short 0 at speed takes the next gear; standing still, or longer, is a real neutral
+  function shifts(g, v, step) {
+    for (var i = 1; i < g.length; i++) {
+      if (g[i] !== 0) continue;
+      var j = i, slow = Infinity; while (j < g.length && g[j] === 0) slow = Math.min(slow, v[j++]);
+      if (g[i - 1] > 0 && g[j] > 0 && (j - i) * step <= 10 && slow >= 10) for (var k = i; k < j; k++) g[k] = g[j];
+      i = j;
+    }
+    return g;
+  }
+
   // the stored lap -> { meta..., n, step, length, ch: { t, x, z, v, thr, brk, str, gear, rpm } }
   function decode(f) {
     var c = f.ch || {}, ch = {
       t: scale(undelta(c.t || []), 0.001), x: scale(undelta(c.x || []), 0.1), z: scale(undelta(c.z || []), 0.1), v: scale(undelta(c.v || []), 0.1),
       thr: scale(undelta(c.thr || []), 0.1), brk: scale(undelta(c.brk || []), 0.1), str: scale(undelta(c.str || []), 0.1), gear: undelta(c.gear || []), rpm: undelta(c.rpm || [])
     };
+    shifts(ch.gear, ch.v, f.step || 2);
     return { track: f.track, car: f.car, cls: f.cls, driver: f.driver, lap: f.lap, time: f.time, valid: f.valid, pit: f.pit, start: f.sessionStart, at: f.at,
              step: f.step || 2, length: f.length, n: ch.t.length, ch: ch };
   }
