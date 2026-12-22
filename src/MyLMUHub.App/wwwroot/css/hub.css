@@ -404,3 +404,14 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 @media (max-width:1100px) { .lp-two { grid-template-columns:1fr; } }
 /* the maps on Sessions and Tracks: the same darker box */
 .view-two .map { align-self:start; margin-top:24px; padding:16px; background:var(--side); border-radius:12px; } .view-two .map:empty { display:none; }
+
+/* everything you can click looks it, without pointing at it (owner 2026-12-22, docs/DESIGN.md section 3, C1): a link = a grey button, a row that opens something ends in an
+   arrow, a bar that opens something has its number underlined */
+.view .btn:not(.lime), .view-do a:not(.btn), .view-t a, .lp h3 small a, .lp-link, .view details > summary { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:var(--tile); color:var(--text); font-size:14px; font-weight:600; line-height:1.4; cursor:pointer; }
+.view .btn:not(.lime):hover, .view-do a:not(.btn):hover, .view-t a:hover, .lp h3 small a:hover, .lp-link:hover, .view details > summary:hover { background:var(--tile2); border-color:var(--faint); text-decoration:none; }
+.view-do a:not(.lime):not(.lp-back)::after, .view details > summary::after { content:"\203A"; color:var(--muted); } .view details > summary { list-style:none; } .view details > summary::after { transform:rotate(90deg); } .view details[open] > summary::after { transform:rotate(-90deg); }
+.view-hero .lp-cmp { padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:var(--tile); } .view-hero .lp-cmp:hover { background:var(--tile2); border-color:var(--faint); } .lp-cmp i { color:var(--text); }
+.side-row::after, .side-lvl::after { content:"\203A"; color:var(--muted); font-size:18px; } .side-row { gap:12px; padding-right:16px; } .side-lvl { position:relative; } .side-lvl::after { position:absolute; right:16px; top:50%; transform:translateY(-50%); } .side-row.on::after, .side-row:hover::after, .side-lvl:hover::after { color:var(--text); }
+.view-tbl tr[data-href] td:last-child::after { content:"\203A"; margin-left:12px; color:var(--muted); font-size:18px; } .view-tbl tr[data-href]:hover td:last-child::after { color:var(--text); } .view-tbl th:last-child { padding-right:26px; }
+.lapbars a { cursor:pointer; } .lapbars a text:not(.v) { fill:var(--text); text-decoration:underline; text-underline-offset:3px; }
+.lp-turns a { border:1px solid var(--line); cursor:pointer; } .lp-turns a:hover { border-color:var(--faint); }
