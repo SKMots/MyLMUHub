@@ -116,6 +116,11 @@
     return recs.filter(function (r) { return owner(r) === s; }).sort(function (a, b) { return Math.abs(a.start - s.time) - Math.abs(b.start - s.time); })[0] || null;
   }
 
-  P.paceMath = { recordingOf: recordingOf, bars: bars, recorded: recorded, median: median, mean: mean, sd: sd, classify: classify, stats: stats, session: session, combine: combine, groups: groups, weekly: weekly };
+  // segment times (a SegmentStore record) whose best lap was driven on wet tyres: you have no dry laps in it, so the turns say nothing about your pace
+  function wetOnly(rec, sessions) {
+    return !!rec && rec.bestLap > 0 && sessions.some(function (s) { return (s.laps || []).some(function (l) { return (l[5] & 2) && l[1] > 0 && Math.abs(l[1] - rec.bestLap) < 0.002; }); });
+  }
+
+  P.paceMath = { wetOnly: wetOnly, recordingOf: recordingOf, bars: bars, recorded: recorded, median: median, mean: mean, sd: sd, classify: classify, stats: stats, session: session, combine: combine, groups: groups, weekly: weekly };
   if (typeof module !== 'undefined') module.exports = P.paceMath;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -48,6 +48,40 @@
              list: withPace.sort(function (a, b) { return (b.gainSec || -1e9) - (a.gainSec || -1e9); }) };
   }
 
+  // Tracks page: your numbers over some sessions of one track + class. pace = your RACE pace (5+ dry laps that count) and hot = your best dry lap, as a ratio of the sheet's times
+  function paceOf(sessions, rf, slow, old) {
+    var c = M.combine(sessions, slow, ['Race']), d = c.dry;
+    return { c: c, pace: rf && !old && d.clean >= 5 && rf.race[0] > 0 ? d.pace / rf.race[0] : null, hot: rf && !old && rf.hot > 0 && d.best ? d.best / rf.hot : null };
+  }
+  // the tracks of ONE class (every layout its own; call markOld first): now = on the current game version, furthest behind the fastest first, then the ones without a race
+  // pace, newest first; old = only driven on an older version, newest first. A track with both shows only its current sessions.
+  function classTracks(sessions, ref, slow) {
+    var by = {}, names = {}, now = [], old = [];
+    sessions.forEach(function (s) { var k = R.trackKey(s.track, s.layout); (by[k] = by[k] || []).push(s); });
+    Object.keys(by).forEach(function (k) {
+      var cur = by[k].filter(function (s) { return !s.old; }), l = (cur.length ? cur : by[k]).sort(function (a, b) { return a.time - b.time; }), s = l[l.length - 1], rf = R.lookup(ref, s.track, s.layout, s['class']), x = paceOf(l, rf, slow, !cur.length);
+      var t = { key: k, course: s.track, layout: s.layout, name: R.trackName(s.track, s.layout) || s.track, sessions: l, last: s.time, ref: rf, old: !cur.length, cars: [], c: x.c, pace: x.pace, hot: x.hot };
+      l.forEach(function (q) { if (t.cars.indexOf(q.car) < 0) t.cars.push(q.car); });
+      names[t.name] = (names[t.name] || 0) + 1; (t.old ? old : now).push(t);
+    });
+    now.concat(old).forEach(function (t) { if (names[t.name] > 1 && t.layout) t.name += ' · ' + R.variantLabel(t.name, t.layout); });   // several layouts of one track: name them
+    var newest = function (a, b) { return b.last - a.last; };
+    return { now: now.sort(function (a, b) { return (b.pace || 0) - (a.pace || 0) || newest(a, b); }), old: old.sort(newest) };
+  }
+  // your level over tracks: the mean of the ratios (as on Race Pace)
+  function levelOver(list) {
+    var p = list.map(function (t) { return t.pace; }).filter(Boolean), h = list.map(function (t) { return t.hot; }).filter(Boolean);
+    return { pace: M.mean(p), hot: M.mean(h), paceN: p.length };
+  }
+  // your progress: per race (5+ laps that count) [time, % behind the fastest] averaged over the last 5 races; with 6 or more races it starts at the 5th
+  function raceLine(list, slow) {
+    var p = [];
+    list.forEach(function (t) { if (t.ref) t.sessions.forEach(function (s) { var x = s.type === 'Race' && paceOf([s], t.ref, slow).pace; if (x) p.push([s.time, (x - 1) * 100]); }); });
+    p.sort(function (a, b) { return a[0] - b[0]; });
+    var avg = p.map(function (q, i) { return [q[0], M.mean(p.slice(Math.max(0, i - 4), i + 1).map(function (v) { return v[1]; }))]; });
+    return avg.length >= 6 ? avg.slice(4) : avg;
+  }
+
   // per track + car: the time left on the table in ONE lap = your best lap minus your optimal lap (your best three sectors added up), and how far your
   // race pace is from your best lap (consistency). Dry laps, current game version.
   function optimal(sessions, slow) {
@@ -393,7 +427,7 @@
 
   P.potentialMath = { markOld: markOld, tracks: tracks, optimal: optimal, segments: segments, focus: focus, zones: zones, segSessions: segSessions, windows: windows, sectorAt: sectorAt, repeats: repeats, fastestCar: fastestCar,
                       lineSpot: lineSpot, lineMedian: lineMedian, spotTips: spotTips, optimalLine: optimalLine, turns: turns,
-                      apexes: apexes, turnLabel: turnLabel, whereOnLap: whereOnLap, setTurns: function (t) { TURNS = t || null; } };
+                      apexes: apexes, turnLabel: turnLabel, whereOnLap: whereOnLap, paceOf: paceOf, classTracks: classTracks, levelOver: levelOver, raceLine: raceLine, setTurns: function (t) { TURNS = t || null; } };
   // the turn table, loaded once in the page (pages wait for it before they draw turns; without it the turns come from your speed as before)
   P.potentialMath.ready = typeof fetch === 'function' && typeof document !== 'undefined' ? fetch('data/turns.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (t) { TURNS = t || null; }, function () {}) : Promise.resolve();
   if (typeof module !== 'undefined') module.exports = P.potentialMath;

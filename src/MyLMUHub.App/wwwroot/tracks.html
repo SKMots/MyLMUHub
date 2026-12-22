@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My LMU Hub - Tracks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/hub.css">
+<script>try { var t = localStorage.getItem('pw-hub-theme'); if (t) document.documentElement.setAttribute('data-hub-theme', t); } catch (e) {}</script>
+</head>
+<body>
+<div class="wrap">
+  <header id="hdr"></header>
+
+  <div class="work">
+    <!-- left: your level in one class, then its tracks (every layout its own track), most to gain first -->
+    <aside class="side">
+      <div class="side-top">
+        <nav class="seg side-tabs" aria-label="Sessions or tracks"><a class="segl" href="sessions.html">Sessions</a><a class="segl on" href="tracks.html" aria-current="page">Tracks</a></nav>
+        <input class="input" id="find" type="search" placeholder="Find a track or car" aria-label="Find a track or car">
+        <div class="side-pick"><select class="sel" id="selCls" aria-label="Class"></select>
+          <button class="btn" id="filt" type="button" aria-expanded="false" aria-controls="filtBox">Filter</button></div>
+        <div class="side-filt" id="filtBox" hidden>
+          <label>Period <select class="sel" id="selPeriod"><option value="0">All time</option><option value="365">Last 12 months</option><option value="90">Last 3 months</option></select></label>
+          <label title="A lap this much slower than your usual one (incident, traffic, yellow) does not count for the pace">Leave out slow laps <select class="sel" id="selSlow"><option value="0.03">over 3 %</option><option value="0.05" selected>over 5 %</option><option value="0.07">over 7 %</option><option value="0.1">over 10 %</option></select></label>
+          <label>Older game versions <input type="checkbox" id="chkOld" checked></label>
+        </div>
+      </div>
+      <a class="side-lvl" id="lvl" href="#level" hidden></a>
+      <nav class="side-list" id="list" aria-label="Your tracks"></nav>
+      <div class="side-foot" id="count">Reading your result files...</div>
+    </aside>
+
+    <!-- right: the chosen track (#t=track&k=class, &c=car for one car) or your level (#level) -->
+    <main class="view" id="detail"></main>
+  </div>
+</div>
+<div id="tip"></div>
+<script src="js/format.js"></script>
+<script src="js/pace-math.js"></script>
+<script src="js/pace-ref.js"></script>
+<script src="js/potential-math.js"></script>
+<script src="js/dialog.js"></script>
+<script src="js/hub.js"></script>
+<script src="js/trackmap.js"></script>
+<script src="js/tracks.js"></script>
+</body>
+</html>

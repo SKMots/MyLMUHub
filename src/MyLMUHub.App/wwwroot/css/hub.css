@@ -343,7 +343,7 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .lb-row > .btn.quiet { padding:2px 8px; font-size:11px; opacity:.7; } .lb-row:hover > .btn.quiet { opacity:1; }
 #lbOn select { background:var(--tile); color:var(--text); border:1px solid var(--line, transparent); border-radius:8px; padding:4px 8px; max-width:100%; }
 #lbSrcBar[hidden], #lbOn[hidden] { display:none; }
-/* the Analyse workspace (owner 2026-12-22, DESIGN.md section 7, direction B): a list on the left, the chosen one on the right, no cards. Used by Sessions; Tracks follows */
+/* the Analyse workspace (owner 2026-12-22, DESIGN.md section 7, direction B): a list on the left, the chosen one on the right, no cards. Used by Sessions and Tracks */
 .work { display:grid; grid-template-columns:400px minmax(0,1fr); gap:56px; align-items:start; margin-top:14px; }
 .side { position:sticky; top:124px; height:calc(100vh - 140px); display:flex; flex-direction:column; background:var(--side); border-radius:12px; overflow:hidden; }
 .side-top { padding:16px 16px 8px; } .side-top .input { width:100%; min-width:0; } .side-pick { display:flex; gap:8px; margin-top:8px; } .side-pick .sel { flex:1; min-width:0; }
@@ -365,5 +365,16 @@ a.who { color:var(--text); text-decoration:none; } a.who.on { border-color:var(-
 .view-do { display:flex; flex-wrap:wrap; align-items:center; gap:24px; margin-top:24px; } .view-do .btn { font-size:16px; padding:12px 24px; } .view-do a:not(.btn) { font-weight:600; } .view-do a:not(.btn):hover { text-decoration:underline; }
 .view p { font-size:16px; line-height:1.5; color:var(--muted); margin:0; } .view details { margin-top:32px; } .view details > summary { font-weight:600; } .view details .tbl { max-width:900px; margin-top:12px; }
 .lapbars { display:block; width:100%; } .lapbars a:hover rect { stroke:var(--text); stroke-width:2; } .lapbars text { fill:var(--muted); font-size:12px; text-anchor:middle; }
+/* Tracks: the switch, your level above the list, the filters, bars + cars side by side, the level steps */
+.side-tabs { display:flex; margin-bottom:8px; } .side-tabs .segl { flex:1; text-align:center; }
+.side-filt { display:grid; gap:8px; margin-top:8px; font-size:14px; color:var(--muted); } .side-filt[hidden] { display:none; } .side-filt label { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:32px; } .side-filt input { width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.side-lvl { display:block; padding:8px 24px; font-size:14px; color:var(--muted); } .side-lvl[hidden] { display:none; } .side-lvl b { font-size:32px; line-height:1.2; margin-right:8px; } .side-lvl span { font-weight:600; } .side-lvl:hover { background:var(--tile); } .side-lvl.on { background:var(--tile2); }
+.side-lvl:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; } .side-row > span:last-child { text-align:right; } .side-row.old { opacity:.65; } .side-row.old.on { opacity:1; }
+.view-t a { font-size:14px; font-weight:600; margin-left:8px; color:var(--text); } .view-t a:hover { text-decoration:underline; } .view-hero .fact b small { font-size:16px; font-weight:400; color:var(--muted); }
+.view-cars { display:grid; grid-template-columns:minmax(0,3fr) minmax(360px,2fr); gap:56px; } .lapbars text.v { fill:var(--text); } .view .view-key { font-size:14px; margin-top:8px; }
+.view-tbl { width:100%; border-collapse:collapse; font-size:16px; font-variant-numeric:tabular-nums; } .view-tbl td, .view-tbl th { padding:0 8px; height:42px; text-align:right; white-space:nowrap; } .view-tbl th { height:24px; font-size:12px; font-weight:400; color:var(--muted); }
+.view-tbl td:first-child, .view-tbl th:first-child { text-align:left; } .view-tbl td:first-child { font-weight:600; } .view-tbl small { color:var(--muted); font-size:14px; } .view-tbl tbody tr { cursor:pointer; } .view-tbl tbody tr:hover { background:var(--tile); } .view-tbl tr.on { background:var(--tile2); }
+.view-bands { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; } .view-bands div { border-top:8px solid color-mix(in srgb, var(--c) 35%, transparent); padding-top:8px; font-size:14px; color:var(--muted); } .view-bands b { display:block; font-size:16px; } .view-bands .on { border-color:var(--c); } .view-bands .on b { color:var(--text); }
+@media (max-width:1500px) { .view-cars { grid-template-columns:1fr; gap:0; } .view-bands { grid-template-columns:repeat(3,1fr); gap:16px 4px; } }
 @media (max-width:1500px) { .work { grid-template-columns:320px minmax(0,1fr); gap:32px; } .view { padding-right:16px; } .view-hero .big { font-size:64px; } .view-two { gap:32px; } }
-@media (max-width:1100px) { .work { grid-template-columns:1fr; } .side { position:static; height:380px; } .view-two { grid-template-columns:1fr; } .view { padding-left:8px; } }
+@media (max-width:1100px) { .work { grid-template-columns:1fr; } .side { position:static; height:480px; } .view-two { grid-template-columns:1fr; } .view { padding-left:8px; } }

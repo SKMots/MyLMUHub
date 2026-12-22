@@ -57,6 +57,7 @@
     if (!data) return;
     cur = pick();
     if (cur) try { sessionStorage.setItem('pw-ses', JSON.stringify({ key: keyOf(cur), newest: keyOf(newest()) })); } catch (e) {}
+    if (cur) $('toTracks').href = trackLink(cur);                                         // the switch opens this session's track
     list(); if (fresh) { showRow(); root.scrollTo(0, 0); }
     detail();
   }
@@ -64,7 +65,7 @@
 
   // ---------- right: one session ----------
   function fact(k, v, tip) { return '<div class="fact"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(k) + '<b>' + v + '</b></div>'; }
-  function paceLink(s) { return 'pace.html#t=' + encodeURIComponent(R.trackKey(s.track, s.layout)) + '&c=' + encodeURIComponent(s.car); }
+  function trackLink(s) { return 'tracks.html#t=' + encodeURIComponent(R.trackKey(s.track, s.layout)) + '&k=' + encodeURIComponent(clsOf(s)); }
   function lapLink(r, id) { return 'lapview.html#f=' + encodeURIComponent(r.track) + '&s=' + r.start + (id ? '&a=' + encodeURIComponent(id) : '&b=best'); }
   function detail() {
     var s = cur, my = ++token, box = $('detail');
@@ -120,10 +121,10 @@
   // the turns where you lose the most: your recent sessions on this track with THIS car (the segment times are kept per track + car, not per session)
   function segsHere(s) { return segs.filter(function (x) { return (R.trackName(x.track, '') || x.track) === trackOf(s) && clsOf({ 'class': x.cls }) === clsOf(s) && x.car === s.car; }); }
   function turns(s, r, wet, my) {
-    var g = segsHere(s)[0], about = '<a href="' + esc(paceLink(s)) + '">All about ' + esc(trackOf(s)) + '</a>', go = r ? '<a class="btn lime" href="' + esc(lapLink(r)) + '">Compare my laps</a>' : '';
+    var g = segsHere(s)[0], about = '<a href="' + esc(trackLink(s)) + '">All about ' + esc(trackOf(s)) + '</a>', go = r ? '<a class="btn lime" href="' + esc(lapLink(r)) + '">Compare my laps</a>' : '';
     Promise.all([g ? H.json('api/segments?key=' + encodeURIComponent(g.key)) : null, U.ready]).then(function (x) {
       if (my !== token) return;
-      var q = x[0], z = q && U.zones(q, 5); if (!z || !z.zones.length) return none(s, go, about, wet, my);
+      var q = x[0], z = q && !M.wetOnly(q, data.sessions) && U.zones(q, 5); if (!z || !z.zones.length) return none(s, go, about, wet, my);
       $('turns').innerHTML = '<div class="view-two"><div><h3>' + esc(TM.name(z.zones[0]).split(' · ')[0]) + (/^Turns/.test(TM.name(z.zones[0])) ? ' cost' : ' costs') + ' you the most</h3><p>Time lost per lap against your own best, in your last ' + (z.sessions > 1 ? z.sessions + ' sessions' : 'session') + ' here with this car.</p>' +
         z.zones.map(function (w) { return '<div class="view-lose"><span>' + w.n + '. ' + esc(TM.name(w)) + '</span><b>' + w.loss.toFixed(2) + ' s</b></div>'; }).join('') + '<div class="view-do">' + go + about + '</div></div>' +
         '<div class="map">' + TM.draw(q, TM.vals(q, z, U.segments(q), 'loss'), { zones: z.zones, W: 820, H: 500, title: function (i) { return 'Segment ' + (i + 1); } }) + '</div></div>';
