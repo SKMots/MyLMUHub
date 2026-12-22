@@ -125,7 +125,8 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         });
         updates.Restart = () => app.Dispatcher.BeginInvoke(() => app.Shutdown());              // the new version is already starting
         tray = new Tray(() => OpenHub(), () => OpenRaceControl(), () => app.Shutdown());
-        server.AppInfo = () => new { closeToTray = settings.CloseToTray, startWithWindows = settings.StartWithWindows };
+        server.AppInfo = () => new { closeToTray = settings.CloseToTray, startWithWindows = settings.StartWithWindows, newUser = settings.NewUser };
+        server.Welcomed = () => { settings.NewUser = false; SettingsStore.Save(settings); };
         // the tray icon: with "keep running in the tray", or while no window is open (started with Windows) - never an app without window and icon
         server.CloseToTraySet = on => app.Dispatcher.Invoke(() => { settings.CloseToTray = on; SettingsStore.Save(settings); tray.Show(on || app.Windows.Count == 0); });
         server.StartWithWindowsSet = on => { settings.StartWithWindows = on; SettingsStore.Save(settings); Startup.Apply(on); };

@@ -70,7 +70,7 @@
     cur = location.hash === '#level' ? 'level' : l.filter(function (x) { return x.key === t; })[0] || last;
     var lapId = cur && cur !== 'level' && h.get('board') && h.get('lap'), was = $('detail').classList.contains('lp');
     list(); if (fresh) { showRow(); if (!(was && lapId)) root.scrollTo(0, 0); }           // another turn of the same lap: the page stays where you scrolled
-    again = null; token++; $('detail').classList.toggle('lp', !!lapId);
+    again = null; token++; $('detail').classList.remove('none'); $('detail').classList.toggle('lp', !!lapId);
     if (lapId) { lapView(cur, h, lapId); return; }
     P.lapPage.hide();
     if (cur && cur !== 'level' && h.get('board')) { P.board.everyone($('detail'), cur, cls, h, function (o) { return boardLink(cur, o); }, link(cur)); return; }
@@ -91,8 +91,8 @@
   function fact(k, v, tip) { return '<div class="fact"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(k) + '<b>' + v + '</b></div>'; }
   function quali(r) { var q = R.category(r); return q ? fact('Qualifying pace', '<span style="' + col(q) + '">' + q.name + '</span> <small>' + F.pctOver(r) + '</small>', 'Your best dry lap against the qualifying lap of the fastest drivers') : ''; }
   function nothing() {
-    $('detail').innerHTML = data.sessions.length ? '<h2 class="view-t"><b>Nothing driven in this period</b></h2><p>Choose a longer period under Filter.</p>'
-      : '<h2 class="view-t"><b>' + (data.error ? 'Your sessions could not be read' : 'No tracks yet') + '</b></h2><p>' + esc(data.error || 'Drive a session, or tick the driver names you race under.') + '</p><div class="view-do"><a class="btn lime" href="settings.html">Set your driver names</a></div>';
+    if (!data.sessions.length) { $('detail').classList.add('none'); P.start.empty($('detail'), 'tracks', data.error); return; }
+    $('detail').innerHTML = '<h2 class="view-t"><b>Nothing driven in this period</b></h2><p>Choose a longer period under Filter.</p>';
   }
   function track(t, car) {
     if (t.cars.indexOf(car) < 0) car = null;

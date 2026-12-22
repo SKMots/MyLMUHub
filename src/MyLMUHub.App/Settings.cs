@@ -38,10 +38,13 @@ public sealed class AppSettings
     public List<string> IgnoredFiles { get; set; } = new();
     /// <summary>My sessions page: result files given to a guest by hand (file name -> guest name): his, whatever the time.</summary>
     public Dictionary<string, string> FileOwners { get; set; } = new();
-    /// <summary>Closing the last window: true = the app keeps running in the taskbar's notification area (Tray.cs), false = the app quits (the default).</summary>
+    /// <summary>Closing the last window: true = the app keeps running in the taskbar's notification area (Tray.cs), false = the app quits. A new user gets true
+    /// (proposed 2026-12-22, so no lap is missed), SettingsStore.Load; a settings file from before keeps what it says.</summary>
     public bool CloseToTray { get; set; }
     /// <summary>Start with Windows, quietly in the tray (Startup.cs): on by default.</summary>
     public bool StartWithWindows { get; set; } = true;
+    /// <summary>The very first start: Home shows the welcome (Discord login or stay offline); false once that is answered. Not in a file from before = false.</summary>
+    public bool NewUser { get; set; }
 }
 
 /// <summary>A guest's time at the wheel: From .. To (unix s; To 0 = guest mode is on now).</summary>
@@ -154,9 +157,10 @@ public static class SettingsStore
     public static AppSettings Load()
     {
         // a broken file must not stop the app: it is kept as settings.json.bad and the app starts with defaults; one that cannot be opened is left alone (no saving this run)
+        bool first = !File.Exists(AppPaths.Settings);
         try { if (SafeFile.Read(AppPaths.Settings, Parse) is { } saved) return saved; }
         catch (Exception) { unread = true; }
-        var s = new AppSettings(); Save(s); return s;
+        var s = new AppSettings { NewUser = first, CloseToTray = first }; Save(s); return s;
     }
     /// <summary>The file as it is now, null = not readable (e.g. half edited by hand): nothing is changed.</summary>
     public static AppSettings Peek() { try { return Parse(File.ReadAllText(AppPaths.Settings)); } catch (Exception) { return null; } }

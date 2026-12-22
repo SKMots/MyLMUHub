@@ -12,6 +12,8 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((j && j.error) || ('error ' + r.status)); return j; }); });
   }
 
+  if (H.inApp) H.json('api/update').then(function (u) { if (u.dev) $('welAgain').style.display = ''; }, function () {});   // the first start can only be seen once: the DEV app shows it again
+
   // ---------- your driver names + results folder ----------
   var paceInfo = null;
   function loadNames() {
@@ -31,7 +33,7 @@
     if (add) list.push(add);
     var folder = $('folder').value.trim();
     fetch('api/pace', { method: 'PUT', body: JSON.stringify({ names: list, folder: paceInfo && folder === (paceInfo.folder || '') ? null : folder }) }).then(H.ok)
-      .then(function () { $('addName').value = ''; info('Saved.'); H.setWho(list[0]); document.dispatchEvent(new CustomEvent('pw-names')); loadNames(); }, function () { info('Not saved.', true); });
+      .then(function () { $('addName').value = ''; info('Saved.'); try { localStorage.setItem('pw-names-ok', '1'); } catch (e) {} H.setWho(list[0]); document.dispatchEvent(new CustomEvent('pw-names')); loadNames(); }, function () { info('Not saved.', true); });
   };
 
   // ---------- Online (OnlineClient.cs, hub.js onlineState): log in / out, your name, sharing switches, your devices ----------

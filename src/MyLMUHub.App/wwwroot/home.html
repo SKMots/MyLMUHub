@@ -10,65 +10,25 @@
 <body>
 <div class="wrap">
   <header id="hdr"></header>
-
-  <!-- the first steps (owner 2026-11-17): ticked off by themselves; hidden when all are done or after "Hide" -->
-  <section class="card start" id="startCard" style="margin-top:14px" hidden>
-    <div class="start-head"><h2>Get started</h2><span class="faint" id="startCount"></span><button type="button" class="btn" id="startHide">Hide</button></div>
-    <div class="progress"><i id="startBar"></i></div>
-    <div class="start-steps" id="startSteps"></div>
-  </section>
-
-  <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between">
-      <div>
-        <div class="big" id="hello">Welcome back</div>
-        <div class="muted" id="liveText" style="margin-top:6px">Game not running. Start Le Mans Ultimate and join a session: Race Control fills in by itself.</div>
-        <button type="button" class="btn quiet" id="wnLink" style="margin-top:10px">What is new</button> <a class="btn" id="liveLaps" href="sessions.html#live=1" style="margin-top:12px;display:none" title="every lap you finish, against your fastest: speed, throttle, brake, line, turn by turn">Open your live laps</a>
-      </div>
-      <div class="tiles" id="liveTiles" style="min-width:min(640px,100%)" hidden>
-        <div class="tile"><div class="k">Track</div><div class="v" id="lvTrack" style="font-family:var(--sans);font-size:17px">--</div></div>
-        <div class="tile"><div class="k">Session</div><div class="v" id="lvSession" style="font-family:var(--sans);font-size:17px">--</div></div>
-        <div class="tile"><div class="k">Class position</div><div class="v" id="lvPos">--</div></div>
-        <div class="tile"><div class="k">Time left</div><div class="v" id="lvLeft">--</div></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="card" style="margin-top:14px">
-    <div class="clabel">This week</div>
-    <h2>Last 7 days</h2>
-    <div class="sub" id="weekSub">Reading your result files...</div>
-    <div class="tiles" id="weekTiles" data-load></div>
-    <div class="scroll" style="margin-top:12px"><table class="tbl" id="weekTbl" data-load style="--ph:220px"></table></div>
-  </section>
-
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
-    <section class="card feature">
-      <img class="art" src="assets/logo.svg" alt="">
-      <div class="clabel">Drive</div>
-      <h2>Race Control</h2>
-      <p>The live dashboard: standings, gaps, sectors, tyres, fuel and energy, damage, the track map and the weather forecast. Opens in its own window, so you can put it full screen on another monitor (F11). Works while you drive and while you watch your team-mate.</p>
-      <div class="tiles">
-        <div class="tile"><div class="k">Following</div><div class="v" id="rcFollow" style="font-family:var(--sans);font-size:16px">--</div><div class="n">who the dashboard shows</div></div>
-        <div class="tile"><div class="k">Last lap</div><div class="v" id="rcLast">--:--.---</div><div class="n" id="rcBest">best --:--.---</div></div>
-      </div>
-      <div class="go"><button class="btn lime" id="openRc">Open Race Control</button><span class="faint">Edit the layout inside it with E</span></div>
-    </section>
-  </div>
-
-  <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div><div class="clabel">Recent</div><h2>Recent sessions</h2></div><a class="btn" href="sessions.html">All sessions</a></div>
-    <div class="sub">Your last sessions. Pace = average of the laps that count (no pit, out or incident laps). Click one for its laps.</div>
-    <div class="scroll"><table class="tbl" id="recent"><tbody><tr><td class="empty">Reading your result files...</td></tr></tbody></table></div>
-  </section>
+  <!-- everything in boxes that fill the window (js/home.js): the big one, Get started (new users), three small ones, your recent sessions -->
+  <main class="hm fill" id="home">
+    <div id="big"><section class="hm-box hm-hero"></section></div>
+    <div id="steps" hidden></div>
+    <div class="hm-row" id="row"></div>
+    <div id="recent" hidden></div>
+  </main>
 </div>
 <script src="js/format.js"></script>
 <script src="js/pace-math.js"></script>
 <script src="js/pace-ref.js"></script>
+<script src="js/potential-math.js"></script>
+<script src="js/lapview-math.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/hub.js"></script>
-<script src="js/pace-week.js"></script>
+<script src="js/trackmap.js"></script>
 <script src="js/whatsnew.js"></script>
+<script src="js/example.js"></script>
+<script src="js/start.js"></script>
 <script src="js/home.js"></script>
 </body>
 </html>

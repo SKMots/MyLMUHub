@@ -67,7 +67,7 @@
     var worst = Math.max.apply(null, vals.map(function (v, i) { return o.dim && o.dim(i) ? 0 : v || 0; }).concat([0.05])), under = '', svg = '', zs = '';
     for (var i = 0; i < n; i++) {
       var d = segPath(i); if (!d) continue;
-      var dim = o.dim && o.dim(i), f = dim ? 0 : Math.max(0, Math.min(1, (vals[i] || 0) / worst)), col = o.plain || dim ? '#3A3D43' : 'hsl(' + Math.round(130 - 130 * f) + ',75%,52%)', w = o.plain ? 16 : dim ? 5 * k : (6 + 6 * f) * k;   // dim = greyed out (not the part being talked about)
+      var dim = o.dim && o.dim(i), f = dim ? 0 : Math.max(0, Math.min(1, (vals[i] || 0) / worst)), col = o.plain || dim ? 'var(--tile2)' : 'hsl(' + Math.round(130 - 130 * f) + ',75%,52%)', w = o.plain ? 16 : dim ? 10 * k : (6 + 6 * f) * k;   // dim = greyed out (not the part being talked about)
       if (o.hi && o.hi(i)) under += '<path d="' + d + '" fill="none" stroke="' + (o.plain ? '#6B7079' : 'var(--text)') + '" stroke-width="' + (w + (o.plain ? 6 : 7)).toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"/>';   // the chosen spot (soft grey under the lines)
       svg += '<path data-i="' + i + '" d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w.toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"><title>' + esc(o.title ? o.title(i) : '') + '</title></path>';
     }

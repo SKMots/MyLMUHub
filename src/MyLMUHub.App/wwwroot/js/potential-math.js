@@ -252,7 +252,8 @@
   }
 
   P.potentialMath = { markOld: markOld, segments: segments, zones: zones, segSessions: segSessions, windows: windows, sectorAt: sectorAt, turns: turns,
-                      apexes: apexes, turnLabel: turnLabel, whereOnLap: whereOnLap, paceOf: paceOf, classTracks: classTracks, levelOver: levelOver, raceLine: raceLine, setTurns: function (t) { TURNS = t || null; } };
+                      apexes: apexes, turnLabel: turnLabel, whereOnLap: whereOnLap, paceOf: paceOf, classTracks: classTracks, levelOver: levelOver, raceLine: raceLine, setTurns: function (t) { TURNS = t || null; },
+                      know: function (track, list) { TURNS = TURNS || {}; TURNS[track] = list; } };   // one more track (example.js)
   // the turn table, loaded once in the page (pages wait for it before they draw turns; without it the turns come from your speed as before)
   P.potentialMath.ready = typeof fetch === 'function' && typeof document !== 'undefined' ? fetch('data/turns.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (t) { TURNS = t || null; }, function () {}) : Promise.resolve();
   if (typeof module !== 'undefined') module.exports = P.potentialMath;

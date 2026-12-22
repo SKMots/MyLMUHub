@@ -104,6 +104,8 @@ public sealed class DashServer : IDisposable
     public Func<object> AppInfo { get; set; }
     public Action<bool> CloseToTraySet { get; set; }
     public Action<bool> StartWithWindowsSet { get; set; }
+    /// <summary>POST /api/app?welcomed=1: the welcome of the first start is answered.</summary>
+    public Action Welcomed { get; set; }
     /// <summary>The V4 lap recorder (Settings page): GET = its numbers (null = not recording: a replay); POST ?do=package = zip the laps onto the desktop (this PC only).</summary>
     public Func<object> LapsInfo { get; set; }
     public Func<string> LapsPackage { get; set; }
@@ -185,7 +187,7 @@ public sealed class DashServer : IDisposable
             if (path == "/api/net") { await Net(ctx); return; }
             if (path == "/api/app" && AppInfo != null)
             {
-                if (ctx.Request.HttpMethod == "POST") { if (!ctx.Request.IsLocal) { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("only on this PC")); return; } if (ctx.Request.QueryString["closeToTray"] is string ct) CloseToTraySet?.Invoke(ct == "1"); if (ctx.Request.QueryString["startWithWindows"] is string sw) StartWithWindowsSet?.Invoke(sw == "1"); }
+                if (ctx.Request.HttpMethod == "POST") { if (!ctx.Request.IsLocal) { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("only on this PC")); return; } if (ctx.Request.QueryString["closeToTray"] is string ct) CloseToTraySet?.Invoke(ct == "1"); if (ctx.Request.QueryString["startWithWindows"] is string sw) StartWithWindowsSet?.Invoke(sw == "1"); if (ctx.Request.QueryString["welcomed"] == "1") Welcomed?.Invoke(); }
                 await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(AppInfo(), Opt)); return;
             }
             if (path == "/api/twitch" && Twitch != null) { await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(await Twitch(ctx.Request.QueryString["channel"]), Opt)); return; }

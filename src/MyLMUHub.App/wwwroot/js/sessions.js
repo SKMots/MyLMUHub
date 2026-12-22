@@ -1,6 +1,7 @@
 // Sessions page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7). Left: every session of yours (api/pace: result files + the one you drive now), newest
 // first, filtered by text / class / type. Right: the chosen one (#s=file|car, else the one you picked last, else the newest): best lap, result, a bar per lap
 // (a recorded one opens in the lap viewer, #...&lap=: lap.js, on the same right side), the turns where you lose the most with this car here (api/segments) and the map.
+// #example=1 = the made-up example lap (example.js), also with no sessions at all: that is when Home and the empty pages open it.
 // #live=1 (the Live laps button) = the lap viewer on the session you drive now: every lap you finish appears by itself.
 // Managing the result files moved to Settings (manage-files.js).
 (function (root) {
@@ -55,7 +56,9 @@
     return by(k) || n;
   }
   function route(fresh) {
+    if (isExample()) { example(); return; }
     if (!data) return;
+    $('detail').classList.remove('none');
     if (isLive()) { liveSeen = null; liveLaps(); return; }
     $('detail').classList.remove('wait'); cur = pick();
     if (cur) try { sessionStorage.setItem('pw-ses', JSON.stringify({ key: keyOf(cur), newest: keyOf(newest()) })); } catch (e) {}
@@ -68,7 +71,15 @@
     if (id && !recReady && H.inApp) { token++; $('detail').innerHTML = '<p>Loading the lap...</p>'; return; }
     detail();
   }
-  root.addEventListener('hashchange', function () { route(!(lapOpen && /[#&](lap|live)=/.test(location.hash))); });   // another lap or turn: the page stays where you scrolled
+  root.addEventListener('hashchange', function () { route(!(lapOpen && /[#&](lap|live|example)=/.test(location.hash))); });   // another lap or turn: the page stays where you scrolled
+
+  // ---------- the example lap ----------
+  function isExample() { return /[#&]example=1/.test(location.hash); }
+  function example() {
+    var h = new URLSearchParams(location.hash.slice(1)); token++; lapOpen = true; $('detail').className = 'view lp';
+    P.lapPage.show($('detail'), { example: true, r: { track: 'example', start: 0 }, s: { live: true, car: P.example.car, laps: [] }, name: P.example.track, sessions: [], a: h.get('lap') || 'ex3', b: h.get('b') || '', t: h.get('t') || '',
+      link: function (o) { return o.lap ? '#example=1&lap=' + o.lap + (o.b ? '&b=' + o.b : '') + (o.t || o.t === 0 ? '&t=' + o.t : '') : 'home.html'; } });
+  }
 
   // ---------- live laps (#live=1[&lap=&b=&t=]): the session you are in now (api/laps?live=1, asked every 4 s while the page is shown; no result file needed) ----------
   var liveSeen = null;
@@ -110,8 +121,7 @@
   function detail() {
     var s = cur, my = ++token, box = $('detail');
     if (!s) {
-      box.innerHTML = '<h2 class="view-t"><b>' + (data.error ? 'Your sessions could not be read' : 'No sessions yet') + '</b></h2><p>' + esc(data.error || 'Drive a session, or tick the driver names you race under.') + '</p>' +
-        '<div class="view-do"><a class="btn lime" href="settings.html">Set your driver names</a></div>';
+      box.classList.add('none'); P.start.empty(box, 'sessions', data.error);
       return;
     }
     var a = M.session(s, SLOW), wet = !a.dry.best && !!a.wet.best, d = wet ? a.wet : a.dry, both = a.dry.best && a.wet.best, r = recOf(s);
@@ -195,5 +205,6 @@
   }
   var watching = false;
   document.addEventListener('pw-names', function () { setTimeout(load, 300); });
+  if (isExample()) route();                                                              // needs none of your data
   load();
 })(window);

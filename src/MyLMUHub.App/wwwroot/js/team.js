@@ -29,6 +29,7 @@
   function lap(v) { return v > 0 ? F.lap(v) : '--'; }
 
   // ---------- load ----------
+  document.addEventListener('pw-online', function (e) { if (st && !!e.detail.online !== !!st.connected) load(); });   // logged in or out just now
   function load() {
     if (!H.inApp) { info('Open this page in the app.'); return; }
     return api('status').then(function (s) {
@@ -36,9 +37,10 @@
       var member = !!(s.connected && s.member && s.me);
       // offline / no team yet: what to do (Online at the top; then make a team or paste a team-mate's join link)
       var noTeam = !member || !(s.me.teams || []).length;
+      $('noTeamCard').classList.toggle('none', !s.connected); if (!s.connected) { show('noTeamCard', true); show('teamArea', false); show('newCard', false); show('chips', false); show('teamMenuBtn', false); show('teamBtns', false); info(''); P.start.empty($('noTeamText'), 'team'); return; }
+      $('noTeamText').className = 'sub';
       show('noTeamCard', noTeam); show('chips', member); show('teamMenuBtn', member); show('teamBtns', btnsShown());
-      $('noTeamText').textContent = !s.connected ? 'Teams need Online: click the Offline button at the top, next to your name, and log in with Discord.'
-        : !s.reachable ? 'The online service cannot be reached right now.'
+      $('noTeamText').textContent = !s.reachable ? 'The online service cannot be reached right now.'
         : 'You are in no team yet: make one, or join your team with the link a team manager sends you.';
       info('');
       if (!member) { show('teamArea', false); show('newCard', false); return; }
