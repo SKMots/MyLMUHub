@@ -32,6 +32,8 @@ public sealed class LapRecorder : IDisposable
     public double WetNow { get; private set; } = -1;
     public const double DryMax = 0.02;
     double wetMax = -1, LastWet = -1;
+    Ended ended;                                                                         // the lap that just ended, until the game says whether it counts
+    sealed record Ended(TraceLap Lap, string Track, string Car, string Cls, string Driver, int Session, double Wet, long At, double Line);
 
     public LapRecorder(Catalog catalog) { cat = catalog; }
     public void Start() => new Thread(Loop) { IsBackground = true, Name = "lap recorder" }.Start();
@@ -44,14 +46,14 @@ public sealed class LapRecorder : IDisposable
             work.Start();
             bool on;
             try { on = Tick(); } catch (Exception) { Close(); on = false; }
-            if (!on) { Driving = false; tracer.Reset(); }
+            if (!on) { SaveEnded(); Driving = false; tracer.Reset(); }
             work.Stop();
             Minute();
             // driving: every 33 ms (on a schedule, so the rate holds); else once a second (no game, menus, spectating: next to nothing)
             var now = DateTime.UtcNow; next = on ? (next.AddMilliseconds(33) < now ? now : next.AddMilliseconds(33)) : now.AddSeconds(1);
             if (cts.Token.WaitHandle.WaitOne(next - now > TimeSpan.Zero ? next - now : TimeSpan.Zero)) break;
         }
-        Close();
+        SaveEnded(); Close();
     }
 
 
@@ -83,7 +85,7 @@ public sealed class LapRecorder : IDisposable
         int sid = (int)v.Num(se["mSession"], se.Base + se["mSession"].Offset);
         string track = v.Str(se["mTrackName"], se.Base + se["mTrackName"].Offset).Trim();
         string key = sid + "|" + track;
-        if (key != sessKey) { sessKey = key; sessStart = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)Math.Max(0, et); tracer.Reset(); curFolder = null; curLaps = 0; wetMax = -1; }   // when the session began (wall clock)
+        if (key != sessKey) { SaveEnded(); sessKey = key; sessStart = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - (long)Math.Max(0, et); tracer.Reset(); curFolder = null; curLaps = 0; wetMax = -1; }   // when the session began (wall clock)
         var s = new TraceSample
         {
             Et = T(v, "mElapsedTime", teIdx), LapStart = T(v, "mLapStartET", teIdx), Lap = (int)T(v, "mLapNumber", teIdx),
@@ -96,11 +98,21 @@ public sealed class LapRecorder : IDisposable
         };
         if (WetNow >= 0 && WetNow <= 1) wetMax = Math.Max(wetMax, WetNow);                       // the wettest moment of the lap: a drying track still counts as wet
         var lap = tracer.Add(s,v.Num(se["mLapDist"], se.Base + se["mLapDist"].Offset));
+        if (ended != null)
+        {
+            double last = v.Num(vs["mLastLapTime"], sc + vs["mLastLapTime"].Offset); bool? counted = LapTracer.Counted(ended.Lap.Time, last, s.Et - ended.Line);
+            if (counted == false && ended.Lap.Valid)
+            {
+                ended.Lap.Valid = false;
+                Note(FormattableString.Invariant($"lap {ended.Lap.Lap} ({ended.Lap.Time:0.000}) marked as not counting: the game gave it no time (its last lap time {last:0.000}, count flag {v.Num(vs["mCountLapFlag"], sc + vs["mCountLapFlag"].Offset)})"));
+            }
+            if (counted != null) SaveEnded();
+        }
         if (tracer.Why != null) { Note("not saved: " + tracer.Why); tracer.Why = null; }
         if (lap != null)
         {
             string car = v.Str(te["mVehicleModel"], Te(teIdx, "mVehicleModel")).Trim(); if (car.Length == 0) car = v.Str(vs["mVehicleName"], sc + vs["mVehicleName"].Offset).Trim();
-            Save(lap, track, car, v.Str(vs["mVehicleClass"], sc + vs["mVehicleClass"].Offset).Trim(), v.Str(vs["mDriverName"], sc + vs["mDriverName"].Offset).Trim(), sid);
+            SaveEnded(); ended = new(lap, track, car, v.Str(vs["mVehicleClass"], sc + vs["mVehicleClass"].Offset).Trim(), v.Str(vs["mDriverName"], sc + vs["mDriverName"].Offset).Trim(), sid, wetMax, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.LapStart); wetMax = WetNow;
         }
         return true;
     }
@@ -110,22 +122,23 @@ public sealed class LapRecorder : IDisposable
     double T(MemView v, string f, int i) => v.Num(cat.Telem[f], Te(i, f));
 
     /// <summary>A lap file: what, where, when, and the channels stored as differences (LapTracer.Delta), gzip.</summary>
-    void Save(TraceLap l, string track, string car, string cls, string driver, int session)
+    void SaveEnded()
     {
+        if (ended == null) return;
+        var (l, track, car, cls, driver, session, wet, now, _) = ended; ended = null;
         try
         {
             string dir = Path.Combine(Dir, Safe(track + "__" + car)); Directory.CreateDirectory(dir);
-            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var o = new
             {
-                v = 1, track, car, cls, driver, session, sessionStart = sessStart, at = now, wet = Math.Round(wetMax, 3), lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, step = l.Step, length = l.Length, n = l.Count,
+                v = 1, track, car, cls, driver, session, sessionStart = sessStart, at = now, wet = Math.Round(wet, 3), lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, step = l.Step, length = l.Length, n = l.Count,
                 ch = new { t = LapTracer.Delta(l.T), x = LapTracer.Delta(l.X), z = LapTracer.Delta(l.Z), v = LapTracer.Delta(l.V), thr = LapTracer.Delta(l.Thr), brk = LapTracer.Delta(l.Brk),
                            str = LapTracer.Delta(l.Str), gear = LapTracer.Delta(l.Gear), rpm = LapTracer.Delta(l.Rpm), lat = LapTracer.Delta(l.Lat), edge = LapTracer.Delta(l.Edge) },
             };
             string f = Path.Combine(dir, sessStart + "-" + now + (l.Valid ? "" : "-x") + ".json.gz");   // the name says the session (its start) and whether the lap was valid: listing needs no unzip
             using var ms = new MemoryStream(); using (var gz = new GZipStream(ms, CompressionLevel.Optimal, true)) JsonSerializer.Serialize(gz, o, Opt);
             SafeFile.WriteAllBytes(f, ms.ToArray());
-            Saved++; curFolder = Path.GetFileName(dir); curLaps++; LastWet = wetMax; wetMax = WetNow;
+            Saved++; curFolder = Path.GetFileName(dir); curLaps++; LastWet = wet;
             LastLap = new { track, car, lap = l.Lap, time = l.Time, valid = l.Valid, pit = l.Pit, wet = Math.Round(LastWet, 3), points = l.Count, kb = Math.Round(new FileInfo(f).Length / 1024.0, 1) };
         }
         catch (Exception ex) { Note("not saved: " + ex.GetType().Name + ": " + ex.Message); }

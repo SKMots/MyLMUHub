@@ -34,7 +34,8 @@ public sealed class TraceLap
 
 /// <summary>Builds laps from readings (about 30 a second). The distance is the speed added up over time, scaled to the track length at the end of the
 /// lap, then every channel is read off every Step metres, so two laps line up by distance. Only a lap driven from line to line without a break is kept
-/// (a reading every second at least; not out of the garage); a lap that touched the pits is kept but marked Pit; Valid = the game did not invalidate it.</summary>
+/// (a reading every second at least; not out of the garage); a lap that touched the pits is kept but marked Pit; Valid = the game did not
+/// invalidate it (LapRecorder also marks a lap the game gave no time: Counted).</summary>
 public sealed class LapTracer
 {
     public const double Step = 2.0;
@@ -56,11 +57,12 @@ public sealed class LapTracer
         if (s.LapStart < 0) { Reset(); return null; }                                         // in the garage
         if (s.Lap != lap)
         {
-            if (lap != int.MinValue) Why = !whole ? "lap " + lap + " not whole (joined part way round, or a gap in the game's data)" : s.Lap != lap + 1 ? "lap number jumped " + lap + " to " + s.Lap : !(s.LapStart > lapStart && s.LapStart >= prevEt) ? "lap " + lap + ": the line was not crossed between two readings" : s.Et - prevEt > 1.0 ? "lap " + lap + ": a gap of " + Math.Round(s.Et - prevEt, 1) + " s at the line" : null;
-            if (lap != int.MinValue && whole && s.Lap == lap + 1 && s.LapStart > lapStart && s.LapStart >= prevEt && s.Et - prevEt <= 1.0)
+            if (lap != int.MinValue) Why = !whole ? "lap " + lap + " not whole (joined part way round, or a gap in the game's data)" : s.Lap != lap + 1 ? "lap number jumped " + lap + " to " + s.Lap : !(s.LapStart > lapStart) ? FormattableString.Invariant($"lap {lap}: the game's lap start did not move on (lap start {lapStart:0.000} -> {s.LapStart:0.000}, clock {prevEt:0.000} -> {s.Et:0.000})") : s.Et - prevEt > 1.0 ? "lap " + lap + ": a gap of " + Math.Round(s.Et - prevEt, 1) + " s at the line" : null;
+            if (lap != int.MinValue && whole && s.Lap == lap + 1 && s.LapStart > lapStart && s.Et - prevEt <= 1.0)
             {
+                bool cut = CutAtLine(s.LapStart - lapStart);
                 double atLine = dist + (prevSpeed + s.Speed) / 2 * (s.LapStart - prevEt);            // the last point: at the line itself (the time = the lap time)
-                if (atLine > d[^1]) { d.Add(atLine); t.Add(s.LapStart - lapStart); Put(s); }
+                if (!cut && atLine > d[^1]) { d.Add(atLine); t.Add(s.LapStart - lapStart); Put(s); }
                 done = Finish(s.LapStart - lapStart, trackLength); if (done == null) Why = "lap " + lap + ": " + finishWhy;
             }
             Start(s);
@@ -75,6 +77,21 @@ public sealed class LapTracer
         }
         return done;
     }
+    // the game can give the old lap number for a reading or so after the line: those readings are not this lap's, the first of them becomes the point at the line
+    bool CutAtLine(double time)
+    {
+        int i = t.FindIndex(v => v >= time); if (i < 0) return false;
+        if (i > 0) d[i] = d[i - 1] + (d[i] - d[i - 1]) * (time - t[i - 1]) / (t[i] - t[i - 1]);
+        t[i] = time; int n = i + 1, k = t.Count - n;
+        foreach (var c in new[] { d, t, x, z, v, thr, brk, str, rpm, lat, edge }) c.RemoveRange(n, k);
+        gear.RemoveRange(n, k); return true;
+    }
+
+    /// <summary>Did the game count this lap? Its own time for your last lap (mLastLapTime) becomes this lap's time a moment after the line; a lap it does not count never gets
+    /// one. waited = seconds on the game's clock since the line. null = not known yet.
+    /// shortcut: an uncounted lap within 0.01 s of the lap before still counts, needs a lap counter check if that ever shows up.</summary>
+    public static bool? Counted(double time, double last, double waited) => Math.Abs(last - time) <= 0.01 ? true : waited >= 2 ? false : null;
+
     void Put(in TraceSample s) { x.Add(s.X); z.Add(s.Z); v.Add(s.Speed * 3.6); thr.Add(s.Thr); brk.Add(s.Brk); str.Add(s.Steer); rpm.Add(s.Rpm); gear.Add(s.Gear); lat.Add(s.Lat); edge.Add(s.Edge); }
 
     public void Reset() { lap = int.MinValue; prevEt = -1; Clear(); }
