@@ -122,6 +122,8 @@
     guestmode: ['Guest driver', 'A friend on your rig drives under your game account, so the app tells those laps from yours by the time. Until you stop it, the app shows only your guest\'s laps and keeps them out of yours. Stop it after the last session has ended.'],
     recorder: ['Lap recorder', 'While you drive, every lap is saved with its line, speed, throttle, brake, steering, gear and RPM, about 30 readings a second. It stays on this PC.'],
     files: ['Result files', 'Every result file with laps under your names. Did someone else drive on your rig without guest mode? Tick those files, then hide them, give them to a guest or delete them (they go to the Recycle Bin). Sessions, Tracks and Home follow at once.'],
+    stintlaps: ['Laps a stint', 'The fuel widget (VE goal: Live) works out from it whether your energy lasts at your average use, and says PUSH, ON TARGET or LIFT. With two hotkeys you change it by a lap while you drive.'],
+    hotkeys: ['Hotkeys', 'Click Set, then press a key (letters, digits, F1 to F24 or the number pad, with Ctrl, Alt or Shift) or a button on your wheel, button box or gamepad. The game still gets that key too, so pick one that does nothing there, such as Ctrl+Alt+1. They work while the dashboard is open.'],
     clean: ['Clean laps', 'Laps that count for your pace: not the first lap, no pit lap, and not much slower than your usual (traffic, a mistake, yellow flags are left out).']
   };
   var pop = null;
@@ -335,6 +337,15 @@
     return { left: Math.max(v.left, Math.min(l, v.right - w)), top: Math.max(v.top, Math.min(t, v.bottom - h)) };
   }
   function middle(e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+  // a short answer next to what you just used ("Saved"), or where it was when its row was drawn again: Settings and Race Control, pages with #page and #say
+  var last = null, lastAt = null, sayT = null;
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button, label, input, a'); if (b) { last = b; lastAt = b.getBoundingClientRect(); } }, true);
+  function say(t, bad) {
+    var s = document.getElementById('say'), at = last && last.isConnected && last.getClientRects().length ? last.getBoundingClientRect() : lastAt || { left: innerWidth / 2, width: 0, top: 120 }, p = document.getElementById('page').getBoundingClientRect();
+    s.textContent = t; s.classList.toggle('bad', !!bad); s.classList.add('on');
+    s.style.left = Math.max(0, Math.min(at.left + at.width / 2 - s.offsetWidth / 2, p.right - s.offsetWidth) - p.left) + 'px'; s.style.top = (at.top - p.top - s.offsetHeight - 8) + 'px';
+    clearTimeout(sayT); sayT = setTimeout(function () { s.classList.remove('on'); }, bad ? 6000 : 2500);
+  }
   function grow(el, at) {
     if (!at || root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var r = el.getBoundingClientRect(); el.style.transformOrigin = (at[0] - r.left) + 'px ' + (at[1] - r.top) + 'px'; el.classList.add('grow-in');
@@ -348,5 +359,5 @@
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { if (t) { letGo(); word.textContent = 'Hold to ' + ok.toLowerCase(); setTimeout(function () { word.textContent = old; }, 2000); } };
     b.onclick = function (e) { if (!e.detail) P.dialog.confirm(typeof ask === 'function' ? ask() : ask, { ok: ok, danger: true }).then(function (y) { if (y) done(); }); };
   }
-  P.hub = { shareMine: shareMine, grow: grow, spot: spot, middle: middle, glide: glide, hold: hold, online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
+  P.hub = { shareMine: shareMine, grow: grow, spot: spot, say: say, middle: middle, glide: glide, hold: hold, online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
 })(typeof window !== 'undefined' ? window : globalThis);

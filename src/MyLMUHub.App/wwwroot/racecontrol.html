@@ -11,78 +11,44 @@
 <div class="wrap">
   <header id="hdr"></header>
 
-  <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
-      <div>
-        <h2>Race Control</h2>
-        <div class="sub" style="margin-bottom:0">The live dashboard for your second screen. Set it up here; moving and resizing widgets and each widget's own settings stay in the dashboard (press E there).</div>
-      </div>
-      <div class="bar"><button class="btn lime" id="openBtn">Open dashboard</button><span class="faint" id="openInfo"></span></div>
+  <main class="sp sp-plan rc" id="page">
+    <div class="work">
+      <!-- five questions with their answer, one open at a time (docs/DESIGN.md section 7, owner picked BIG PREVIEW 2026-12-23) -->
+      <aside class="side" id="side">
+        <div class="side-list">
+          <details class="dq" name="rcq" data-q="look" open><summary><span><small>How should it look?</small><b id="sum-look">&nbsp;</b></span></summary><div class="bd" id="lookBody"></div></details>
+          <details class="dq" name="rcq" data-q="laps"><summary><span><small>How many laps in a stint?</small><b id="sum-laps">&nbsp;</b></span></summary><div class="bd">
+            <p class="first" data-h="stintlaps">The laps you aim for, per track.</p>
+            <div id="goalList"></div>
+            <div class="rc-add"><select class="sel" id="goalAdd" aria-label="Add a track"></select></div>
+          </div></details>
+          <details class="dq" name="rcq" data-q="follow"><summary><span><small>Which car does it follow?</small><b id="sum-follow">&nbsp;</b></span></summary><div class="bd">
+            <div id="specAuto"></div>
+            <input class="input rc-find" id="specFind" type="search" placeholder="Search driver or team" aria-label="Search driver or team" hidden>
+            <div class="rc-cars" id="specList"></div>
+          </div></details>
+          <details class="dq" name="rcq" data-q="keys"><summary><span><small>Which keys change it while you drive?</small><b id="sum-keys">&nbsp;</b></span></summary><div class="bd">
+            <p class="first" data-h="hotkeys">A key, or a button on your wheel.</p>
+            <div id="keyList"></div>
+          </div></details>
+          <details class="dq" name="rcq" data-q="net"><summary><span><small>Show it on another screen too?</small><b id="sum-net">&nbsp;</b></span></summary><div class="bd" id="netBody"></div></details>
+        </div>
+      </aside>
+
+      <section class="hm-box rc-pic">
+        <div class="rc-top"><h1>Your dashboard</h1><div id="viewPick"></div><button type="button" class="btn lime" id="openBtn">Open dashboard</button></div>
+        <div id="pic"></div>
+        <div class="rc-foot"><p id="picSay"></p><span class="sp-bt" id="fileBtns" hidden><button type="button" class="btn grey" id="importBtn" title="Add the views from a layout file">Import</button><button type="button" class="btn grey" id="exportBtn" title="All views and the look in one file, to share">Export</button></span><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+      </section>
     </div>
-  </section>
-
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
-    <section class="card">
-      <h2>Laps a stint per track</h2>
-      <div class="sub">The laps you aim for in a stint. The fuel widget (VE goal: Live) works out from it whether your VE lasts at your average: PUSH, ON TARGET or LIFT. Change it by a lap while you drive with the hotkeys below.</div>
-      <div id="goalNow"></div>
-      <div class="sub" style="margin:14px 0 6px 0">All your tracks</div>
-      <div class="scroll"><table class="tbl" id="goalTbl"></table></div>
-      <div style="margin-top:10px;display:flex;gap:10px;align-items:center"><button class="btn" id="goalAdd">Add a track</button><span class="faint" id="goalInfo"></span></div>
-    </section>
-
-    <section class="card">
-      <h2>Theme</h2>
-      <div class="sub">The look of the dashboard (all views). Single colours and fonts: the Theme button in the dashboard's edit mode.</div>
-      <div class="form" id="themeForm"></div>
-      <div class="faint" id="themeInfo" style="margin-top:8px"></div>
-    </section>
-
-    <section class="card">
-      <h2>Views</h2>
-      <div class="sub">Several layouts (e.g. driving, spectating). The dashboard always fills its window: on another kind of screen (ultrawide, portrait) a view gets its own arrangement by itself. New, rename and delete: in the dashboard's edit mode.</div>
-      <div class="form"><label class="field">The dashboard shows<select class="sel" id="viewSel"></select></label></div>
-      <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-        <button class="btn" id="exportBtn" title="All views + the theme in one file (to share)">Export</button><button class="btn" id="importBtn" title="Add the views from a layout file">Import</button>
-        <input type="file" id="importFile" accept=".json,application/json" hidden><span class="faint" id="viewInfo"></span>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Spectate</h2>
-      <div class="sub">Whose car the dashboard follows. Your own car always comes first while you drive it.</div>
-      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><input class="input" id="specFind" placeholder="search driver / team"><button class="btn" id="specRefresh">Refresh</button></div>
-      <div id="specList" class="muted">...</div>
-    </section>
-  </div>
-
-  <!-- hotkeys and network: set once, so folded away (owner 2026-11-16: the page was getting cluttered) -->
-  <section class="card" style="margin-top:14px">
-    <div id="advHead" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer">
-      <h2 style="margin:0"><span id="advArrow">&#9656;</span> Advanced: hotkeys and network</h2><span class="faint" id="advInfo"></span>
-    </div>
-    <div id="advBody" hidden style="margin-top:12px">
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
-    <div>
-      <h2>Hotkeys</h2>
-      <div class="sub">Switch views while you drive, and change the fuel widget's laps a stint (live VE goal) by a lap. Click Set, then press a key (letters, digits, F1-F24 or numpad, with Ctrl / Alt / Shift) or a button on your wheel, button box or gamepad. The key or button still works in the game too (it is not taken away), so pick one that does nothing there, e.g. Ctrl+Alt+1. Esc = cancel. They work while the dashboard is open.</div>
-      <div id="keyList"></div>
-    </div>
-
-    <div>
-      <h2>Network</h2>
-      <div class="sub">Open the dashboard in a browser on another PC, laptop or tablet at home (same views, live). My LMU Hub has to run on this PC.</div>
-      <div id="netBody" class="muted">...</div>
-    </div>
-
-      </div>
-    </div>
-  </section>
+    <div class="st-say" id="say" role="status"></div>
+  </main>
 </div>
 <script src="js/format.js"></script>
 <script src="js/pace-ref.js"></script>
 <script src="js/theme.js"></script>
 <script src="js/views.js"></script>
+<script src="js/dash-picture.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/hub.js"></script>
 <script src="js/rc.js"></script>

@@ -1,5 +1,5 @@
 // In-app dialogs instead of the browser's pop-ups (owner 2026-12-16), the look of the "What's new" window. Every one returns a Promise:
-//   MyLMUHub.dialog.confirm(text, { title, ok, danger })            -> true / false
+//   MyLMUHub.dialog.confirm(text, { title, ok, cancel, danger })    -> true / false
 //   MyLMUHub.dialog.prompt(text, value, { title, ok })              -> the text, or null (cancelled)
 //   MyLMUHub.dialog.alert(text, { title })                          -> resolves when closed
 // Text is shown as text (never HTML); "\n" = a new line. Enter = OK, Esc = cancel. Draws its own style so it works on the hub pages and on the dashboard page.
@@ -21,7 +21,7 @@
       var t = document.createElement('div'); t.className = 'dlg-t'; t.textContent = o.text || ''; box.appendChild(t);
       var inp = null; if (o.input) { inp = document.createElement('input'); inp.className = 'dlg-i'; inp.value = o.value || ''; box.appendChild(inp); }
       var f = document.createElement('div'); f.className = 'dlg-f';
-      var no = null; if (!o.noCancel) { no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancel'; f.appendChild(no); }
+      var no = null; if (!o.noCancel) { no = document.createElement('button'); no.type = 'button'; no.textContent = o.cancel || 'Cancel'; f.appendChild(no); }
       var ok = document.createElement('button'); ok.type = 'button'; ok.className = o.danger ? 'bad' : 'ok'; ok.textContent = o.ok || 'OK'; f.appendChild(ok);
       box.appendChild(f); back.appendChild(box); document.body.appendChild(back);
       function done(v) { document.removeEventListener('keydown', key, true); back.remove(); try { prev && prev.focus && prev.focus(); } catch (e) {} resolve(v); }
@@ -37,7 +37,7 @@
     });
   }
   P.dialog = {
-    confirm: function (text, o) { o = o || {}; return open({ title: o.title, text: text, ok: o.ok, danger: o.danger }); },
+    confirm: function (text, o) { o = o || {}; return open({ title: o.title, text: text, ok: o.ok, cancel: o.cancel, danger: o.danger }); },
     prompt: function (text, value, o) { o = o || {}; return open({ title: o.title, text: text, input: true, value: value, ok: o.ok }); },
     alert: function (text, o) { o = o || {}; return open({ title: o.title, text: text, noCancel: true }); }
   };

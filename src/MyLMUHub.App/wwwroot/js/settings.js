@@ -15,15 +15,7 @@
   function row(b, small, ctl) { return '<div class="st-r"><span class="f"><b>' + b + '</b>' + (small ? '<small>' + small + '</small>' : '') + '</span>' + (ctl || '') + '</div>'; }
   function put(id, html) { var e = $(id); if (e._h !== html) { e.innerHTML = html; e._h = html; } }   // the page is drawn again only when something changed
 
-  // ---------- a short answer next to what you just used ("Saved") ----------
-  var last = null, sayT = null;
-  document.addEventListener('click', function (e) { if (e.target.closest) last = e.target.closest('button, label, input, a') || last; }, true);
-  function say(t, bad) {
-    var s = $('say'), at = last && last.isConnected && last.getClientRects().length ? last.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: 120 }, p = $('page').getBoundingClientRect();
-    s.textContent = t; s.classList.toggle('bad', !!bad); s.classList.add('on');
-    s.style.left = Math.max(0, Math.min(at.left + at.width / 2 - s.offsetWidth / 2, p.right - s.offsetWidth) - p.left) + 'px'; s.style.top = (at.top - p.top - s.offsetHeight - 8) + 'px';
-    clearTimeout(sayT); sayT = setTimeout(function () { s.classList.remove('on'); }, bad ? 6000 : 2500);
-  }
+  var say = H.say;   // a short answer next to what you just used ("Saved")
   function oops(e) { say(e.message || 'That did not work.', true); }
 
   // ---------- the panels: a card opens where it is (H.spot), the panel unfolds from it and folds back into it ----------
