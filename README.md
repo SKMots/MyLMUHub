@@ -2,22 +2,35 @@
 
 <h1 align="center">My LMU Hub</h1>
 
-<p align="center"><b>A free pitwall dashboard and personal stats hub for Le Mans Ultimate.</b><br>
+<p align="center"><b>See where your lap loses time, and follow your race on a second screen. Free, for Le Mans Ultimate.</b><br>
 One Windows app, no SimHub, no install. Made for endurance racers, and for watching your team-mate drive.</p>
 
 <p align="center"><a href="https://github.com/SKMots/MyLMUHub/releases/latest"><b>Download the latest release</b></a></p>
 
-![Race Control](docs/images/race-control.png)
+![Lap viewer](docs/images/lap-viewer.png)
 
 ## What you get
+- **Lap viewer:** every lap you drive records itself. Lay it over your fastest lap, or another driver's, and see turn by turn where the time goes.
 - **Race Control:** a live dashboard for a second monitor, built from widgets you move and resize.
-- **Analyse:** every session you drove, your race pace against the community "alien" times, what to work on next, and a lap viewer.
-- **Plan:** an endurance strategy planner, and a live screen that follows the plan during the race.
+- **Sessions and Tracks:** every session you drove, and your level on each track against the fastest drivers.
+- **Strategy:** an endurance planner, and a live screen that follows the plan during the race.
 - **Team and online (optional):** teams, a live view of your team-mate's car, an online leaderboard, and a website for your phone.
 
 It reads the game's shared memory and your result files. It is light on CPU: only what changed is redrawn, and nothing animates all the time.
 
+## The lap viewer: where does the time go?
+Drive with the app open; there is nothing to press. Afterwards, open a lap:
+
+- **Turn by turn:** what each turn costs you, the biggest differences there, and one thing to try next. The orange button takes you to the turn that costs the most.
+- **Graphs and map:** time difference, speed, throttle, brake and gear under each other, next to both lines on the track.
+- **Compare with anyone:** your fastest lap, any other lap of yours, a team-mate's, a driver on the online leaderboard, or a lap file from a friend.
+- **Live laps:** while you drive, each lap you finish appears by itself, and the turn you were looking at stays open.
+
+No laps yet? The app has an example lap you can open right away.
+
 ## Race Control: the live dashboard
+![Race Control](docs/images/race-control.png)
+
 Open it on this PC, or on a tablet, phone or second PC at home.
 
 | Widget | Shows |
@@ -38,34 +51,31 @@ Open it on this PC, or on a tablet, phone or second PC at home.
 
 ![Race Control settings](docs/images/racecontrol.png)
 
-## Analyse
-The hub is a calm dark blue-grey (or light, in Settings). Your results are read from the game's own result files, so every session you ever drove counts from the first start.
+## Home, Sessions and Tracks
+Your results are read from the game's own result files, so every session you ever drove counts from the first start.
 
-![Race Pace](docs/images/race-pace.png)
+![Home](docs/images/home.png)
 
-- **Sessions:** every session, newest first, with its best lap, race pace and result, and every lap with why it does or doesn't count.
-- **Race Pace:** your level per class against the alien times (Alien to Offline), your progress over time, and every track with best lap, optimal lap and race pace.
-- **Improve:** what to work on next in plain words, a ranking of your weak tracks and sectors, and **Track study**: the lap cut into corners on a map of the real track, with tips from your fastest lap.
-- **Lap viewer:** every recorded lap with speed, throttle, brake, gear and time gap, on a map of the real road. Compare with your fastest lap, a team-mate's, a lap from the online leaderboard or a lap file from a friend. **Turn by turn** shows where you brake, where you lose time, and one thing to try.
+- **Home:** your last session with the turn that cost you the most, how much faster you got, your team, and your recent sessions.
+- **Sessions:** every session, newest first, with its best lap, race pace and result, and a bar per lap. Click a recorded lap or a turn to open it in the lap viewer.
+- **Tracks:** your level per class against the community's lap time sheet (Alien to Offline), your race pace per session, the turns that cost you the most, and your place on the leaderboard.
 
-![Lap viewer](docs/images/lap-viewer.png)
+![Tracks](docs/images/tracks.png)
 
-![Improve](docs/images/improve.png)
+## Strategy
+- **Make the plan:** stints from virtual energy, tyres, pit stops and driver swaps. Tick sessions you drove and it works out your pace, energy use and what lifting costs, then suggests the best stint length.
+- **During the race:** follows the race you're in with the plan you pick: when to pit, whether to push or lift, the rest of the race planned again from now with real lap times.
 
-## Plan
-- **Endurance plan:** stints from virtual energy, tyres, pit stops and driver swaps. Tick sessions you drove and it works out your pace, energy use and what lifting costs, then suggests the best stint length.
-- **Live:** follows the race you're in with the plan you pick: when to pit, whether to push or lift, the rest of the race planned again from now with real lap times.
+![Strategy: make the plan](docs/images/strategy.png)
 
-![Endurance plan](docs/images/strategy.png)
-
-![Live strategy](docs/images/live.png)
+![Strategy: during the race](docs/images/live.png)
 
 ## Team and online
-Everything online is **optional and off until you log in** (**Offline** pill in the top bar, then **Log in with Discord**). Log out and nothing is sent. What is and isn't sent is listed on [mylmuhub.com/sends](https://mylmuhub.com/sends/).
+Everything online is **optional and off until you log in** (in the welcome window, or later with **Offline** at the top right). Log out and nothing is sent. What is and isn't sent is listed on [mylmuhub.com/sends](https://mylmuhub.com/sends/).
 
 - **Teams:** make one on the website or in the app, share the invite link. Members get roles (owner, engineer, driver). You see the team's races with a full review (stints, stops, tyres, what-if), everyone's race pace per track, and member profiles. The app finds your team races in your result files by itself.
 - **Live:** when a team-mate is racing, see their position, laps, stint, virtual energy, fuel and car damage. Nothing is stored.
-- **Leaderboard and sharing:** your fastest valid dry lap per track, car and game version can go online (you choose). The lap viewer has a Leaderboard drawer, and you can share a lap or a session as a link.
+- **Leaderboard and sharing:** your fastest valid dry lap per track, car and game version can go online (you choose). Tracks shows your place, **Compare** puts your lap next to another driver's, and you can share a lap or a session as a link.
 - **Website** (app.mylmuhub.com): the same on your phone: your stats, your teams, who is driving now, your devices, export or delete all your data.
 
 ![Team](docs/images/team.png)
@@ -74,8 +84,9 @@ Everything online is **optional and off until you log in** (**Offline** pill in 
 
 ## Getting started
 1. Download **`MyLMUHub.exe`** from the [latest release](https://github.com/SKMots/MyLMUHub/releases/latest). Put it in your own folder, such as Documents\MyLMUHub (not Program Files: it updates itself).
-2. Start it and click your name in the top right. Enter your driver name(s) **exactly as in the game**.
-3. Start Le Mans Ultimate and join a session. Click **Race Control**, then **Open dashboard**, and drag it to your second monitor.
+2. Start it. Log in with Discord or stay offline, then pick your driver name on Home.
+3. Drive a few laps with the app open, then open your first lap from **Sessions**.
+4. For the live dashboard: click **Race Control**, then **Open dashboard**, and drag it to your second monitor.
 
 Needs Windows 10 or 11 with the Microsoft Edge WebView2 Runtime (already on most PCs). Settings live in `%AppData%\MyLMUHub`.
 
@@ -107,7 +118,7 @@ Open an [issue](https://github.com/SKMots/MyLMUHub/issues) for a bug or an idea.
 - Car-make logos are trademarks of their owners and only identify the cars. The full-colour set comes from the open [car-logos-dataset](https://github.com/filippofilip95/car-logos-dataset).
 - Reference lap times come from the community LMU laptimes sheet by Ohne Speed.
 - Weather icons are based on [TinyPedal](https://github.com/s-victor/TinyPedal) (CC BY-SA 4.0). Penalty types were learned from [irdashies](https://github.com/tariknz/irdashies) (MIT).
-- The driver names in the pictures and demo data are made up.
+- The driver names and results in the pictures and demo data are made up.
 - Not affiliated with or endorsed by Studio 397 or Le Mans Ultimate. The game's SDK headers are not included.
 
 ## License
