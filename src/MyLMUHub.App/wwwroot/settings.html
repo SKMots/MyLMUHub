@@ -6,121 +6,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="css/hub.css">
 <script>try { var t = localStorage.getItem('pw-hub-theme'); if (t) document.documentElement.setAttribute('data-hub-theme', t); } catch (e) {}</script>
-<style>
-  .namelist { display:flex; flex-direction:column; gap:2px; max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:6px; }
-  .namelist label { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:6px; cursor:pointer; }
-  .namelist label:hover { background:var(--tile); } .namelist small { margin-left:auto; color:var(--faint); }
-  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
-  .state { font-weight:700; } .state.ok { color:var(--green); } .state.bad { color:var(--red); }
-  details.manage > summary { cursor:pointer; list-style:none; } details.manage > summary::-webkit-details-marker { display:none; }
-  details.manage > summary h2 { display:inline; } details.manage > summary::after { content:' \25BE'; color:var(--faint); }
-</style>
 </head>
 <body>
 <div class="wrap">
   <header id="hdr"></header>
 
-  <section class="card" style="margin-top:14px">
-    <h2>Settings</h2>
-    <div class="sub" style="margin-bottom:0">You, Online, your phone and how the hub looks. Race Control's own settings are on the Race Control tab.</div>
-    <div class="row" style="margin-top:12px"><a class="btn" href="home.html#whatsnew">What is new</a><a class="btn" id="welAgain" href="home.html#welcome" style="display:none">Show the welcome again (DEV)</a></div>
-    <div class="faint" id="info" style="margin-top:8px"></div>
-  </section>
+  <main class="sp st" id="page">
+    <!-- the front page: you and what others see of you, then a card per subject. data-open = the panel that unfolds from there -->
+    <div class="st-front" id="setFront">
+      <section class="hm-box st-guest" id="guestBar" hidden></section>
 
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(460px,1fr))">
-    <!-- you: driver names, results folder, my sessions -->
-    <section class="card">
-      <h2>Your driver names</h2>
-      <div class="sub">Tick every name you race under (online and offline): your sessions, your tracks and your team's race pace count only these drivers' laps. Most seen in your result files:</div>
-      <div class="namelist" id="nameList"><span class="faint">Loading...</span></div>
-      <label class="field" style="margin-top:12px">Add a name (exactly as in the game)<input class="input" id="addName" placeholder="e.g. Alex D#1234"></label>
-      <label class="field" style="margin-top:10px">Results folder (empty = found through Steam)<input class="input" id="folder"></label>
-      <div class="row" style="margin-top:12px;justify-content:space-between"><a class="btn" href="#manage">Manage result files</a><button class="btn lime" id="saveNames">Save</button></div>
-      <div class="faint" style="margin-top:6px">Hide or delete sessions someone else drove on your account: at the bottom of this page.</div>
-    </section>
+      <section class="hm-box st-hero">
+        <div id="hero" data-load style="--ph:120px"></div>
+        <div class="st-tiles" id="tiles">
+          <div class="st-t"><b>Race pace</b><small>Your teams see your pace per track and car.</small><label class="st-on" hidden><input type="checkbox" role="switch" class="st-sw" id="sharePaceChk" aria-label="Share my race pace with my teams"><span></span></label><small class="st-off">After you log in</small></div>
+          <div class="st-t"><b>Fastest laps</b><small>Your fastest valid laps, on the public leaderboard.</small><label class="st-on" hidden><input type="checkbox" role="switch" class="st-sw" id="sharePublicChk" aria-label="Put my fastest laps on the public leaderboard"><span></span></label><small class="st-off">After you log in</small></div>
+          <div class="st-t"><b data-h="livesend">Live sessions</b><small>Your teams can watch your car while you drive.</small><div class="st-on" hidden><span class="seg" id="liveSeg" role="group" aria-label="Share my live sessions"><button type="button" data-v="all">All</button><button type="button" data-v="events" title="Only sessions of a team event with a race of 2 h or more">Team events</button><button type="button" data-v="off">Off</button></span></div><small class="st-off">After you log in</small></div>
+        </div>
+      </section>
 
-    <!-- Online (B3): Discord login, your name, sharing, your devices -->
-    <section class="card" id="online">
-      <h2>Online</h2>
-      <div id="onState" class="sub">Loading...</div>
-      <div id="offBox" hidden>
-        <div class="sub" style="margin-bottom:6px">Online, the app shares with your teams and the leaderboard. It sends:</div>
-        <ul class="faint" id="sendsList" style="margin:0 0 12px;padding-left:18px;line-height:1.6"></ul>
-        <div class="row"><button class="btn lime" id="loginBtn">Log in with Discord</button><button class="btn" id="cancelBtn" style="display:none">Cancel</button></div>
+      <div class="st-cards">
+        <section class="hm-box st-c"><h2>Names you race under</h2><div class="v" id="cNames">&nbsp;</div><p id="cNamesSub"></p><div class="b"><button type="button" class="btn grey go" data-open="names">Change</button></div></section>
+        <section class="hm-box st-c"><h2>Result files</h2><div class="v" id="cFiles">&nbsp;</div><p id="cFilesSub"></p><div class="b"><button type="button" class="btn grey go" data-open="files">Manage</button></div></section>
+        <section class="hm-box st-c"><h2>Guest driver</h2><div class="v" id="cGuest">&nbsp;</div><p id="cGuestSub"></p><div class="b"><button type="button" class="btn grey go" data-open="guest">Open</button></div></section>
+        <section class="hm-box st-c"><h2>Lap recorder</h2><div class="v" id="cLaps">&nbsp;</div><p id="cLapsSub"></p><div class="b"><button type="button" class="btn grey go" data-open="laps">Open</button></div></section>
+        <section class="hm-box st-c"><h2>Windows</h2><div class="v" id="cWin">&nbsp;</div><p id="cWinSub"></p><div class="b"><button type="button" class="btn grey go" data-open="windows">Change</button></div></section>
+        <section class="hm-box st-c"><h2>Look of these pages</h2><div class="v" id="cLook">&nbsp;</div><p>Race Control has its own look, on its own page.</p><div class="b"><span class="seg" id="themeSeg" role="group" aria-label="Look"></span><a class="btn grey go" href="home.html#whatsnew">What is new</a><a class="btn grey go" id="welAgain" href="home.html#welcome" hidden>Welcome (DEV)</a></div></section>
       </div>
-      <div id="onBox" hidden>
-        <div class="row"><label class="field" style="flex:1;min-width:200px">Your name for others (your teams, the leaderboard)<input class="input" id="nameIn" maxlength="40"></label><button class="btn" id="nameBtn">Save</button></div>
-        <div class="sub" style="margin:14px 0 6px">Sharing</div>
-        <label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sharePaceChk"> Share my race pace with my teams</label>
-        <label class="check" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="sharePublicChk"> Put my fastest laps on the public leaderboard</label>
-        <label class="field" style="margin-top:12px">Share my live sessions with my teams<select class="sel" id="liveSel">
-          <option value="all">All my sessions</option><option value="events">Only team events: sessions of an event with a race of 2 h or more</option><option value="off">Off</option></select></label>
-        <div class="faint" style="margin-top:4px">While you drive, a short summary (track, car, lap, position) goes to your teams every 30 s. Only while a team-mate watches you (their Live page, or spectating your car) do your car's own numbers (tyres, fuel, VE, damage, lap times) go every 2 s. Kept on the server only while you drive.</div>
-        <div class="sub" style="margin:14px 0 6px">Your shared links</div>
-        <div id="shareList" class="faint">Loading...</div>
-        <div class="faint" style="margin-top:4px">Share on an open lap makes a link anyone can open for 3 days (no login needed). Stop sharing deletes it at once.</div>
-        <div class="sub" style="margin:14px 0 6px">Your devices</div>
-        <div id="devList" class="faint">Loading...</div>
-        <div class="faint" style="margin-top:10px">On your phone: open <span id="srvName">app.mylmuhub.com</span> and log in with Discord.</div>
-        <div class="row" style="margin-top:12px"><button class="btn" id="logoutBtn">Log out</button></div>
+    </div>
+
+    <!-- the panels: one opens at a time, from the card (or button) you clicked -->
+    <div class="st-back" id="back" hidden></div>
+
+    <section class="st-p" id="p-names" hidden>
+      <h3 data-h="names">Names you race under</h3>
+      <div id="nameList"><p>Loading...</p></div>
+      <form class="st-line" id="addForm"><input class="input" id="addName" placeholder="Add a name, exactly as in the game" aria-label="Add a name"><button class="btn grey">Add</button></form>
+      <h4 data-h="folder">Results folder</h4>
+      <p id="folderSay"></p>
+      <form class="st-line" id="folderForm"><input class="input" id="folder" placeholder="Empty = found through Steam" aria-label="Results folder"><button class="btn grey" id="folderBtn" disabled>Use this folder</button></form>
+    </section>
+
+    <section class="st-p" id="p-account" hidden>
+      <h3>Your account</h3>
+      <form class="st-line" id="nameForm"><label class="field" for="nameIn">Your name for others (your teams, the leaderboard)<input class="input" id="nameIn" maxlength="40"></label><button class="btn grey">Save</button></form>
+      <div class="st-r"><span class="f"><b>Logged in with Discord</b><small>Log out and this PC sends nothing any more.</small></span><button type="button" class="btn grey" id="logoutBtn">Log out</button></div>
+    </section>
+
+    <section class="st-p" id="p-links" hidden><h3 data-h="links">Shared laps</h3><div id="shareList"><p>Loading...</p></div></section>
+
+    <section class="st-p" id="p-devices" hidden><h3>Your devices</h3><div id="devList"><p>Loading...</p></div><p style="margin-top:8px">On your phone: open <b id="srvName">app.mylmuhub.com</b> and log in with Discord.</p></section>
+
+    <section class="st-p" id="p-sends" hidden><h3>Online, the app sends</h3><div id="sendsList"></div></section>
+
+    <section class="st-p" id="p-guest" hidden><h3 data-h="guestmode">Guest driver</h3><div id="guestBox"><p>Loading...</p></div></section>
+
+    <section class="st-p" id="p-laps" hidden>
+      <h3 data-h="recorder">Lap recorder</h3>
+      <div id="lapsBox"><p>Loading...</p></div>
+      <div class="st-r"><span class="f"><b>Something wrong with your laps?</b><small>Your laps and the recorder's log in one zip on your desktop, for the developer.</small></span><button type="button" class="btn grey" id="lapsPkg">Make test package</button></div>
+    </section>
+
+    <section class="st-p" id="p-windows" hidden>
+      <h3>Windows</h3>
+      <label class="st-r"><span class="f"><b>Start with Windows</b><small>Quietly, next to the clock: it records and shares from your first lap.</small></span><input type="checkbox" role="switch" class="st-sw" id="startChk"></label>
+      <label class="st-r"><span class="f"><b>Keep running when you close the window</b><small>Next to the clock. Click its icon to open it, right-click to quit.</small></span><input type="checkbox" role="switch" class="st-sw" id="trayChk"></label>
+    </section>
+
+    <!-- the result files themselves: hide, give to a guest, take back, restore, delete (manage-files.js) -->
+    <section class="st-p wide" id="p-files" hidden>
+      <h3 data-h="files">Result files</h3>
+      <div class="st-ftop">
+        <span class="seg" id="segShow" role="group" aria-label="Whose files"><button type="button" data-v="" class="on">All</button><button type="button" data-v="mine">Mine</button><button type="button" data-v="hidden">Hidden</button><button type="button" data-v="guest">Guests</button></span>
+        <input class="input" id="mFind" type="search" placeholder="Search track, car, guest" aria-label="Search">
+        <span id="mCount"></span>
+        <span class="st-acts" id="acts" hidden><b id="selInfo"></b><button type="button" class="btn grey" id="bHide">Hide from my data</button><button type="button" class="btn grey" id="bRestore">Restore</button><button type="button" class="btn grey" id="bGuest">Give to a guest</button><button type="button" class="btn grey" id="bMine">Back to me</button><button type="button" class="btn grey st-bad" id="bDelete">Delete</button></span>
       </div>
+      <div class="st-scroll"><table class="view-tbl st-tbl" id="tbl"></table></div>
     </section>
 
-    <!-- guest mode: a friend drives on your rig -->
-    <section class="card" id="guest">
-      <h2>Guest driver</h2>
-      <div id="guestBox" class="muted">Loading...</div>
-    </section>
-
-    <!-- V4 lap recorder: status + the test package -->
-    <section class="card">
-      <h2>Lap recorder</h2>
-      <div class="sub">While you drive, every lap is saved with its line, speed, throttle, brake, steering, gear and RPM (about 30 readings a second). Kept on this PC.</div>
-      <div id="lapsBox" class="faint">Loading...</div>
-      <div class="row" style="margin-top:12px"><button class="btn lime" id="lapsPkg">Make test package</button></div>
-      <div class="faint" style="margin-top:6px">Zips your recorded laps and the recorder's log onto your desktop, to send to the developer.</div>
-    </section>
-
-    <!-- looks -->
-    <section class="card">
-      <h2>Hub theme</h2>
-      <div class="sub">The look of these hub pages (Race Control has its own theme on its tab).</div>
-      <span class="seg" id="themeSeg"></span>
-    </section>
-
-    <!-- closing the app's window -->
-    <section class="card">
-      <h2>Windows</h2>
-      <label style="display:flex;gap:12px;align-items:flex-start;margin-top:10px;cursor:pointer"><input type="checkbox" id="startChk" style="width:18px;height:18px;margin:2px 0 0;accent-color:var(--lime)"><span style="display:flex;flex-direction:column;gap:4px"><b>Start My LMU Hub with Windows</b><span class="faint" style="line-height:1.45">Quietly in the tray (no window): it reads the game, keeps your team up to date and shares your live data from the first lap. Click its icon to open the hub.</span></span></label>
-      <div class="sub" style="margin-top:14px">Closing the last window:</div>
-      <span class="seg" id="closeSeg"><button data-v="0">Quit the app</button><button data-v="1">Keep running in the tray</button></span>
-      <div class="faint" style="margin-top:8px">In the tray (the icons next to the clock) the app keeps reading the game, sharing your live data with your team and listening to your hotkeys. Click its icon to open it again; right-click it to quit.</div>
-    </section>
-  </div>
-
-  <!-- the result files themselves (was on Sessions): hide, give to a guest, take back, restore, delete -->
-  <section class="card" style="margin-top:14px;scroll-margin-top:120px" id="manage">
-    <details class="manage" id="manageBox">
-      <summary><h2>Manage result files</h2> <span class="faint">hide, give to a guest, delete</span></summary>
-      <div class="sub" style="margin-top:10px">Every result file with laps under your driver names. Someone else drove on your rig without guest mode? Tick those sessions and hide them
-        from your data, give them to a guest (he sees them in guest mode) or delete them (the file goes to the Recycle Bin). Sessions, Tracks, Home and the best lap ever follow straight away.</div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
-        <span class="seg" id="segShow"><button data-v="" class="on">All</button><button data-v="mine">Mine</button><button data-v="hidden">Hidden</button><button data-v="guest">Guests</button></span>
-        <input class="input" id="mFind" placeholder="Search track, car, guest" style="min-width:220px">
-        <span class="faint" id="mCount"></span>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px">
-        <span class="muted" id="selInfo">Nothing ticked</span>
-        <button class="btn" id="bHide" disabled>Hide from my data</button>
-        <button class="btn" id="bRestore" disabled>Restore</button>
-        <button class="btn" id="bGuest" disabled>Give to a guest</button>
-        <button class="btn" id="bMine" disabled>Back to me</button>
-        <button class="btn" id="bDelete" disabled>Delete</button>
-        <span class="faint" id="msg"></span>
-      </div>
-      <div class="scroll" style="margin-top:14px"><table class="tbl" id="tbl"></table></div>
-    </details>
-  </section>
+    <div class="st-say" id="say" role="status"></div>
+  </main>
 </div>
 <script src="js/format.js"></script>
 <script src="js/dialog.js"></script>

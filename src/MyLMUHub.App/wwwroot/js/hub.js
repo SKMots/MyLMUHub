@@ -115,6 +115,13 @@
     stint: ['Stint', 'The laps between two pit stops, usually with one driver. A stint ends with the in-lap and the next one begins with the out-lap.'],
     pitloss: ['Pit stop time lost', 'How much longer the in-lap and out-lap take than two normal laps: driving through the pit lane plus standing still for energy, tyres and driver swaps.'],
     push: ['Last stint push', 'In the last stint there is no next stint to save energy for: you can use more VE per lap and drive faster, as long as it lasts to the flag.'],
+    names: ['Names you race under', 'Tick every name you race under, online and offline. Your sessions, your tracks and your team\'s race pace count only the laps of these names. A tick is saved at once.'],
+    folder: ['Results folder', 'Where the game writes a file after every session. The app finds it through Steam; only type it yourself when that goes wrong. Empty = find it again.'],
+    livesend: ['Live sessions', 'While you drive, a short summary (track, car, lap, position) goes to your teams every 30 s. Only while a team-mate watches you do your car\'s own numbers (tyres, fuel, VE, damage, lap times) go every 2 s. Kept on the server only while you drive. Team events = only sessions of an event with a race of 2 h or more.'],
+    links: ['Shared laps', 'Share on an open lap makes a link that anyone can open for 3 days, without a login. Stop sharing deletes it at once.'],
+    guestmode: ['Guest driver', 'A friend on your rig drives under your game account, so the app tells those laps from yours by the time. Until you stop it, the app shows only your guest\'s laps and keeps them out of yours. Stop it after the last session has ended.'],
+    recorder: ['Lap recorder', 'While you drive, every lap is saved with its line, speed, throttle, brake, steering, gear and RPM, about 30 readings a second. It stays on this PC.'],
+    files: ['Result files', 'Every result file with laps under your names. Did someone else drive on your rig without guest mode? Tick those files, then hide them, give them to a guest or delete them (they go to the Recycle Bin). Sessions, Tracks and Home follow at once.'],
     clean: ['Clean laps', 'Laps that count for your pace: not the first lap, no pit lap, and not much slower than your usual (traffic, a mistake, yellow flags are left out).']
   };
   var pop = null;
@@ -202,8 +209,7 @@
     w.querySelector('span').textContent = name ? name.trim().charAt(0).toUpperCase() : '?'; w.querySelector('em').textContent = name || 'Your names';
   }
 
-  // guest mode (Guests.cs): a friend drives on your rig under YOUR game account, so only the time tells his laps from yours. While it is on, every page
-  // shows only his data (and nothing of it ever goes into yours); afterwards keep it hidden, or delete it (his result files to the Recycle Bin).
+  // guest mode (Guests.cs, switched on Settings): the badge in the header while it is on
   function guestState() {
     if (!inApp) return;
     json('api/guest').then(function (g) {
@@ -212,39 +218,6 @@
       b.title = g.current ? 'Guest mode is on: these pages show ' + g.current + '\'s laps, not yours. Click to switch it off (Settings).' : '';
     }, function () {});
   }
-  function guestPanel(p) {
-    p.hidden = false; p.innerHTML = '<div class="muted">Loading...</div>';
-    if (!inApp) { p.innerHTML = '<div class="muted">Open the hub in the app for guest mode.</div>'; return; }
-    function act(q) { return fetch('api/guest?' + q, { method: 'POST' }).then(function (r) { if (!r.ok) throw new Error(r.status); }); }
-    function done() { location.reload(); }
-    json('api/guest').then(function (g) {
-      var h = '';
-      if (g.current) {
-        h = '<div class="pop-h">Guest mode: ' + esc(g.current) + '</div><div class="muted" style="margin-bottom:12px">On since ' + esc(F.wallClock(g.since * 1000)) + '. Everything driven now is ' + esc(g.current) +
-          '\'s: these pages show only his laps, and none of it goes into yours.<br><br>A session\'s result file is written when the session ENDS: switch off after his last session has ended (back in the game\'s menu).</div>' +
-          (here ? '<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn" id="gStop">Stop: keep his data (hidden from you)</button><button class="btn" id="gDel">Stop and delete his data</button></div>' : '<div class="faint">Switch it on the PC the app runs on.</div>');
-      } else {
-        h = '<div class="pop-h">Guest driver</div><div class="muted" style="margin-bottom:12px">A friend drives on your rig? He drives under your game account, so the app tells his laps from yours by the time: switch this on when he sits down.' +
-          ' Until you switch it off, the app shows his laps (sessions, tracks, best lap ever, turn times) and keeps them out of yours.</div>' +
-          (here ? '<div class="bar" style="gap:8px"><input class="input" id="gName" placeholder="His name" maxlength="40" style="min-width:0;flex:1"><button class="btn lime" id="gStart">Start</button></div>' : '<div class="faint">Switch it on the PC the app runs on.</div>');
-      }
-      var old = (g.guests || []).filter(function (x) { return x.name !== g.current; });
-      // an earlier guest keeps his profile (his result files, segments, best laps): "Drive again" switches guest mode on for him, his data carries on
-      if (old.length) h += '<div class="pop-h" style="margin-top:16px">Earlier guests (hidden from you)</div><div class="pop-list">' + old.map(function (x) {
-        return '<div class="pop-row" style="cursor:default"><span>' + esc(x.name) + '</span><small>' + esc(F.day(x.from)) + ' · ' + x.files + ' result files</small>' +
-          (here ? '<button class="btn lime" data-again="' + esc(x.name) + '" style="padding:4px 10px">Drive again</button><button class="btn" data-del="' + esc(x.name) + '" style="padding:4px 10px">Delete</button>' : '') + '</div>';
-      }).join('') + '</div>';
-      p.innerHTML = h;
-      function del(name) { return MyLMUHub.dialog.confirm('His result files (from his time at the wheel) go to the Recycle Bin, his segments are removed. Your own data stays.', { title: 'Delete everything of ' + name + '?', ok: 'Delete', danger: true }).then(function (y) { return y ? act('do=delete&name=' + encodeURIComponent(name)) : Promise.reject(); }); }
-      var s = document.getElementById('gStart'), st = document.getElementById('gStop'), d = document.getElementById('gDel');
-      if (s) s.onclick = function () { var n = document.getElementById('gName').value.trim(); if (n) act('do=start&name=' + encodeURIComponent(n)).then(done, function () {}); };
-      if (st) st.onclick = function () { act('do=stop').then(done, function () {}); };
-      if (d) d.onclick = function () { var n = g.current; del(n).then(done, function () {}); };
-      [].forEach.call(p.querySelectorAll('[data-again]'), function (b) { b.onclick = function () { act('do=start&name=' + encodeURIComponent(b.getAttribute('data-again'))).then(done, function () {}); }; });
-      [].forEach.call(p.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { del(b.getAttribute('data-del')).then(done, function () {}); }; });
-    }, function () { p.innerHTML = '<div class="muted">Could not load guest mode.</div>'; });
-  }
-
   // the game's state every 3 s (cheap: the last message the dashboard got). cb(state or null). The header line shows LIVE + track + session.
   // ONE timer for the page, started by the header (every hub page shows the game line); a page may ask for the state too: cb(state or null), at once with the last one
   var liveTimer = null, liveCbs = [], liveLast;
@@ -356,6 +329,11 @@
   }
   // a page change inside one page (docs/DESIGN.md section 4): the new part grows from what you clicked, one fade + scale (hub.css .grow-in). at = middle(what you clicked), taken
   // before the page changes. The class goes away after it, so nothing stays on its own layer
+  // where a panel opens (Settings): ON the card it belongs to, its side on the card's side; a = that card, v = the free part of the window; under = it hangs under a button
+  function spot(a, w, h, v, under) {
+    var l = a.left + w <= v.right ? a.left : a.right - w >= v.left ? a.right - w : (a.left + a.right - w) / 2, t = under ? a.bottom + 8 : a.top;
+    return { left: Math.max(v.left, Math.min(l, v.right - w)), top: Math.max(v.top, Math.min(t, v.bottom - h)) };
+  }
   function middle(e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
   function grow(el, at) {
     if (!at || root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -370,5 +348,5 @@
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { if (t) { letGo(); word.textContent = 'Hold to ' + ok.toLowerCase(); setTimeout(function () { word.textContent = old; }, 2000); } };
     b.onclick = function (e) { if (!e.detail) P.dialog.confirm(typeof ask === 'function' ? ask() : ask, { ok: ok, danger: true }).then(function (y) { if (y) done(); }); };
   }
-  P.hub = { shareMine: shareMine, grow: grow, middle: middle, glide: glide, hold: hold, online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
+  P.hub = { shareMine: shareMine, grow: grow, spot: spot, middle: middle, glide: glide, hold: hold, online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
 })(typeof window !== 'undefined' ? window : globalThis);
