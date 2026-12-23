@@ -137,7 +137,7 @@
     // ---- what if: the race again with this race's own numbers (pace = the average clean lap, VE per lap = the most a stint used, pit stop = the median) ----
     var pace = avg(vs.map(function (s) { return s.avg; })), rate = vs.length ? Math.max.apply(null, vs.map(function (s) { return s.ve; })) : null, whatIf = null;
     if (SM && pace && rate && pitLoss && length) {
-      whatIf = SM.stintOptions({ pace: pace, rate: rate, cost: cost && cost.cost > 0 ? cost.cost : null }, { max: 100, reserve: 0, pitLoss: pitLoss, length: length });
+      whatIf = SM.stintOptions({ pace: pace, rate: rate, cost: cost && cost.cost > 0 ? cost.cost : null }, { max: 100, pitLoss: pitLoss, length: length });
       var did = Math.round(median(full.map(function (s) { return s.laps; })) || 0);
       whatIf.did = did; whatIf.pace = pace; whatIf.rate = rate; whatIf.costKnown = !!(cost && cost.cost > 0);
       var b = whatIf.best, mine = whatIf.options.filter(function (x) { return x.laps === did; })[0];

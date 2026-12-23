@@ -19,7 +19,7 @@
     if (lv && (lv.status === 'live' || lv.status === 'over')) { var deg = SM().tyreDeg((lv.stints || []).concat(lv.current ? [lv.current] : [])); if (deg) q.tyreDeg = deg; }
     var use = raceLive && raceLive.car ? raceLive.car.veUse : -1;
     if (q.ve && q.ve.mode !== 'laps' && use > 0) q.ve.perLap = use;
-    if (o.accepted > 0) { q.ve = { mode: 'laps', laps: Math.round(o.accepted), max: num(q.ve && q.ve.max, 100), reserve: num(q.ve && q.ve.reserve, 0), perLap: q.ve && q.ve.perLap, push: q.ve && q.ve.push };
+    if (o.accepted > 0) { q.ve = { mode: 'laps', laps: Math.round(o.accepted), max: num(q.ve && q.ve.max, 100), perLap: q.ve && q.ve.perLap, push: q.ve && q.ve.push, last: q.ve && q.ve.last };
       // only the stint lengths go; who drives which stint and the tyres stay as planned (owner 2026-11-15: all the rest went to one driver)
       q.stints = (q.stints || []).map(function (s) { var c = copy(s || {}); delete c.laps; return c; });
     }
@@ -34,7 +34,7 @@
     var S = SM(), cur = S.stintLaps(q.ve); if (!isFinite(cur)) return null;
     var natural = num(o && o.natural, 0), cost = o && o.cost !== null && o.cost !== undefined && o.cost !== '' ? num(o.cost, null) : null, out = [];
     for (var L = Math.max(2, cur - 3); L <= cur + 3; L++) {
-      var t = copy(q); t.ve = { mode: 'laps', laps: L, max: num(q.ve.max, 100), reserve: num(q.ve.reserve, 0) }; t.stints = [];
+      var t = copy(q); t.ve = { mode: 'laps', laps: L, max: num(q.ve.max, 100) }; t.stints = [];
       var per = S.veNeeded(t.ve, L), save = natural > 0 ? Math.max(0, natural - per) : 0;
       if (cost !== null && save > 0) t.drivers.forEach(function (d) { d.lap = num(d.lap, 0) + save * cost; });
       var r = S.build(t, live); if (!r.stints.length) continue;

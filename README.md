@@ -63,8 +63,8 @@ Your results are read from the game's own result files, so every session you eve
 ![Tracks](docs/images/tracks.png)
 
 ## Strategy
-- **Make the plan:** stints from virtual energy, tyres, pit stops and driver swaps. Tick sessions you drove and it works out your pace, energy use and what lifting costs, then suggests the best stint length.
-- **During the race:** follows the race you're in with the plan you pick: when to pit, whether to push or lift, the rest of the race planned again from now with real lap times.
+- **Make the plan:** five questions (which race, how long a stint, who drives, when new tyres, how the last stint) and the stints that come out next to them. Every stint runs empty; the last one gets 1 extra lap to save or 2 to push. Tick sessions you drove and it works out your pace, energy use and what lifting costs, then suggests the best stint length.
+- **During the race:** follows the race you're in with the plan you pick: when to pit, whether to push or lift, the rest of the race planned again from now with real lap times. With damage it shows the top speed and time you lose, the extra pit time, and whether a repair pays off.
 
 ![Strategy: make the plan](docs/images/strategy.png)
 

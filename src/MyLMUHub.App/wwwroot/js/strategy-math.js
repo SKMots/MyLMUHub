@@ -3,7 +3,7 @@
 // A plan:
 //   length: { kind: 'time' | 'laps', time: s, laps: n }      a timed race ends when your car crosses the line after the clock ran out
 //   ve:     { mode: 'laps' (aim for `laps` per stint: gives the VE per lap that needs) | 'perLap' (your VE use per lap: gives the laps), laps, perLap: %,
-//             max: % a stint starts with, reserve: laps kept spare }
+//             max: % a stint starts with }. Every stint runs EMPTY (owner 2026-12-23): no spare lap; the `reserve` in older saved plans is ignored
 //   pit:    { base: s lost by a stop (pit lane + refill), tyres: s extra for a tyre change, swap: s extra for a driver swap }
 //   tyres:  { mode: 'stints' (new set every `every` stints, 0 = never) | 'wear' (new set when the next stint would end below `minLeft` %), wearPerLap: %, sets: 0 = no limit }
 //   drivers: [{ name (full name as in the game), lap: s, maxStints: in a row (0 = no limit), maxTime: s in total (0 = none), minTime: s in total (0 = none) }]
@@ -19,14 +19,14 @@
   function nameKey(n) { return String(n || '').toLowerCase().replace(/#\d+/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '); }
   function sameDriver(a, b) { var x = nameKey(a); return x.length > 0 && x === nameKey(b); }
   function paceOf(pace, name) { if (!pace) return undefined; if (pace[name] > 0) return pace[name]; for (var k in pace) if (sameDriver(k, name)) return pace[k]; return undefined; }
-  // laps one stint does by default: the laps you aim for, or what fits in the start VE less the reserve; at least 1; no VE info = no limit
+  // laps one stint does by default: the laps you aim for, or what fits in the start VE; at least 1; no VE info = no limit
   function stintLaps(ve) {
     ve = ve || {};
     if (ve.mode === 'laps') return num(ve.laps, 0) > 0 ? Math.round(ve.laps) : Infinity;
-    var per = num(ve.perLap, 0); return per > 0 ? Math.max(1, Math.floor(num(ve.max, 100) / per + 1e-9) - num(ve.reserve, 0)) : Infinity;
+    var per = num(ve.perLap, 0); return per > 0 ? Math.max(1, Math.floor(num(ve.max, 100) / per + 1e-9)) : Infinity;
   }
-  // the VE per lap (%) a stint of `laps` laps may use: the start VE spread over the laps + the reserve
-  function veNeeded(ve, laps) { return laps > 0 ? num(ve && ve.max, 100) / (laps + num(ve && ve.reserve, 0)) : null; }
+  // the VE per lap (%) a stint of `laps` laps may use: the start VE spread over the laps
+  function veNeeded(ve, laps) { return laps > 0 ? num(ve && ve.max, 100) / laps : null; }
 
   // the plan -> { stints: [...], stops, laps, end (race time at the finish), drivers: { name: { time, stints, laps } }, warnings: [] }
   // stint = { n, driver, lap (s), laps, fromLap, toLap, start, end, veNeed (% per lap allowed), veUsed, veLeft (null = VE use unknown), set, newSet, wearEnd,
@@ -80,7 +80,8 @@
         var tyres = real && typeof real.newSet === 'boolean' ? real.newSet : ov.tyres === 'new' ? true : ov.tyres === 'used' ? false : autoTyres;   // live, not known: as planned
         var d0 = drivers[i], autoJ = (num(d0.maxStints, 0) > 0 && inRow + 1 >= d0.maxStints) || !canDrive(d0, isFinite(maxLaps) ? maxLaps : 1) ? nextDriver(i) : i;
         var j = ovDriver >= 0 ? ovDriver : autoJ, swap = j !== i, loss = real ? Math.max(0, real.start - prev.end) : num(pit.base, 0) + (tyres ? num(pit.tyres, 0) : 0) + (swap ? num(pit.swap, 0) : 0);
-        prev.stop = { loss: loss, tyres: tyres, which: real && typeof real.tyres === 'string' ? real.tyres : null, swap: swap, next: drivers[j].name, real: !!real };
+        var repair = !real && live && prev.state === 'now' ? num(live.repair, 0) : 0; loss += repair;   // damage worth repairing: the next stop takes longer
+        prev.stop = { loss: loss, tyres: tyres, which: real && typeof real.tyres === 'string' ? real.tyres : null, swap: swap, next: drivers[j].name, real: !!real, repair: repair };
         t += loss; out.stops++;
         if (tyres) { set++; onSet = 0; wear = 100; newSet = true; }
         var chW = real && typeof real.tyres === 'string' && real.tyres ? real.tyres.split(' ') : tyres ? WHEELS : [];
@@ -93,7 +94,7 @@
       if (state === 'done') { n = real.laps; end = real.end; }
       else if (state === 'now') {
         // the laps this stint can still do: what the VE left allows (live), else the plan; never fewer than already driven
-        var now = num(live.time, t), left = per > 0 && real.ve >= 0 ? Math.max(0, Math.floor(lineVe(real) / per + 1e-9) - num(ve.reserve, 0)) : Math.max(0, planned - real.laps);
+        var now = num(live.time, t), left = per > 0 && real.ve >= 0 ? Math.max(0, Math.floor(lineVe(real) / per + 1e-9)) : Math.max(0, planned - real.laps);
         var toGo = timed ? Math.max(1, Math.ceil((total - now) / d.lap - 1e-9)) : total - lap - real.laps;
         n = real.laps + Math.min(left, toGo); sLap = lapAt(d, a0 + (real.laps + n) / 2); end = now + (n - real.laps) * sLap;
       } else {
@@ -106,24 +107,24 @@
         veNeed: veNeeded(ve, n), veUsed: per > 0 ? per * n : null, veLeft: per > 0 ? veMax - per * n : null, set: set, newSet: newSet,
         wearEnd: wearPer > 0 ? wear - wearPer * n : null, changed: { driver: !real && ovDriver >= 0, laps: !real && ovLaps > 0, tyres: !real && k > 0 && (ov.tyres === 'new' || ov.tyres === 'used') }, stop: null };
       // a stint shorter than a full one (the last one, mostly) does not need a full refill (more VE = a longer stop and a heavier car). SAVE = fill what it
-      // needs at the race's VE per lap (what a full stint allows in 'laps I aim for', else the plan's VE per lap) + the reserve; PUSH = ve.push % more per
+      // needs at the race's VE per lap (what a full stint allows in 'laps I aim for', else the plan's VE per lap); PUSH = ve.push % more per
       // lap (default 15; owner: a session's VE use can be a lift-and-coast one, so it is not 'your use without saving'); never over the max.
-      // ov.fill = 'push' | 'save' (default)
-      var res = num(ve.reserve, 0), pushPct = ve.push === null || ve.push === undefined || ve.push === '' ? 15 : num(ve.push, 15);
+      // Only the LAST stint gets laps extra in the tank (owner 2026-12-23): save 1, push 2. ve.last = 'push' | 'save' (default) for the last stint; ov.fill = the same for one stint (older plans)
+      var pushPct = ve.push === null || ve.push === undefined || ve.push === '' ? 15 : num(ve.push, 15);
       var rate = ve.mode === 'laps' ? (isFinite(maxLaps) ? veNeeded(ve, maxLaps) : 0) : num(ve.perLap, 0);
       if (state === 'plan' && rate > 0) {
-        var saveFill = Math.min(veMax, Math.ceil((n + res) * rate - 1e-9));
+        var push = (ov.fill || (last ? ve.last : '')) === 'push', xs = last ? 1 : 0, xp = last ? 2 : 0, xl = push ? xp : xs, saveFill = Math.min(veMax, Math.ceil((n + xs) * rate - 1e-9));
         if (saveFill < veMax - 0.5) {
-          var pushRate = rate * (1 + Math.max(0, pushPct) / 100), pushFill = Math.min(veMax, Math.ceil((n + res) * pushRate - 1e-9)), push = ov.fill === 'push';
-          s.fill = { mode: push ? 'push' : 'save', save: saveFill, push: pushFill, max: veMax, rate: rate, pushPerLap: pushFill / (n + res), room: pushFill / (n + res) / rate - 1 };
-          s.veNeed = (push ? pushFill : saveFill) / (n + res);
+          var pushRate = rate * (1 + Math.max(0, pushPct) / 100), pushFill = Math.min(veMax, Math.ceil((n + xp) * pushRate - 1e-9));
+          s.fill = { mode: push ? 'push' : 'save', save: saveFill, push: pushFill, max: veMax, rate: rate, pushPerLap: pushFill / (n + xp), room: pushFill / (n + xp) / rate - 1, extraSave: xs, extraPush: xp };
+          s.veNeed = (push ? pushFill : saveFill) / (n + xl);
           if (per > 0) { s.veUsed = per * n; s.veLeft = (push ? pushFill : saveFill) - per * n; }
         }
       }
       out.stints.push(s);
       t = s.end; lap += n; wear -= wearPer * n; onSet++; prev = s; wAge = wAge.map(function (a) { return a + n; });
       var dd = out.drivers[d.name]; dd.time += end - s.start; dd.stints++; dd.laps += n;
-      if (state === 'plan' && per > 0 && s.veLeft < num(ve.reserve, 0) * per - 1e-6) out.warnings.push('Stint ' + s.n + ': ' + n + ' laps need ' + s.veNeed.toFixed(2) + ' % VE per lap or less; the plan uses ' + per + ' %.');
+      if (state === 'plan' && per > 0 && s.veLeft < -1e-6) out.warnings.push('Stint ' + s.n + ': ' + n + ' laps need ' + s.veNeed.toFixed(2) + ' % VE per lap or less; the plan uses ' + per + ' %.');
       if (last) break;
     }
     out.laps = lap; out.end = t;
@@ -177,14 +178,14 @@
 
   // ---- one race you drove (a Race Pace session: laps [n, t, s1, s2, s3, flags, pos, ve, wear]) -> what a plan needs from it.
   // o = { veStart: % a stint starts with (100), veLeft: % left when you came in after the first stint that ended in a stop (typed; only used when the
-  //       file has no VE), reserve: laps kept spare (as the plan) }
+  //       file has no VE) }
   // VE and tyre wear per lap = the AVERAGE over your normal laps: not a pit / out / slow (incident) / wet lap, and not a lap far from the others
   // (more than 15 % VE, 50 % wear off the median: damage, a refill). So one bad moment does not change the plan.
   // A pit lap that follows a pit lap or opens the race is an out lap (pit lane start, out of a repair), not a new stop. A stop with more than 1.5 laps of VE
   // left is EARLY (damage, a penalty): its time is not a pit stop time and its stint is not a full stint.
   // -> { pace (median clean lap), best, laps, stints: [{ from, to, laps, avg, stop }], stops: [{ after (in lap), loss (in + out lap - 2 x pace), tyres: true /
   //      false / null, early, veLeft }], full (the first stint that ended in a normal stop), vePerLap, veLaps (laps it is the average of), veOut (laps left
-  //      out), veFrom: 'file' | 'typed' | null, wearPerLap, wearLaps, wearOut, fit (laps a stint of veStart allows with the reserve), veLeft / spareLaps (at
+  //      out), veFrom: 'file' | 'typed' | null, wearPerLap, wearLaps, wearOut, fit (laps a stint of veStart allows), veLeft / spareLaps (at
   //      the end of the full stint), more: { laps (fit + 1), perLap (VE % per lap allowed), save (% per lap less than your average) },
   //      options: the same for fit, fit + 1, + 2, + 3 laps }
   function fromRace(s, o) {
@@ -195,7 +196,7 @@
     var normal = c.filter(function (l) { return !l.why && !l.wet; });
     var clean = normal.map(function (l) { return l.t; });
     out.pace = M.median(clean); out.best = clean.length ? Math.min.apply(null, clean) : null; out.laps = s.laps.length ? s.laps[s.laps.length - 1][0] : 0;
-    var start = num(o.veStart, 100), reserve = num(o.reserve, 0);
+    var start = num(o.veStart, 100);
     // the averages over the normal laps, far-off laps left out
     function avg(vals, tol) {
       var m = M.median(vals); if (m === null) return { v: null, n: 0, out: 0 };
@@ -233,24 +234,24 @@
       out.vePerLap = (start - num(o.veLeft, 0)) / out.full.laps; out.veLaps = out.full.laps; out.veFrom = 'typed';
     }
     if (out.vePerLap > 0) {
-      out.fit = Math.max(1, Math.floor(start / out.vePerLap - reserve + 1e-9));
+      out.fit = Math.max(1, Math.floor(start / out.vePerLap + 1e-9));
       if (out.full) { out.veLeft = out.veFrom === 'typed' ? num(o.veLeft, 0) : out.stops.filter(function (p) { return p.after === out.full.to; })[0].veLeft; out.spareLaps = out.veLeft / out.vePerLap; }
-      var per = veNeeded({ max: start, reserve: reserve }, out.fit + 1);
+      var per = veNeeded({ max: start }, out.fit + 1);
       out.more = { laps: out.fit + 1, perLap: per, save: out.vePerLap - per };
-      out.options = [0, 1, 2, 3].map(function (k) { var p = veNeeded({ max: start, reserve: reserve }, out.fit + k); return { laps: out.fit + k, perLap: p, save: out.vePerLap - p }; });
+      out.options = [0, 1, 2, 3].map(function (k) { var p = veNeeded({ max: start }, out.fit + k); return { laps: out.fit + k, perLap: p, save: out.vePerLap - p }; });
     }
     return out;
   }
 
   // the stint lengths for numbers you already have: c = { pace, rate (VE per lap without extra saving), cost (s per % per lap, null = not known) } (filled in:
-  // options, best, breakEven); o = { max, reserve, pitLoss, length }
+  // options, best, breakEven); o = { max, pitLoss, length }
   function stintOptions(out, o) {
-    var max = num(o.max, 100), res = num(o.reserve, 0), loss = num(o.pitLoss, 0); out.options = []; out.best = null; out.breakEven = null;
+    var max = num(o.max, 100), loss = num(o.pitLoss, 0); out.options = []; out.best = null; out.breakEven = null;
     if (!(out.pace > 0) || !(out.rate > 0)) return out;
-    var fit = Math.max(1, Math.floor(max / out.rate - res + 1e-9)), timed = !o.length || o.length.kind !== 'laps', total = timed ? num(o.length && o.length.time, 0) : num(o.length.laps, 0);
+    var fit = Math.max(1, Math.floor(max / out.rate + 1e-9)), timed = !o.length || o.length.kind !== 'laps', total = timed ? num(o.length && o.length.time, 0) : num(o.length.laps, 0);
     if (!(total > 0)) return out;
     for (var L = Math.max(1, fit - 1); L <= fit + 4; L++) {
-      var per = veNeeded({ max: max, reserve: res }, L), save = Math.max(0, out.rate - per), lap = out.pace + save * (out.cost || 0), n, stops;
+      var per = veNeeded({ max: max }, L), save = Math.max(0, out.rate - per), lap = out.pace + save * (out.cost || 0), n, stops;
       if (timed) { for (stops = 0; stops < 400; stops++) { n = Math.max(1, Math.ceil((total - stops * loss) / lap - 1e-9)); if (Math.ceil(n / L) - 1 <= stops) break; } }
       else { n = total; stops = Math.ceil(n / L) - 1; }
       stops = Math.max(0, Math.ceil(n / L) - 1);
@@ -271,7 +272,7 @@
   }
 
   // ---- several sessions you drove, each with how you drove it (owner 2026-11-13: more than one session). items = [{ s: Race Pace session, kind: 'push' (no
-  // saving) | 'lift' (saving VE) | 'mixed' }], o = { max, reserve }. Per session fromRace() (normal laps only, early stops left out); together:
+  // saving) | 'lift' (saving VE) | 'mixed' }], o = { max }. Per session fromRace() (normal laps only, early stops left out); together:
   // pace = the median of the no-saving sessions (races first; none: the saving ones), VE per lap per kind (weighted by laps; mixed sessions only for the cost),
   // what saving costs: lap time against VE inside each session (20+ laps, 0.15 % spread), else from a no-saving and a saving session:
   // (saving pace - normal pace) / (normal VE - saving VE). rate / kind = what a plan starts from: your normal VE when known, else the saving VE.
@@ -284,11 +285,11 @@
   // what lifting 1 % VE costs per lap (s) as kept in a plan: measured from its sessions, else typed; null = not known
   function liftCost(from) { return from && from.measured > 0 ? from.measured : from && from.cost > 0 ? Number(from.cost) : null; }
   function combine(items, o) {
-    var M = P.paceMath, max = num(o && o.max, 100), res = num(o && o.reserve, 0), rows = [], pts = [], losses = [], wearS = 0, wearN = 0, laps = 0;
+    var M = P.paceMath, max = num(o && o.max, 100), rows = [], pts = [], losses = [], wearS = 0, wearN = 0, laps = 0;
     var by = { push: { ve: 0, n: 0, race: [], other: [] }, lift: { ve: 0, n: 0, race: [], other: [] }, mixed: { ve: 0, n: 0, race: [], other: [] } };
     (items || []).forEach(function (it) {
       if (!it || !it.s) return;
-      var k = by[it.kind] ? it.kind : 'push', s = it.s, x = fromRace(s, { veStart: max, reserve: res }), g = by[k];
+      var k = by[it.kind] ? it.kind : 'push', s = it.s, x = fromRace(s, { veStart: max }), g = by[k];
       rows.push({ s: s, kind: k, x: x });
       if (x.pace) (s.type === 'Race' ? g.race : g.other).push(x.pace);
       if (x.vePerLap > 0 && x.veFrom === 'file') { g.ve += x.vePerLap * x.veLaps; g.n += x.veLaps; laps += x.veLaps; }
@@ -484,14 +485,14 @@
   // ---- will the VE last to the planned stop? Not one lap against a strict limit (owner 2026-11-14: one lap a bit over turned it red although we had saved
   // plenty before): the VE in the tank now against the laps still to drive at your usual use (use = this stint's average per lap). t = liveTarget().
   // -> { level: 'push' | 'ok' | 'close' | 'over', spare (% VE left at the stop, may be < 0), spareLaps, room (% per lap you may use more, < 0 = save), use, need (% per lap allowed) } | null
-  function veCheck(t, use, reserve) {
+  function veCheck(t, use) {
     if (!t || !(t.left > 0) || !(use > 0) || !(t.ve >= 0)) return null;
-    var res = t.finish ? 0 : num(reserve, 0), spare = t.ve - (t.left + res) * use, spareLaps = spare / use, room = spare / t.left;
-    var level = spareLaps >= 1 ? 'push' : spareLaps >= 0 ? 'ok' : spareLaps >= -0.5 ? 'close' : 'over';
+    var spare = t.ve - t.left * use, spareLaps = spare / use, room = spare / t.left;
+    var level = spareLaps >= 1 ? 'push' : room > -0.01 ? 'ok' : spareLaps >= -0.5 ? 'close' : 'over';
     return { level: level, spare: spare, spareLaps: spareLaps, room: room, use: use, need: use + room };
   }
   // ---- the stint you are in: the VE per lap you may still use to reach its planned end (planned laps, or the finish if that comes first) with the
-  // reserve. plan, live = fromLive(), lap = the driver's lap time -> { laps (planned), left (laps to go), pitLap (the car's lap count at the stop, null =
+  // VE there is. plan, live = fromLive(), lap = the driver's lap time -> { laps (planned), left (laps to go), pitLap (the car's lap count at the stop, null =
   // the finish), target (% per lap), ve (now), finish } or null (not in a stint / VE not known)
   // the VE left at the last line (lapLog), so the laps still to go are whole laps; else the VE now (owner 2026-11-15: mid-lap the VE now with the lap
   // counted whole looked short: LIFT while on target)
@@ -502,14 +503,14 @@
   function liveTarget(plan, live, lap) {
     var cur = live && live.current; if (!cur || !(cur.ve >= 0)) return null;
     var ve = lineVe(cur);
-    var k = (live.stints || []).length, ov = (plan.stints || [])[k] || {}, n = Math.round(num(ov.laps, 0)) > 0 ? Math.round(ov.laps) : stintLaps(plan.ve), res = num(plan.ve && plan.ve.reserve, 0);
+    var k = (live.stints || []).length, ov = (plan.stints || [])[k] || {}, n = Math.round(num(ov.laps, 0)) > 0 ? Math.round(ov.laps) : stintLaps(plan.ve);
     var timed = !plan.length || plan.length.kind !== 'laps', total = timed ? num(plan.length && plan.length.time, 0) : num(plan.length.laps, 0);
     if (timed && live.raceEnd > total) total = live.raceEnd;
     var done = (live.stints || []).reduce(function (a, x) { return a + x.laps; }, 0) + cur.laps;
     var toGo = timed ? (lap > 0 && total > 0 ? Math.max(0, Math.ceil((total - live.time) / lap - 1e-9)) : Infinity) : Math.max(0, total - done);
     var left = isFinite(n) ? Math.max(0, n - cur.laps) : toGo, finish = toGo <= left;
     left = Math.min(left, toGo); if (!isFinite(left)) return null;
-    return { laps: n, left: left, pitLap: finish ? null : done + left, target: left > 0 ? ve / (left + (finish ? 0 : res)) : null, ve: ve, veNow: cur.ve, finish: finish };
+    return { laps: n, left: left, pitLap: finish ? null : done + left, target: left > 0 ? ve / left : null, ve: ve, veNow: cur.ve, finish: finish };
   }
 
   P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, stintOptions: stintOptions, combine: combine, firstPick: firstPick, liftCost: liftCost, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };

@@ -1,18 +1,18 @@
-// Strategy page: your plans (api/strategy, one JSON file; outside the app: this browser), the form, and the stint plan
+// Strategy page, "Make the plan" (new look 2026-12-23, docs/DESIGN.md section 7): five questions on the left, the stints that come out on the right. Your plans (api/strategy, one JSON file; outside the app: this browser), the form, and the stint plan
 // from strategy-math.js. "Fill from my result files" takes pace, VE per lap, tyre wear per lap and the pit stop loss from your Race Pace sessions on that track + class.
 (function (root) {
   'use strict';
   var P = root.MyLMUHub, F = P.format, R = P.paceRef, SM = P.strategyMath, H = P.hub, esc = H.esc;
   function $(id) { return document.getElementById(id); }
   var CLASSES = [['LMH', 'Hypercar'], ['LMP2wec', 'LMP2'], ['LMP2elms', 'LMP2 ELMS'], ['LMP3', 'LMP3'], ['LMGT3', 'GT3'], ['GTE', 'GTE'], ['Innovative', 'Innovative']];
-  var DRIVER_COLORS = ['var(--lime)', 'var(--blue)', 'var(--purple)', 'var(--yellow)', 'var(--cyan)', 'var(--red)'];
+  var DRIVER_COLORS = [0, 1, 2, 3, 4, 5].map(function (i) { return 'var(--d' + i + ')'; });
   var store = { current: '', plans: [] }, plan = null, ref = {}, myNames = [];
   H.header('strategy');
 
   // ---------- plans: load / save ----------
   function blank() {
     return { id: 'p' + Date.now().toString(36), name: 'New plan', track: '', cls: 'LMGT3', car: '', length: { kind: 'time', time: 6 * 3600, laps: 0 }, start: '',
-      ve: { mode: 'laps', laps: 0, perLap: 0, max: 100, reserve: 1 }, pit: { base: 30, tyres: 0, swap: 0 },
+      ve: { mode: 'laps', laps: 0, perLap: 0, max: 100 }, pit: { base: 30, tyres: 0, swap: 0 },
       tyres: { mode: 'stints', every: 2, wearPerLap: 0, minLeft: 30, compound: 'Medium', sets: 0 },
       drivers: [{ name: myNames[0] || '', lap: 0, maxStints: 0, maxTime: 0, minTime: 0 }], stints: [] };
   }
@@ -35,39 +35,50 @@
   function save() {
     clearTimeout(timer); timer = null;
     store.current = plan.id; var body = JSON.stringify(store);
-    if (H.inApp) fetch('api/strategy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: body.length < 60000 }).then(function (r) { $('saved').textContent = r.ok ? 'Saved' : 'Not saved'; }, function () { $('saved').textContent = 'Not saved'; });
+    if (H.inApp) return fetch('api/strategy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: body.length < 60000 }).then(function (r) { $('saved').textContent = r.ok ? 'Saved' : 'Not saved'; }, function () { $('saved').textContent = 'Not saved'; });
     else { try { localStorage.setItem('pw-strategy', body); $('saved').textContent = 'Saved in this browser'; } catch (e) { $('saved').textContent = 'Not saved'; } }
   }
   window.addEventListener('pagehide', function () { if (timer) save(); });                             // a change just before you leave the page (keepalive: the browser takes up to 64 KB)
+  var openStint = -1;                                                                  // the stint whose controls are open
   function choose(id) {
+    openStint = -1;
     plan = store.plans.filter(function (p) { return p.id === id; })[0] || store.plans[0];
     if (plan.length && plan.length.time >= 100 * 3600) plan.length.time = parseDur(String(Math.round(plan.length.time / 3600)));   // "800" was read as 800 h: it meant 8:00
     $('planSel').innerHTML = store.plans.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p === plan ? ' selected' : '') + '>' + esc(p.name || 'Unnamed') + '</option>'; }).join('');
     fillForm(); drivers(); render(); fromRace(); teamSelect(); loadTeamData(); fromFold();
   }
-  // "Start from sessions you drove" (owner 2026-11-16: the page got long): folded by itself once the plan is filled (track, a lap time, a stint length);
-  // opened or closed by hand = kept for that plan
+  // "Start from sessions you drove": open by itself until the plan is filled (track, a lap time, a stint length); opened or closed by hand = kept for that plan
   var fromOpen = {}; try { fromOpen = JSON.parse(localStorage.getItem('pw-strat-from-open') || '{}') || {}; } catch (e) {}
   function filled(p) { return !!(p && p.track && (p.drivers || []).some(function (d) { return d.lap > 0; }) && p.ve && (p.ve.laps > 0 || p.ve.perLap > 0)); }
-  function fromFold() {
-    if (!plan) return;
-    var open = fromOpen[plan.id] !== undefined ? fromOpen[plan.id] : !filled(plan);
-    $('fromFold').hidden = !open; $('fromArrow').innerHTML = open ? '&#9662;' : '&#9656;';
-    $('fromState').textContent = open ? '' : filled(plan) ? 'the plan is filled: open to start again from your sessions' : '';
-  }
-  $('fromHead').onclick = function () {
-    fromOpen[plan.id] = $('fromFold').hidden; try { localStorage.setItem('pw-strat-from-open', JSON.stringify(fromOpen)); } catch (e) {} fromFold();
-  };
+  function fromFold() { if (plan) $('fromCard').hidden = !(fromOpen[plan.id] !== undefined ? fromOpen[plan.id] : !filled(plan)); }
+  function setFrom(open) { fromOpen[plan.id] = open; try { localStorage.setItem('pw-strat-from-open', JSON.stringify(fromOpen)); } catch (e) {} fromFold(); if (open) $('fromCard').scrollIntoView({ block: 'nearest' }); }
+  $('fromOpen').onclick = function () { setFrom(true); }; $('fromClose').onclick = function () { setFrom(false); };
   $('planSel').onchange = function () { choose(this.value); saveSoon(); };
   $('newBtn').onclick = function () { var p = blank(); store.plans.push(p); choose(p.id); saveSoon(); };
   $('copyBtn').onclick = function () { var p = JSON.parse(JSON.stringify(plan)); p.id = 'p' + Date.now().toString(36); p.name = plan.name + ' (copy)'; store.plans.push(p); choose(p.id); saveSoon(); };
-  $('delBtn').onclick = function () {
-    var dead = plan;
-    MyLMUHub.dialog.confirm('Delete the plan "' + dead.name + '"?', { ok: 'Delete', danger: true }).then(function (y) {
-      if (!y) return;
-      store.plans = store.plans.filter(function (p) { return p !== dead; }); if (!store.plans.length) store.plans.push(blank());
-      choose(store.plans[0].id); saveSoon();
-    });
+  function remove() {
+    store.plans = store.plans.filter(function (p) { return p !== plan; }); if (!store.plans.length) store.plans.push(blank());
+    choose(store.plans[0].id); saveSoon(); $('moreMenu').open = false;
+  }
+  // hold to delete (docs/DESIGN.md section 4): 0.8 s with the mouse; a short click says so; with the keyboard the normal question
+  var held = null, delWord = $('delBtn').firstElementChild;
+  function letGo() { clearTimeout(held); held = null; $('delBtn').classList.remove('holding'); }
+  $('delBtn').onpointerdown = function (e) { if (e.button) return; $('delBtn').classList.add('holding'); held = setTimeout(function () { letGo(); remove(); }, 800); };
+  $('delBtn').onpointerup = $('delBtn').onpointerleave = $('delBtn').onpointercancel = function () { if (held) { letGo(); delWord.textContent = 'Hold to delete'; setTimeout(function () { delWord.textContent = 'Delete this plan'; }, 2000); } };
+  $('delBtn').onclick = function (e) {
+    if (e.detail) return;
+    MyLMUHub.dialog.confirm('Delete the plan "' + (plan.name || 'Unnamed') + '"?', { ok: 'Delete', danger: true }).then(function (y) { if (y) remove(); });
+  };
+  $('moreMenu').onclick = function (e) { if (e.target.closest('.sp-pop button') && !e.target.closest('#delBtn')) this.open = false; };
+  document.addEventListener('pointerdown', function (e) { if (!e.target.closest('#moreMenu')) $('moreMenu').open = false; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('moreMenu').open) { $('moreMenu').open = false; $('moreMenu').firstElementChild.focus(); } });
+  // the race follows this plan: the same choice as "Plan" on During the race
+  $('followBtn').onclick = function () {
+    var id = plan.id; if (!H.inApp) { location.href = 'live.html'; return; }
+    Promise.resolve(save()).then(function () { return H.saved('api/strategy-live'); }).then(function (o) {
+      o = o || {}; o.plan = id; if (o.accepted && o.accepted.plan !== id) delete o.accepted;
+      return fetch('api/strategy-live', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); location.href = 'live.html'; }).catch(function () { $('saved').textContent = 'Could not follow this plan, try again'; });
   };
 
   // ---------- the form (data-k = the plan field: "ve.perLap") ----------
@@ -77,7 +88,7 @@
   function fillForm() {
     [].forEach.call(document.querySelectorAll('[data-k]'), function (e) { var v = get(e.getAttribute('data-k')); e.value = v === undefined || v === null ? '' : v; });
     if (!plan.ve.mode) plan.ve.mode = 'perLap';                                       // plans made before the choice existed
-    segOn('segLen', plan.length.kind); segOn('segTyre', plan.tyres.mode); segOn('segVe', plan.ve.mode); veFields();
+    segOn('segLen', plan.length.kind); segOn('segVe', plan.ve.mode); veFields();
     $('lenInput').value = plan.length.kind === 'laps' ? (plan.length.laps || '') : F.hm(plan.length.time);
     $('lenInput').placeholder = plan.length.kind === 'laps' ? 'laps' : 'h:mm'; lenHint();
     tyreFields(); options(); $('fillInfo').textContent = '';
@@ -90,10 +101,17 @@
       render(); saveSoon(); if (k === 'track' || k === 'car') fromRace();
     });
   });
-  function segOn(id, v) { [].forEach.call($(id).children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); }
+  // the raised pill slides to the chosen tab (docs/DESIGN.md section 4): one layer cut to size (clip-path); not measured while it is folded away
+  function glide(el) {
+    var b = el.querySelector('.on'), w = el.offsetWidth; el.classList.toggle('glide', !!b && w > 0); if (!b || !w) return;
+    el.style.setProperty('--l', b.offsetLeft + 'px'); el.style.setProperty('--r', (w - b.offsetLeft - b.offsetWidth) + 'px');
+  }
+  function segOn(id, v) { [].forEach.call($(id).children, function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); glide($(id)); }
+  function glides() { ['segLen', 'segVe', 'segTyre'].forEach(function (id) { glide($(id)); }); }
+  [].forEach.call(document.querySelectorAll('.sp-fold'), function (d) { d.addEventListener('toggle', glides); }); window.addEventListener('resize', glides);
   function seg(id, fn) { $(id).onclick = function (e) { var b = e.target.closest('button'); if (!b) return; segOn(id, b.getAttribute('data-v')); fn(b.getAttribute('data-v')); render(); saveSoon(); }; }
   seg('segLen', function (v) { plan.length.kind = v; $('lenInput').value = v === 'laps' ? (plan.length.laps || '') : F.hm(plan.length.time); $('lenInput').placeholder = v === 'laps' ? 'laps' : 'h:mm'; lenHint(); fromRace(); });
-  seg('segTyre', function (v) { plan.tyres.mode = v; tyreFields(); });
+  seg('segTyre', function (v) { if (v === 'wear') plan.tyres.mode = 'wear'; else { plan.tyres.mode = 'stints'; plan.tyres.every = Number(v); } tyreFields(); });
   seg('segVe', function (v) { plan.ve.mode = v; veFields(); });
   function veFields() { var l = plan.ve.mode === 'laps'; $('fVeLaps').hidden = !l; $('fVePer').hidden = l; }
   $('lenInput').oninput = function () { if (plan.length.kind === 'laps') plan.length.laps = Math.round(Number(this.value) || 0); else plan.length.time = parseDur(this.value); lenHint(); render(); fromRace(); saveSoon(); };
@@ -102,7 +120,11 @@
   function lenHint() {
     $('lenHint').textContent = plan.length.kind === 'laps' ? '' : plan.length.time > 0 ? '= ' + lenText() : 'type hours:minutes, e.g. 8:00';
   }
-  function tyreFields() { var w = plan.tyres.mode === 'wear'; $('fEvery').hidden = w; $('fMin').hidden = !w; }
+  function tyreFields() {
+    var w = plan.tyres.mode === 'wear', n = Math.max(0, Math.round(Number(plan.tyres.every) || 0)), v = w ? 'wear' : String(n), l = [1, 2, 3]; if (n > 3) l.push(n);
+    if ($('segTyre').children.length !== l.length + 2) $('segTyre').innerHTML = l.map(function (k) { return '<button data-v="' + k + '">' + (k === 1 ? 'Every stint' : 'Every ' + k) + '</button>'; }).join('') + '<button data-v="0">Never</button><button data-v="wear">By wear</button>';
+    $('fMin').hidden = !w; segOn('segTyre', v);
+  }
   // track (the sheet's tracks) and class lists
   function options() {
     var tracks = Object.keys(ref).sort(); if (plan.track && tracks.indexOf(plan.track) < 0) tracks.unshift(plan.track);
@@ -200,7 +222,7 @@
         '<td><input class="input short" data-f="maxStints" value="' + (d.maxStints || '') + '" placeholder="no limit"></td>' +
         '<td><input class="input short" data-f="maxTime" value="' + (d.maxTime ? F.hm(d.maxTime) : '') + '" placeholder="none"></td>' +
         '<td><input class="input short" data-f="minTime" value="' + (d.minTime ? F.hm(d.minTime) : '') + '" placeholder="none"></td>' +
-        '<td>' + (plan.drivers.length > 1 ? '<button class="xbtn" data-del="' + i + '" title="Remove">&times;</button>' : '') + '</td></tr>';
+        '<td>' + (plan.drivers.length > 1 ? '<button class="xbtn" data-del="' + i + '" title="Remove" aria-label="Remove ' + esc(d.name || 'driver') + '">&times;</button>' : '') + '</td></tr>';
     });
     $('drvTbl').innerHTML = h + '</tbody>';
   }
@@ -225,75 +247,117 @@
   });
   $('drvTbl').addEventListener('change', function (e) { if (e.target.getAttribute('data-f') === 'name' && plan.team) { drivers(); teamUi(); } });   // a picked name: show its team pace
   $('drvTbl').onclick = function (e) { var i = e.target.getAttribute('data-del'); if (i === null) return; plan.drivers.splice(Number(i), 1); drivers(); render(); saveSoon(); };
-  $('addDrv').onclick = function () { var last = plan.drivers[plan.drivers.length - 1]; plan.drivers.push({ name: '', lap: last ? last.lap : 0, maxStints: 0, maxTime: 0, minTime: 0 }); drivers(); render(); saveSoon(); };
+  $('addDrv').onclick = function () { var last = plan.drivers[plan.drivers.length - 1]; plan.drivers.push({ name: '', lap: last ? last.lap : 0, maxStints: 0, maxTime: 0, minTime: 0 }); drivers(); render(); saveSoon();
+    $('drvFold').open = true; var n = $('drvTbl').querySelectorAll('[data-f="name"]'); n[n.length - 1].focus(); };
+  $('drvCards').onclick = function (e) {
+    var b = e.target.closest('[data-i]'); if (!b) return;
+    $('drvFold').open = true; var n = $('drvTbl').querySelectorAll('[data-f="name"]')[Number(b.getAttribute('data-i'))]; if (n) n.focus();
+  };
 
   // ---------- the stint plan ----------
   function plannedMs() { var t = plan.start ? Date.parse(plan.start) : NaN; return isFinite(t) ? t : NaN; }
-  function startMs() { return plannedMs(); }
-  function at(raceSec) { var g = startMs(); return F.clock(raceSec) + (isFinite(g) ? '<span class="two">' + F.wallClock(SM.clockAt(g, raceSec)) + '</span>' : ''); }
+  // your clock when the start is known, else race time
+  function at(raceSec) { var g = plannedMs(); if (!isFinite(g)) return F.hm(raceSec); var d = new Date(SM.clockAt(g, raceSec)); return F.hhmm(d.getHours(), d.getMinutes()); }
   function color(name) { for (var i = 0; i < plan.drivers.length; i++) if (plan.drivers[i].name === name) return DRIVER_COLORS[i % DRIVER_COLORS.length]; return 'var(--muted)'; }
   function tile(k, v, n, cls) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v ' + (cls || '') + '">' + v + '</div><div class="n">' + (n || '') + '</div></div>'; }
+  function fact(k, v) { return '<div>' + esc(k) + '<b>' + v + '</b></div>'; }
+  function many(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function card(attr, on, title, lines, last) {
+    return '<button class="sp-ch' + (on ? ' on' : '') + '" aria-pressed="' + !!on + '" ' + attr + '><b>' + title + '</b>' + lines.filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join('') + (last ? '<em>' + last + '</em>' : '') + '</button>';
+  }
+  // drawn again after every change: the button you were on keeps the focus (data-fk)
+  function draw(el, html) {
+    var a = document.activeElement, k = a && el.contains(a) ? a.getAttribute('data-fk') : null; el.innerHTML = html;
+    if (k) { var n = el.querySelector('[data-fk="' + k + '"]'); if (n) n.focus({ preventScroll: true }); }
+  }
+  function useOf() { return Number(plan.ve.perLap) > 0 ? Number(plan.ve.perLap) : 0; }
+  // what a stint of n laps asks of your VE use: 'push' more, 'lift', or as you drive
+  function ask(per) { var u = useOf(), d = u ? per - u : 0; return !u ? '' : d > 0.03 ? 'push ' + F.pct(d, 2) + ' a lap' : d < -0.03 ? 'lift ' + F.pct(-d, 2) + ' a lap' : 'as you drive now'; }
   function render() {
     if (!plan) return;
-    var r = SM.build(plan), g = startMs(), cls = (CLASSES.filter(function (c) { return c[0] === plan.cls; })[0] || [0, plan.cls])[1];
-    $('planSub').textContent = [plan.track || 'no track yet', cls, plan.car, plan.length.kind === 'laps' ? plan.length.laps + ' laps' : F.hm(plan.length.time) + ' h race',
-      isFinite(g) ? 'green flag ' + F.wallClock(g) : 'no start time: clock times hidden'].filter(Boolean).join(' · ');
-    var maxL = SM.stintLaps(plan.ve);
-    var h = tile('Stints', r.stints.length, isFinite(maxL) ? 'up to ' + maxL + ' laps each' : 'set the VE per lap') + tile('Pit stops', r.stops, Math.max(0, r.stints.filter(function (s) { return s.newSet; }).length - 1) + ' tyre changes') +
-      tile('Laps', r.laps || '--', 'expected at the finish') + tile('Finish', F.clock(r.end), isFinite(g) ? F.wallClock(SM.clockAt(g, r.end)) : 'race time');
-    plan.drivers.forEach(function (d) { var x = r.drivers[d.name]; if (x) h += tile(d.name || 'Driver', F.hm(x.time), x.stints + ' stints · ' + x.laps + ' laps'); });
-    $('sumTiles').innerHTML = h;
-    $('warn').innerHTML = r.warnings.map(function (w) { return '<div class="warnbox">' + esc(w) + '</div>'; }).join('');
-    // timeline: one block per stint (its share of the race), driver colour; a white edge = new tyres
-    $('timeline').innerHTML = r.stints.map(function (s) {
-      var w = (s.end - s.start + (s.stop ? s.stop.loss : 0)) / r.end * 100;
-      return '<div class="' + (s.newSet ? 'tyre' : '') + '" style="width:' + w.toFixed(3) + '%;background:' + color(s.driver) + '" title="Stint ' + s.n + ': ' + esc(s.driver) + ', ' + s.laps + ' laps">' + (w > 3 ? s.n : '') + '</div>';
-    }).join('');
-    $('tlLegend').innerHTML = plan.drivers.map(function (d, i) { return '<span><i style="background:' + DRIVER_COLORS[i % DRIVER_COLORS.length] + '"></i>' + esc(d.name || 'Driver ' + (i + 1)) + '</span>'; }).join('') +
-      '<span class="faint">White edge = new tyres</span>';
-    // stint table: driver / laps / tyres are editable (your change = lime edge); VE: what a lap may use (and what is left, when your VE use is known)
-    var t = '<thead><tr><th class="num">#</th><th>Driver</th><th class="num">Laps</th><th class="num">Start</th><th class="num">End</th><th class="num">Lap time</th><th class="num">VE / lap allowed</th><th class="num">VE left</th><th>Tyres</th><th>Stop after</th><th></th></tr></thead><tbody>';
-    r.stints.forEach(function (s) {
-      var k = s.n - 1, ov = (plan.stints || [])[k] || {}, any = s.changed.driver || s.changed.laps || s.changed.tyres, real = s.state === 'done' || s.state === 'now';
-      var tag = s.state === 'done' ? ' <span class="chip dim">DONE</span>' : (s.state === 'now' ? ' <span class="chip lime">NOW</span>' : '');
-      t += '<tr data-k="' + k + '" class="' + (s.state || '') + (any && !real ? ' edited' : '') + '"><td class="num">' + s.n + '</td>' +
-        '<td><span class="dot" style="background:' + color(s.driver) + '"></span>' + (real ? esc(s.driver) + tag : '<select class="sel cell' + (s.changed.driver ? ' on' : '') + '" data-o="driver"><option value="">' + esc(ov.driver ? 'Automatic' : s.driver) + '</option>' +
-          plan.drivers.filter(function (d) { return d.name; }).map(function (d) { return '<option' + (ov.driver === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') + '</select>' + tag) + '</td>' +
-        '<td class="num">' + (real ? s.laps : '<input class="input cell mono' + (s.changed.laps ? ' on' : '') + '" data-o="laps" value="' + (ov.laps || '') + '" placeholder="' + s.laps + '">') +
-          '<span class="two">' + s.fromLap + '-' + s.toLap + '</span></td>' +
-        '<td class="num">' + at(s.start) + '</td><td class="num">' + at(s.end) + '</td><td class="num">' + F.lap(s.lap) + '</td>' +
-        '<td class="num">' + (s.fill ? '<select class="sel cell" data-o="fill"><option value="">Save: fill ' + F.pct(s.fill.save, 0) + '</option><option value="push"' + (s.fill.mode === 'push' ? ' selected' : '') + '>Push: fill ' + F.pct(s.fill.push, 0) + '</option></select>' +
-          '<span class="two">' + (s.fill.mode === 'push' ? F.pct(s.veNeed, 2) + ' per lap (' + '+' + Math.round(s.fill.room * 100) + ' %' + ') · save: fill ' + F.pct(s.fill.save, 0) : F.pct(s.fill.rate, 2) + ' per lap, as the rest · push: fill ' + F.pct(s.fill.push, 0) + ', ' + F.pct(s.fill.pushPerLap, 2) + ' per lap') + '</span>' :
-          (s.veNeed ? F.pct(s.veNeed, 2) : '--')) + '</td><td class="num">' + (s.veLeft !== null ? F.pct(s.veLeft, 1) : '--') + '</td>' +
-        '<td>' + (k === 0 ? '<span class="chip lime">NEW</span>' : real ? (s.newSet ? 'New' : 'Used') : '<select class="sel cell' + (s.changed.tyres ? ' on' : '') + '" data-o="tyres"><option value="">' + (ov.tyres ? 'Automatic' : (s.newSet ? 'New' : 'Used')) + '</option>' +
-          '<option value="new"' + (ov.tyres === 'new' ? ' selected' : '') + '>New</option><option value="used"' + (ov.tyres === 'used' ? ' selected' : '') + '>Used</option></select>') +
-          '<span class="two">' + esc(plan.tyres.compound) + ' · set ' + s.set + (s.wearEnd !== null && !real ? ' · ' + F.pct(Math.max(0, s.wearEnd)) + ' left at the end' : '') + '</span></td>' +
-        '<td>' + (s.stop ? Math.round(s.stop.loss) + ' s' + (s.stop.real ? ' (real)' : '') + (s.stop.tyres ? ' · tyres' : '') + (s.stop.swap ? ' · swap to ' + esc(s.stop.next) : '') : '<span class="faint">finish</span>') + '</td>' +
-        '<td>' + (any && !real ? '<button class="xbtn" data-undo="' + k + '" title="Back to automatic">&#8634;</button>' : '') + '</td></tr>';
-    });
-    if (!r.stints.length) t += '<tr><td colspan="11" class="empty">' + esc(r.warnings[0] || '') + '</td></tr>';
-    $('stintTbl').innerHTML = t + '</tbody>';
+    var r = SM.build(plan), S = r.stints, z = S[S.length - 1], use = useOf(), max = Number(plan.ve.max) || 100, cur = SM.stintLaps(plan.ve);
+    // 2: one lap less / this length / one lap more
+    $('stintSay').textContent = !isFinite(cur) ? 'Not known yet: work it out from your sessions, or type the laps below.' : 'Every stint runs empty.' + (use ? ' Your use: ' + F.pct(use, 2) + ' VE a lap.' : '');
+    draw($('lenCards'), !isFinite(cur) ? '' : [cur - 1, cur, cur + 1].filter(function (n) { return n > 0; }).map(function (n) {
+      var c = JSON.parse(JSON.stringify(plan)); if (n !== cur) { c.ve.mode = 'laps'; c.ve.laps = n; } var b = n === cur ? r : SM.build(c), per = max / n;
+      return card('data-n="' + n + '" data-fk="n' + n + '"', n === cur, many(n, 'lap'), [F.pct(per, 2) + ' VE a lap', b.laps ? many(b.stops, 'stop') + ', ' + b.laps + ' laps' : ''], ask(per));
+    }).join(''));
+    // 3
+    draw($('drvCards'), plan.drivers.map(function (d, i) {
+      var lim = [d.maxStints ? many(d.maxStints, 'stint') + ' in a row' : '', d.maxTime ? 'at most ' + F.hm(d.maxTime) : '', d.minTime ? 'at least ' + F.hm(d.minTime) : ''].filter(Boolean).join(', '), x = r.drivers[d.name];
+      return '<button class="sp-ch dr" data-i="' + i + '" data-fk="d' + i + '" style="--c:' + DRIVER_COLORS[i % DRIVER_COLORS.length] + '"><b>' + esc(d.name || 'Driver ' + (i + 1)) + '</b><span>' + (d.lap > 0 ? F.lap(d.lap) : 'no lap time yet') + (lim ? ', ' + lim : '') + '</span>' + (x && x.time ? '<span>' + F.hm(x.time) + ' at the wheel</span>' : '') + '</button>';
+    }).join(''));
+    // 4
+    var ends = S.filter(function (s, i) { return s.wearEnd !== null && (i === S.length - 1 || S[i + 1].newSet); }).map(function (s) { return s.wearEnd; });
+    $('tyreSay').textContent = plan.tyres.compound + (ends.length ? ', ' + F.pct(Math.max(0, Math.min.apply(null, ends)), 0) + ' left when they come off' : '');
+    // 5: save or push, only when the last stint is shorter than a full one
+    var f = z && z.fill;
+    draw($('lastCards'), f ? card('data-last="" data-fk="save"', f.mode !== 'push', 'Save: fill ' + F.pct(f.save, 0), [many(z.laps, 'lap') + (f.extraSave ? ' + ' + f.extraSave + ' extra' : ''), F.pct(f.rate, 2) + ' VE a lap, as before']) +
+      card('data-last="push" data-fk="push"', f.mode === 'push', 'Push: fill ' + F.pct(f.push, 0), [many(z.laps, 'lap') + (f.extraPush ? ' + ' + f.extraPush + ' extra' : ''), F.pct(f.pushPerLap, 2) + ' VE a lap, ' + Math.round(f.room * 100) + '% more'])
+      : '<p>' + (S.length ? 'It is about as long as the others, so it needs a full tank: nothing to choose.' : 'Shows once there is a plan.') + '</p>');
+    // what comes out
+    $('outBig').textContent = S.length ? many(S.length, 'stint') + ', ' + many(r.stops, 'stop') : 'No plan yet'; $('followBtn').hidden = !S.length;
+    var full = S[0], left = use && full ? max - full.laps * use : null;
+    $('outFacts').innerHTML = !S.length ? '<p>' + esc(r.warnings[0] || '') + '</p>' : fact('Laps', r.laps) + fact('Finish', at(r.end)) + (full.veNeed ? fact('VE a lap', F.pct(full.veNeed, 2)) : '') +
+      (left === null || full.fill ? '' : left >= 0 ? fact('VE left at a full stop', F.pct(left, 1)) : fact('To save', F.pct(use - max / full.laps, 2) + ' a lap'));
+    $('warn').innerHTML = S.length ? r.warnings.map(function (w) { return '<div class="warnbox">' + esc(w) + '</div>'; }).join('') : '';
+    $('stints').classList.toggle('many', S.length > 8);
+    draw($('stints'), S.map(function (s) {
+      var k = s.n - 1, open = k === openStint, any = s.changed.driver || s.changed.laps || s.changed.tyres, vl = use ? max - s.laps * use : null, e;
+      if (s.fill) e = ['Fill ' + F.pct(s.fill.mode === 'push' ? s.fill.push : s.fill.save, 0), s === z ? (s.fill.mode === 'push' ? 'push, ' + s.fill.extraPush + ' extra laps' : 'save, 1 extra lap') : 'a short stint'];
+      else if (vl === null) e = s.veNeed ? ['Runs empty', F.pct(s.veNeed, 2) + ' VE a lap'] : ['', ''];
+      else if (vl < -0.03 * s.laps) e = ['Runs empty', 'lift ' + F.pct(-vl / s.laps, 2) + ' a lap'];
+      else e = [vl < use ? 'Runs empty' : 'Not empty', F.pct(Math.max(0, vl), 1) + ' VE left'];
+      var stop = s.stop ? Math.round(s.stop.loss) + ' s' + (s.stop.tyres ? ', new tyres' : '') + (s.stop.swap ? ', ' + esc(s.stop.next || 'next driver') + ' gets in' : '') : '';
+      return '<button class="sp-st' + (open ? ' on' : '') + '" data-k="' + k + '" data-fk="s' + k + '" aria-expanded="' + open + '" style="--c:' + color(s.driver) + '"><b class="tm">' + at(s.start) + '</b><span><b>' + esc(s.driver || 'Driver') + (any ? ' <small class="chg">changed</small>' : '') + '</b><small>' + many(s.laps, 'lap') + ' at ' + F.lap(s.lap) + '</small></span>' +
+        '<span><b>' + (s.newSet ? 'New tyres' : 'Same tyres') + '</b>' + (s.wearEnd !== null ? '<small>' + F.pct(Math.max(0, s.wearEnd), 0) + ' left at the end</small>' : '') + '</span><span><b>' + e[0] + '</b><small>' + e[1] + '</small></span></button>' + (open ? editor(s, k, any) : '') +
+        '<div class="sp-stop">' + at(s.end) + (s.stop ? ' pit stop, ' + stop : ' finish') + '</div>';
+    }).join(''));
     $('resetBtn').hidden = !(plan.stints || []).some(function (o) { return o && (o.driver || o.laps || o.tyres); });
   }
-  // a change in the stint table: stored by stint position; the plan is built again (the stints after it follow on)
+  // the controls of one stint
+  function editor(s, k, any) {
+    var ov = (plan.stints || [])[k] || {};
+    return '<div class="sp-edit" data-k="' + k + '" style="--c:' + color(s.driver) + '"><label class="field">Who drives<select class="sel" data-o="driver" data-fk="drv"><option value="">Automatic' + (ov.driver ? '' : ': ' + esc(s.driver)) + '</option>' +
+      plan.drivers.filter(function (d) { return d.name; }).map(function (d) { return '<option' + (ov.driver === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="field">How many laps<span class="sp-step"><button data-step="-1" data-fk="less" aria-label="One lap less">&minus;</button><input data-o="laps" data-fk="laps" inputmode="numeric" aria-label="Laps in this stint" value="' + s.laps + '"><button data-step="1" data-fk="more" aria-label="One lap more">+</button></span></div>' +
+      (k ? '<div class="field">Tyres<span class="seg"><button data-ty="new" data-fk="new" class="' + (s.newSet ? 'on' : '') + '">New set</button><button data-ty="used" data-fk="used" class="' + (s.newSet ? '' : 'on') + '">Same set</button></span></div>' : '') +
+      (any ? '<button class="btn grey" data-undo>Back to automatic</button>' : '') + '<button class="btn grey" data-close>Done</button></div>';
+  }
+  // a change of one stint: stored by stint position; the plan is built again (the stints after it follow on)
   function setOverride(k, key, v) {
     plan.stints = plan.stints || []; while (plan.stints.length <= k) plan.stints.push({});
     if (v) plan.stints[k][key] = v; else delete plan.stints[k][key];
     while (plan.stints.length && !Object.keys(plan.stints[plan.stints.length - 1]).length) plan.stints.pop();
     render(); saveSoon();
   }
-  $('stintTbl').onchange = function (e) {
-    var o = e.target.getAttribute('data-o'), tr = e.target.closest('tr[data-k]'); if (!o || !tr) return;
-    setOverride(Number(tr.getAttribute('data-k')), o, o === 'laps' ? Math.max(0, Math.round(Number(e.target.value) || 0)) : e.target.value);
+  $('stints').onchange = function (e) {
+    var o = e.target.getAttribute('data-o'), ed = e.target.closest('.sp-edit'); if (!o || !ed) return;
+    setOverride(Number(ed.getAttribute('data-k')), o, o === 'laps' ? Math.max(0, Math.round(Number(e.target.value) || 0)) : e.target.value);
   };
-  $('stintTbl').onclick = function (e) { var k = e.target.getAttribute('data-undo'); if (k === null) return; plan.stints[Number(k)] = {}; setOverride(Number(k), 'x', ''); };
-  $('resetBtn').onclick = function () { plan.stints = []; render(); saveSoon(); };
+  $('stints').onclick = function (e) {
+    var st = e.target.closest('.sp-st'), ed = e.target.closest('.sp-edit'), b = e.target.closest('button'), k;
+    if (st) { k = Number(st.getAttribute('data-k')); openStint = openStint === k ? -1 : k; render(); return; }
+    if (!ed || !b) return; k = Number(ed.getAttribute('data-k'));
+    if (b.hasAttribute('data-close')) { openStint = -1; render(); var row = $('stints').querySelector('.sp-st[data-k="' + k + '"]'); if (row) row.focus({ preventScroll: true }); }
+    else if (b.hasAttribute('data-undo')) { plan.stints[k] = {}; setOverride(k, 'x', ''); }
+    else if (b.hasAttribute('data-ty')) setOverride(k, 'tyres', b.getAttribute('data-ty'));
+    else if (b.hasAttribute('data-step')) setOverride(k, 'laps', Math.max(1, Number(ed.querySelector('[data-o="laps"]').value) + Number(b.getAttribute('data-step'))));
+  };
+  $('lenCards').onclick = function (e) { var b = e.target.closest('[data-n]'); if (!b) return; plan.ve.mode = 'laps'; plan.ve.laps = Number(b.getAttribute('data-n')); fillForm(); render(); saveSoon(); };
+  $('lastCards').onclick = function (e) {
+    var b = e.target.closest('[data-last]'); if (!b) return;
+    plan.ve.last = b.getAttribute('data-last'); (plan.stints || []).forEach(function (o) { if (o) delete o.fill; }); render(); saveSoon();     // plans from before kept it per stint
+  };
+  $('resetBtn').onclick = function () { plan.stints = []; openStint = -1; render(); saveSoon(); };
 
   // the race live: the Live tab (live.html, live.js) follows it with a plan you pick there; this page is the plan only (owner 2026-11-12: the plan must not change
   // while you drive other races)
 
   // ---------- copy the stint pattern of a past race (your car, every driver: api/stints) ----------
   var pastList = null;
+  $('pastOpen').onclick = function () { $('pastBox').hidden = false; if (!pastList) $('pastBtn').onclick(); };
+  $('pastClose').onclick = function () { $('pastBox').hidden = true; };
   $('pastBtn').onclick = function () {
     if (!H.inApp) { $('pastInfo').textContent = 'Open this page in the app to read your result files.'; return; }
     if (!pastList) {
@@ -302,7 +366,7 @@
         var seen = {}; pastList = data.sessions.filter(function (s) { var last = s.laps.length ? s.laps[s.laps.length - 1][0] : 0; if (s.type !== 'Race' || s.live || last < 20 || seen[s.file]) return false; s.last = last; return (seen[s.file] = true); })
           .sort(function (a, b) { return b.time - a.time; });
         $('pastSel').innerHTML = '<option value="">Choose a race</option>' + pastList.map(function (s) { return '<option value="' + esc(s.file) + '">' + esc(F.day(s.time) + ' · ' + (R.trackName(s.track, s.layout) || s.track) + ' · ' + s.car + ' · ' + s.last + ' laps') + '</option>'; }).join('');
-        $('pastSel').hidden = false; $('pastBtn').textContent = 'Copy';
+        $('pastSel').hidden = false;
         $('pastInfo').textContent = pastList.length ? 'Choose a race, then Copy: its drivers, stint lengths and tyre changes become your stint changes.' : 'No races of 20+ laps found.';
       });
       return;
@@ -346,7 +410,7 @@
       if (src.lap) { plan.drivers.forEach(function (d) { if (myNames.indexOf(d.name) >= 0 || !(d.lap > 0)) d.lap = Math.round(src.lap * 1000) / 1000; }); done.push('lap time'); }
       if (src.vePerLap) {
         plan.ve.perLap = Math.round(src.vePerLap * 100) / 100; done.push('VE per lap');
-        if (!(plan.ve.laps > 0)) { plan.ve.laps = SM.stintLaps({ perLap: plan.ve.perLap, max: plan.ve.max, reserve: plan.ve.reserve }); done.push('laps per stint'); }
+        if (!(plan.ve.laps > 0)) { plan.ve.laps = SM.stintLaps({ perLap: plan.ve.perLap, max: plan.ve.max }); done.push('laps per stint'); }
       }
       if (src.wearPerLap) { plan.tyres.wearPerLap = Math.round(src.wearPerLap * 100) / 100; done.push('tyre wear'); }
       if (src.pitLoss) { plan.pit.base = Math.round(src.pitLoss); done.push('pit stop loss'); }
@@ -389,18 +453,18 @@
     var fr = fromState(), match = races.filter(function (s) { return allTracks || fr.files[s.file] || ((!plan.track || trackOf(s) === plan.track) && (!plan.car || s.car === plan.car)); });
     var here = match.slice(0, showMore ? 60 : 12), more = match.length - here.length;
     if (!here.length) { $('fromBody').innerHTML = '<div class="faint">No races or practice sessions' + (plan.track ? ' on ' + esc(plan.track) + (plan.car ? ' with the ' + esc(plan.car) : '') + ' yet: tick "Other tracks and cars too".' : ' found.') + '</div>'; return; }
-    var picked = races.filter(function (s) { return fr.files[s.file]; }), c = SM.combine(picked.map(function (s) { return { s: s, kind: fr.files[s.file] }; }), { max: fr.veStart, reserve: plan.ve.reserve });
+    var picked = races.filter(function (s) { return fr.files[s.file]; }), c = SM.combine(picked.map(function (s) { return { s: s, kind: fr.files[s.file] }; }), { max: fr.veStart });
     var rowOf = {}; c.rows.forEach(function (r) { rowOf[r.s.file] = r; });
     // the sessions: tick, how you drove it, and its own numbers (so one that does not fit, e.g. other VE settings, stands out)
     var h = '<div class="scroll"><table class="tbl" id="sesTbl"><thead><tr><th></th><th>Session</th><th>Car</th><th class="num">Laps</th><th class="num">Pace</th><th class="num">VE / lap</th><th class="num">Tyre wear / lap</th><th>How you drove it</th></tr></thead><tbody>' +
       here.map(function (s) {
-        var on = !!fr.files[s.file], x = on ? rowOf[s.file].x : SM.fromRace(s, { veStart: fr.veStart, reserve: plan.ve.reserve }), early = x.stops.some(function (p) { return p.early; });
+        var on = !!fr.files[s.file], x = on ? rowOf[s.file].x : SM.fromRace(s, { veStart: fr.veStart }), early = x.stops.some(function (p) { return p.early; });
         return '<tr data-f="' + esc(s.file) + '"' + (on ? '' : ' class="off"') + '><td><input type="checkbox" data-pick' + (on ? ' checked' : '') + ' style="accent-color:var(--lime);width:16px;height:16px"></td>' +
           '<td>' + esc(F.day(s.time) + ' · ' + s.type) + '<span class="two">' + esc(trackOf(s)) + (early ? ' · early stop left out' : '') + '</span></td><td>' + esc(s.car) + '</td><td class="num">' + s.laps[s.laps.length - 1][0] + '</td>' +
           '<td class="num">' + (x.pace ? F.lap(x.pace) : '--') + '</td><td class="num">' + (x.vePerLap && x.veFrom === 'file' ? F.pct(x.vePerLap, 2) : '<span class="faint">not recorded</span>') + '</td>' +
           '<td class="num">' + (x.wearPerLap ? F.pct(x.wearPerLap, 2) : '--') + '</td>' +
           '<td><select class="sel cell" data-kind' + (on ? '' : ' disabled') + '>' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + ((fr.files[s.file] || 'push') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></td></tr>';
-      }).join('') + '</tbody></table></div>' + (more > 0 || showMore ? '<div style="margin-top:6px"><button class="btn" id="moreBtn">' + (showMore ? 'Show fewer' : 'Show ' + Math.min(more, 48) + ' more') + '</button></div>' : '');
+      }).join('') + '</tbody></table></div>' + (more > 0 || showMore ? '<div style="margin-top:6px"><button class="btn grey" id="moreBtn">' + (showMore ? 'Show fewer' : 'Show ' + Math.min(more, 48) + ' more') + '</button></div>' : '');
     if (!picked.length) { $('fromBody').innerHTML = h + '<div class="faint" style="margin-top:10px">Tick one or more sessions.</div>'; $('fromBody')._c = null; return; }
     var on = {}; picked.forEach(function (s) { on[trackOf(s)] = 1; }); on = Object.keys(on);
     if (on.length > 1) {
@@ -426,9 +490,9 @@
     // the suggestion
     // warnings: a pit stop that looks like a repair, a 'saving' session that used as much VE as a normal one
     var stopLoss = c.pitLoss || plan.pit.base, warn = '';
-    if (!c.pitLoss && stopLoss > 100) warn += '<div class="warnbox">No normal pit stop in the ticked races, so the plan\'s pit stop time is used: <b>' + Math.round(stopLoss) + ' s</b>. That looks like a repair stop; a normal one is often 40-70 s. Set it under Energy &amp; stops, or tick a race with a normal stop.</div>';
+    if (!c.pitLoss && stopLoss > 100) warn += '<div class="warnbox">No normal pit stop in the ticked races, so the plan\'s pit stop time is used: <b>' + Math.round(stopLoss) + ' s</b>. That looks like a repair stop; a normal one is often 40-70 s. Set it under Energy and pit stop numbers, or tick a race with a normal stop.</div>';
     if (c.vePush && c.veLift && c.veLift >= c.vePush - 0.05) warn += '<div class="warnbox">Your "Saving VE" session used ' + F.pct(c.veLift, 2) + ' a lap, your "Normal" one ' + F.pct(c.vePush, 2) + ': no saving to learn from. Check how you marked them.</div>';
-    var sg = SM.stintOptions({ pace: c.pace, rate: c.rate, cost: useCost }, { max: fr.veStart || 100, reserve: plan.ve.reserve, pitLoss: stopLoss, length: plan.length });
+    var sg = SM.stintOptions({ pace: c.pace, rate: c.rate, cost: useCost }, { max: fr.veStart || 100, pitLoss: stopLoss, length: plan.length });
     if (sg.options.length) {
       var kd = c.kind;
       h += '<h3 style="margin:18px 0 4px 0">Suggested strategy</h3><div class="sub" style="margin:0 0 8px 0">Pace ' + F.lap(c.pace) + ', VE ' + F.pct(c.rate, 2) + ' per lap (' + (kd === 'lift' ? 'saving' : 'no saving') + '), stops at ' + Math.round(stopLoss) + ' s. ' +
@@ -438,9 +502,9 @@
         sg.options.map(function (o) {
           var best = sg.best === o, be = sg.cost !== null ? '' : '<td class="num">' + (o.breakEven === undefined ? '<span class="faint">--</span>' : o.breakEven === null ? '<span class="faint">never: saves nothing</span>' : o.breakEven.toFixed(2) + ' s / lap') + '</td>';
           return '<tr' + (best ? ' class="now"' : '') + '><td class="num"><b>' + o.laps + ' laps</b>' + (best ? ' <span class="chip lime">BEST</span>' : '') + '</td><td class="num">' + F.pct(o.perLap, 2) + '</td><td class="num">' + (o.save > 0 ? F.pct(o.save, 2) : '<span class="faint">none</span>') +
-            '</td><td class="num">' + F.lap(o.lap) + '</td><td class="num">' + o.stops + '</td><td class="num">' + (plan.length.kind === 'laps' ? F.hms(o.end) : o.raceLaps) + '</td>' + be + '<td><button class="btn' + (best ? ' lime' : '') + '" data-use="' + o.laps + '" data-pace="' + o.lap.toFixed(3) + '">Plan this</button></td></tr>';
+            '</td><td class="num">' + F.lap(o.lap) + '</td><td class="num">' + o.stops + '</td><td class="num">' + (plan.length.kind === 'laps' ? F.hms(o.end) : o.raceLaps) + '</td>' + be + '<td><button class="btn grey" data-use="' + o.laps + '" data-pace="' + o.lap.toFixed(3) + '">Plan this</button></td></tr>';
         }).join('') + '</tbody></table></div>';
-    } else if (c.rate) h += '<div class="sub" style="margin:14px 0 0 0">Set the race length (Event) to see the stint options.</div>';
+    } else if (c.rate) h += '<div class="sub" style="margin:14px 0 0 0">Set the race length to see the stint options.</div>';
     else h += '<div class="sub" style="margin:14px 0 0 0">None of the ticked sessions has VE per lap recorded: drive one with the app open.</div>';
     h += '<div class="go" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="faint" id="fromInfo"></span></div>';
     $('fromBody').innerHTML = h; $('fromBody')._c = c;
@@ -482,7 +546,7 @@
     if (laps > 0) { plan.ve.mode = 'laps'; plan.ve.laps = laps; done.push(laps + ' laps a stint (' + F.pct(SM.veNeeded(plan.ve, laps), 2) + ' VE per lap allowed)'); }
     var had = (plan.stints || []).length > 0; plan.stints = [];
     fillForm(); drivers(); render(); fromRace(); saveSoon();
-    $('fromInfo').textContent = 'Filled: ' + done.join(', ') + '.' + (had ? ' Your stint changes were cleared.' : '') + ' Tyre change time and driver swaps: set them below.';
+    $('fromInfo').textContent = 'Filled: ' + done.join(', ') + '.' + (had ? ' Your stint changes were cleared.' : '') + ' Tyre change time and driver swaps: under Energy and pit stop numbers.';
   };
 
   // ---------- start ----------

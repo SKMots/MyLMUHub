@@ -10,111 +10,108 @@
 <body>
 <div class="wrap">
   <header id="hdr"></header>
-
-  <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
-      <div>
-        <h2>Strategy</h2><nav class="seg sw" aria-label="Strategy"><a class="segl on" aria-current="page" href="strategy.html">Make the plan</a><a class="segl" href="live.html">During the race</a></nav>
-        <div class="sub" style="margin-bottom:0">Plan a race: stints from virtual energy, tyres and driver swaps. All times are race time (from the green flag); clock times follow the real start.</div>
-      </div>
-      <div class="bar">
+  <main class="sp">
+    <div class="sp-top">
+      <nav class="seg" aria-label="Strategy"><a class="segl on" aria-current="page" href="strategy.html">Make the plan</a><a class="segl" href="live.html">During the race</a></nav>
+      <div class="sp-right">
+        <span class="faint" id="saved" role="status"></span>
         <label class="field inline">Plan<select class="sel" id="planSel"></select></label>
-        <button class="btn" id="newBtn">New</button><button class="btn" id="copyBtn">Copy</button><button class="btn" id="delBtn">Delete</button>
-        <span class="faint" id="saved"></span>
+        <button class="btn grey" id="newBtn">New plan</button>
+        <details class="sp-menu" id="moreMenu"><summary class="btn grey">More</summary><div class="sp-pop">
+          <button id="copyBtn">Copy this plan</button>
+          <button id="pastOpen">Copy the stints of a past race</button>
+          <button id="resetBtn">Undo all stint changes</button>
+          <button class="hold" id="delBtn"><span>Delete this plan</span></button>
+        </div></details>
       </div>
     </div>
-  </section>
 
+    <section class="sp-box" id="pastBox" hidden>
+      <h2>Copy the stints of a past race</h2>
+      <p id="pastInfo">Its drivers, stint lengths and tyre changes become your stint changes.</p>
+      <div class="sp-bt"><select class="sel" id="pastSel" aria-label="Past race" hidden></select><button class="btn grey" id="pastBtn">Copy</button><button class="btn grey" id="pastClose">Close</button></div>
+    </section>
 
-  <section class="card" id="fromCard" style="margin-top:14px">
-    <div id="fromHead" style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer">
-      <h2 style="margin:0"><span id="fromArrow">&#9662;</span> Start from sessions you drove</h2><span class="faint" id="fromState"></span>
-    </div>
-    <div id="fromFold">
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-top:6px">
-        <div class="sub" style="margin-bottom:0;flex:1;min-width:300px">Tick one or more races or practice sessions and say how you drove each: your pace, VE use, tyre wear and pit stop from them together, and what lifting costs you. Then fill the plan with one click.</div>
-        <label class="chk-ok" style="margin:0"><input type="checkbox" id="allTracks"> Other tracks and cars too</label>
-      </div>
+    <section class="sp-box" id="fromCard" hidden>
+      <div class="sp-head"><div><h2>Start from sessions you drove</h2>
+        <p>Tick the sessions that show how you drive there and say how you drove them. Then choose a stint length: it fills the plan.</p></div>
+        <label class="chk-ok" style="margin:0"><input type="checkbox" id="allTracks"> Other tracks and cars too</label><button class="btn grey" id="fromClose">Close</button></div>
       <div id="fromBody" style="margin-top:14px"></div>
-    </div>
-  </section>
-
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
-    <section class="card">
-      <h2>Event</h2>
-      <div class="sub">The race this plan is for.</div>
-      <div class="form">
-        <label class="field">Name<input class="input" data-k="name"></label>
-        <label class="field">Track<select class="sel" data-k="track" id="trackSel"></select></label>
-        <label class="field">Class<select class="sel" data-k="cls" id="clsSel"></select></label>
-        <label class="field">Car<input class="input" data-k="car" list="carList" placeholder="optional"><datalist id="carList"></datalist></label>
-        <label class="field wide">Race length<span class="row"><span class="seg" id="segLen"><button data-v="time">Time</button><button data-v="laps">Laps</button></span>
-          <input class="input short" id="lenInput" placeholder="6:00"><span class="faint" id="lenHint" style="white-space:nowrap"></span></span></label>
-        <label class="field">Planned green flag (your clock)<input class="input" type="datetime-local" data-k="start"></label>
-      </div>
     </section>
 
-    <section class="card">
-      <h2>Energy &amp; stops</h2>
-      <div class="sub" id="fillNote">Fill these from your result files, or type them in. Fields you leave empty are not used.</div>
-      <div class="form">
-        <label class="field">Stint length from<span class="seg" id="segVe"><button data-v="laps">Laps I aim for</button><button data-v="perLap">VE per lap</button></span></label>
-        <label class="field" id="fVeLaps"><span data-h="stint">Laps per stint</span><input class="input short" data-k="ve.laps" data-num></label>
-        <label class="field" id="fVePer"><span data-h="ve">VE per lap (%)</span><input class="input short" data-k="ve.perLap" data-num></label>
-        <label class="field">VE a stint starts with (%)<input class="input short" data-k="ve.max" data-num></label>
-        <label class="field">Reserve (laps kept spare)<input class="input short" data-k="ve.reserve" data-num></label>
-        <label class="field"><span data-h="push">Last stint push: % more VE per lap</span><input class="input short" data-k="ve.push" data-num placeholder="15"></label>
-        <label class="field"><span data-h="pitloss">Pit stop time lost (s)</span><input class="input short" data-k="pit.base" data-num></label>
-        <label class="field">+ tyre change (s)<input class="input short" data-k="pit.tyres" data-num></label>
-        <label class="field">+ driver swap (s)<input class="input short" data-k="pit.swap" data-num></label>
-      </div>
-      <div class="go" style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="btn lime" id="fillBtn">Fill from my result files</button><span class="faint" id="fillInfo"></span></div>
-    </section>
+    <div class="sp-two">
+      <div class="sp-col">
+        <h2 class="sp-ct">What you decide</h2>
 
-    <section class="card">
-      <h2>Tyres</h2>
-      <div class="sub">When to put on a new set.</div>
-      <div class="form">
-        <label class="field">Change<span class="seg" id="segTyre"><button data-v="stints">Every N stints</button><button data-v="wear">By wear</button></span></label>
-        <label class="field" id="fEvery">Stints per set (0 = never)<input class="input short" data-k="tyres.every" data-num></label>
-        <label class="field" id="fWear">Wear per lap (%)<input class="input short" data-k="tyres.wearPerLap" data-num></label>
-        <label class="field" id="fMin">Change below (% left)<input class="input short" data-k="tyres.minLeft" data-num></label>
-        <label class="field">Compound<select class="sel" data-k="tyres.compound"><option>Soft</option><option>Medium</option><option>Hard</option><option>Wet</option></select></label>
-        <label class="field">Sets available (0 = no limit)<input class="input short" data-k="tyres.sets" data-num></label>
-      </div>
-    </section>
-  </div>
+        <section class="sp-box sp-q"><i>1</i><div><h2>Which race?</h2>
+          <div class="sp-frm">
+            <label class="field">Track<select class="sel" data-k="track" id="trackSel"></select></label>
+            <label class="field">Class<select class="sel" data-k="cls" id="clsSel"></select></label>
+            <label class="field"><span>Length <span id="lenHint"></span></span><input class="input" id="lenInput" placeholder="6:00"></label>
+            <label class="field">Start (your clock)<input class="input" type="datetime-local" data-k="start"></label>
+          </div>
+          <details class="sp-fold"><summary>Name, car, race in laps</summary><div class="sp-frm">
+            <label class="field">Name of the plan<input class="input" data-k="name"></label>
+            <label class="field">Car<input class="input" data-k="car" list="carList" placeholder="optional"><datalist id="carList"></datalist></label>
+            <div class="field">Race length in<span class="seg" id="segLen"><button data-v="time">Hours</button><button data-v="laps">Laps</button></span></div>
+          </div></details>
+        </div></section>
 
-  <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between">
-      <div><h2>Drivers</h2>
-      <div class="sub" style="margin-bottom:0">In driving order. Full names exactly as in the game: during the race they find each driver in the live data.</div></div>
-      <label class="field inline" id="teamField" hidden>Team<select class="sel" id="teamSel"></select></label>
+        <section class="sp-box sp-q"><i>2</i><div><h2>How long is a stint?</h2><p id="stintSay"></p>
+          <div class="sp-chs" id="lenCards"></div>
+          <div class="sp-bt"><button class="btn grey go" id="fromOpen">Work it out from my sessions</button></div>
+          <details class="sp-fold" id="numFold"><summary>Energy and pit stop numbers</summary><div class="sp-frm">
+            <div class="field">Stint length from<span class="seg" id="segVe"><button data-v="laps">Laps I aim for</button><button data-v="perLap">VE a lap</button></span></div>
+            <label class="field" id="fVeLaps"><span data-h="stint">Laps a stint</span><input class="input" data-k="ve.laps" data-num></label>
+            <label class="field" id="fVePer"><span data-h="ve">VE a lap (%)</span><input class="input" data-k="ve.perLap" data-num></label>
+            <label class="field">VE at the start of a stint (%)<input class="input" data-k="ve.max" data-num></label>
+            <label class="field"><span data-h="push">Last stint push: % more VE a lap</span><input class="input" data-k="ve.push" data-num placeholder="15"></label>
+            <label class="field"><span data-h="pitloss">Pit stop time lost (s)</span><input class="input" data-k="pit.base" data-num></label>
+            <label class="field">+ tyre change (s)<input class="input" data-k="pit.tyres" data-num></label>
+            <label class="field">+ driver swap (s)<input class="input" data-k="pit.swap" data-num></label>
+          </div>
+          <div class="sp-bt" id="fillNote"><button class="btn grey" id="fillBtn">Fill from all my results here</button><span class="faint" id="fillInfo"></span></div></details>
+        </div></section>
+
+        <section class="sp-box sp-q"><i>3</i><div><h2>Who drives?</h2>
+          <div class="sp-chs" id="drvCards"></div>
+          <div class="sp-bt"><button class="btn grey" id="addDrv">Add a driver</button></div>
+          <details class="sp-fold" id="drvFold"><summary>Names, lap times and limits</summary>
+            <p>In driving order. Write names as in the game, so the race finds each driver.</p>
+            <div class="sp-scroll"><table class="tbl" id="drvTbl"></table></div>
+            <datalist id="teamNames"></datalist>
+            <div class="sp-bt"><label class="field inline" id="teamField" hidden>Team<select class="sel" id="teamSel"></select></label>
+              <button class="btn grey" id="addTeamDrv" hidden>Add the team's drivers</button><button class="btn grey" id="fillTeamPace" hidden>Lap times from team race pace</button>
+              <span class="faint" id="teamInfo"></span></div>
+          </details>
+        </div></section>
+
+        <section class="sp-box sp-q"><i>4</i><div><h2>When do you take new tyres?</h2>
+          <div class="sp-bt"><span class="seg" id="segTyre"></span><span class="faint" id="tyreSay"></span></div>
+          <details class="sp-fold"><summary>Compound, wear and sets</summary><div class="sp-frm">
+            <label class="field">Compound<select class="sel" data-k="tyres.compound"><option>Soft</option><option>Medium</option><option>Hard</option><option>Wet</option></select></label>
+            <label class="field">Wear a lap (%)<input class="input" data-k="tyres.wearPerLap" data-num></label>
+            <label class="field" id="fMin">Change below (% left)<input class="input" data-k="tyres.minLeft" data-num></label>
+            <label class="field">Sets available (0 = no limit)<input class="input" data-k="tyres.sets" data-num></label>
+          </div></details>
+        </div></section>
+
+        <section class="sp-box sp-q"><i>5</i><div><h2>How do you drive the last stint?</h2>
+          <div class="sp-chs two" id="lastCards"></div>
+        </div></section>
+      </div>
+
+      <div class="sp-col">
+        <h2 class="sp-ct">What comes out</h2>
+        <section class="sp-box sp-out">
+          <div class="sp-hero"><div class="big" id="outBig"></div><button class="btn lime" id="followBtn">Follow in the race</button></div>
+          <div class="sp-facts" id="outFacts"></div>
+          <div id="warn"></div>
+          <div class="sp-list" id="stints"></div>
+        </section>
+      </div>
     </div>
-    <div class="scroll" style="margin-top:10px"><table class="tbl" id="drvTbl"></table></div>
-    <datalist id="teamNames"></datalist>
-    <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn" id="addDrv">Add driver</button>
-      <button class="btn" id="addTeamDrv" hidden>Add the team's drivers</button><button class="btn" id="fillTeamPace" hidden>Lap times from team race pace</button>
-      <span class="faint" id="teamInfo"></span></div>
-  </section>
-
-  <section class="card" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-      <h2>The plan</h2>
-      <div class="bar">
-        <select class="sel" id="pastSel" hidden></select><button class="btn" id="pastBtn">Copy stints from a past race</button>
-        <button class="btn" id="resetBtn">Undo all stint changes</button>
-      </div>
-    </div>
-    <div class="sub" id="planSub"></div>
-    <div class="faint" id="pastInfo" style="margin:-6px 0 10px 26px;font-size:12px"></div>
-    <div class="tiles" id="sumTiles"></div>
-    <div id="warn"></div>
-    <div class="timeline" id="timeline"></div>
-    <div class="legend" id="tlLegend"></div>
-    <div class="sub" style="margin:14px 0 8px 0">Change any stint's driver, laps or tyres right in the table (orange = your change); every stint after it follows on automatically.</div>
-    <div class="scroll"><table class="tbl" id="stintTbl"></table></div>
-  </section>
+  </main>
 </div>
 <script src="js/format.js"></script>
 <script src="js/pace-math.js"></script>

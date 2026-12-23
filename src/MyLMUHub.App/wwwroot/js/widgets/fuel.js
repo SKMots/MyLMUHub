@@ -25,7 +25,7 @@
   }
   // LIVE VE goal (owner 2026-11-14: "like the in-game MFD: will we make the 26 laps at this average, or lift / push?"; the game does not share the MFD's
   // own numbers, so worked out here). o = { ve: % now, use: % per lap (your average), stint: laps a stint, done: laps done in this stint, frac: share of
-  // the lap now driven 0..1, raceLeft: race laps left (the last stint goes to the flag), reserve: laps kept }
+  // the lap now driven 0..1, raceLeft: race laps left (the last stint goes to the flag) }
   // -> { left (laps to go), allowed (% per lap), room (% per lap more you may use, < 0 = save), spareLaps, level: 'push' | 'ok' | 'close' | 'over' } | null
   // Same rules as the Live tab: more than a lap spare = push; short by up to half a lap = lift a little; more = lift (red).
   P.veLiveGoal = function (o) {
@@ -33,12 +33,12 @@
     var left = o.stint - o.done - Math.min(0.95, Math.max(0, o.frac || 0)), fin = o.raceLeft > 0 && o.raceLeft < left;
     if (fin) left = o.raceLeft;
     if (!(left > 0.05)) return null;
-    var res = fin ? 0 : Math.max(0, o.reserve || 0), spare = o.ve - (left + res) * o.use, spareLaps = spare / o.use;
-    return { left: left, allowed: o.ve / (left + res), room: spare / left, spareLaps: spareLaps, finish: fin,
-      level: spareLaps >= 1 ? 'push' : spareLaps >= 0 ? 'ok' : spareLaps >= -0.5 ? 'close' : 'over' };
+    var spare = o.ve - left * o.use, spareLaps = spare / o.use;
+    return { left: left, allowed: o.ve / left, room: spare / left, spareLaps: spareLaps, finish: fin,
+      level: spareLaps >= 1 ? 'push' : spare / left > -0.01 ? 'ok' : spareLaps >= -0.5 ? 'close' : 'over' };
   };
   // the stint length of the plan picked for this race (Live tab / hub Race Control: strategy-live.json), polled every 15 s while the live goal is on
-  var live = { at: -1e9, laps: null, reserve: 0 };
+  var live = { at: -1e9, laps: null };
   function planStint() {
     var now = Date.now();
     if (now - live.at > 15000 && typeof root.fetch === 'function' && !(root.location && root.location.protocol === 'file:')) {
@@ -46,8 +46,7 @@
       var j = function (u) { return root.fetch(u).then(function (r) { return r.ok ? r.json() : null; }); };
       Promise.all([j('/api/strategy-live'), j('/api/strategy')]).then(function (a) {
         var id = a[0] && a[0].plan, p = a[1] && (a[1].plans || []).filter(function (x) { return x.id === id; })[0], v = p && p.ve;
-        live.laps = !v ? null : v.mode === 'laps' ? (Number(v.laps) > 0 ? Math.round(v.laps) : null) : Number(v.perLap) > 0 ? Math.floor((Number(v.max) || 100) / Number(v.perLap) + 1e-9) - (Number(v.reserve) || 0) : null;
-        live.reserve = v ? Number(v.reserve) || 0 : 0;
+        live.laps = !v ? null : v.mode === 'laps' ? (Number(v.laps) > 0 ? Math.round(v.laps) : null) : Number(v.perLap) > 0 ? Math.floor((Number(v.max) || 100) / Number(v.perLap) + 1e-9) : null;
         var acc = a[0] && a[0].accepted; live.chosen = p && acc && acc.plan === id && Number(acc.laps) > 0 ? Math.round(acc.laps) : null; live.got = true;   // chosen on the Live tab
       }, function () {});
     }
@@ -113,9 +112,9 @@
         // a stint length chosen on the Live tab ("Changes to the plan", owner 2026-11-15) goes before the hub / plan laps; a typed number goes first
         var pl = stintFrom === 'typed' ? null : planStint(), chosen = pl && pl.chosen > 0 ? pl.chosen : null;
         if (pl && pl.got && (adj.chosen || null) !== chosen) { adj.chosen = chosen; adj.delta = 0; saveAdj(); }   // a new choice: the hotkey change starts over
-        var ps = stintFrom === 'typed' ? { laps: stintTyped > 0 ? stintTyped : null, reserve: 0 } : chosen ? { laps: chosen, reserve: pl.reserve } : stintFrom === 'plan' ? pl : { laps: hubLaps(state.track && state.track.name), reserve: 0 }, t = state.top || {};
+        var ps = stintFrom === 'typed' ? { laps: stintTyped > 0 ? stintTyped : null } : chosen ? { laps: chosen } : stintFrom === 'plan' ? pl : { laps: hubLaps(state.track && state.track.name) }, t = state.top || {};
         target = ps.laps > 0 ? Math.max(1, ps.laps + adj.delta) : null;
-        if (!c.inPits && c.stintLaps >= 0) lg = P.veLiveGoal({ ve: v.now, use: v.avg > 0 ? v.avg : v.live, stint: target, done: c.stintLaps, frac: t.cur > 0 && t.est > 0 ? t.cur / t.est : 0, raceLeft: c.lapsLeft, reserve: ps.reserve });
+        if (!c.inPits && c.stintLaps >= 0) lg = P.veLiveGoal({ ve: v.now, use: v.avg > 0 ? v.avg : v.live, stint: target, done: c.stintLaps, frac: t.cur > 0 && t.est > 0 ? t.cur / t.est : 0, raceLeft: c.lapsLeft });
       }
       // live: the first row = laps done in this stint / the laps you aim for (+ / - by hotkey), else the estimated laps
       var liveRow = src === 'live' && target && c.stintLaps >= 0;
