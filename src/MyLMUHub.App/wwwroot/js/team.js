@@ -1,357 +1,235 @@
-// Hub page "Team" (owner 2026-11-16; on the online service /api/v2 since B5): make a team or join one with a link (needs Online). Then:
-//  - NEW RACES FOR YOUR TEAMS (all teams): your races of the last 60 days and which team each was for (TeamClient.Suggest: the car's team name in the
-//    results file, the team's earlier races, team-mates in the car); send with one click or skip ("not a team race"); a team can send its races by itself.
-//  - one tab per team: Overview (numbers + race results showcase), Race pace (every member's sheet per track + car), Members (+ join link, join asks), Settings.
+// Hub page "Team" (owner 2026-12-23: option 4, docs/DESIGN.md section 7; the online service /api/v2). One page, the address says what is open:
+//   nothing    = the front page: the team-mate driving now, else the last team race, big; race pace there, who is fastest where, members, the races before
+//   #race=<id> #driver=<user> #track=<name> #live=<user> = the list on the left, the chosen one on the right (without a value: the newest / you / the last one)
+//   #manage    = join asks, members, join link, sharing, logo and name, the team races found in your files (sent by themselves: TeamClient.Suggest)
+// What you click on the front page grows into the opened view and back (H.grow): 0.16 s, nothing runs at rest.
 // Every action goes through the app (api/team?op=..., TeamClient.cs): the device key stays in the app. Text from the server is shown as text (esc), never HTML.
 (function (root) {
   'use strict';
-  var P = root.MyLMUHub, H = P.hub, F = P.format, R = P.paceRef, PM = P.paceMath, esc = H.esc;
+  var P = root.MyLMUHub, H = P.hub, F = P.format, R = P.paceRef, PM = P.paceMath, RM = P.reviewMath, TM = P.trackMap, esc = H.esc;
   var $ = function (id) { return document.getElementById(id); };
   H.header('team');
   if (H.inApp) H.json('api/pace?light=1').then(function (i) { H.setWho(i.names && i.names[0]); }, function () {});
-  var st = null, team = null, tab = 'overview', members = [], tinfo = {}, results = [], pace = [], sug = { races: [], teams: [] }, mySessions = null, paceTrack = null, cls = '';
-  try { tab = new URLSearchParams(location.search).get('tab') || localStorage.getItem('pw-team-tab') || 'overview'; } catch (e) {}
-  if (tab === 'profile') tab = 'members';                                                // a profile is opened from Members, not kept
+  var st = null, team = null, members = [], tinfo = {}, results = [], pace = [], lives = [], sug = { races: [], teams: [] }, mySessions = null, ready = false;
+  var at = { k: '', v: '' }, cls = '', pCar = '', find = '', races = {}, stint = 0, open = {}, drawn = {}, maps = {};
 
   function api(op, body) {
     return fetch('api/team?op=' + encodeURIComponent(op), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error((j && j.error) || ('error ' + r.status)); e.status = r.status; throw e; } return j; }); });
   }
-  function info(t, bad) { $('info').textContent = t || ''; $('info').style.color = bad ? 'var(--red)' : ''; }
-  function tile(k, v, n) { return '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div><div class="n">' + (n || '') + '</div></div>'; }
-  function day(t) { return new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function info(t, bad) { $('info').textContent = t || ''; $('info').hidden = !t; $('info').classList.toggle('loss', !!bad); }
+  function fail(e) { info(e.message, true); }
+  function show(id, on) { $(id).hidden = !on; }
+  // draw a part only when it changed (live data comes every 2 s): true = drawn now
+  function put(id, h) { if (drawn[id] === h) return false; drawn[id] = h; $(id).innerHTML = h; return true; }
   function trackName(t) { return (R && R.trackName(t, '')) || t || ''; }
-  function roleWords(r) { return (r || []).map(function (x) { return x === 'manager' ? 'Manager' : x === 'engineer' ? 'Engineer' : 'Driver'; }).join(' + ') || 'Member'; }
-  function isOwner() { return !!team && !!team.manager; }
+  function clsOf(p) { return (R && R.className(p.cls)) || p.cls || '?'; }
+  function clsLabel(c) { return R.CLASS_LABEL[c] || c; }
+  function roleWords(r) { return (r || []).map(function (x) { return x === 'manager' ? 'Manager' : x === 'engineer' ? 'Engineer' : 'Driver'; }).join(', ') || 'Member'; }
+  function isManager() { return !!team && !!team.manager; }
   function teams() { return (st && st.me && st.me.teams) || []; }
   function teamById(id) { return teams().filter(function (t) { return t.id === id; })[0]; }
-  function show(id, on) { $(id).hidden = !on; }
   function lap(v) { return v > 0 ? F.lap(v) : '--'; }
+  function gap(d) { return (d > 0 ? '+' : '') + d.toFixed(3); }
+  function count(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function first(n) { return String(n || '?').trim().split(/\s+/)[0]; }
+  function initial(n) { return esc((String(n || '?').trim()[0] || '?').toUpperCase()); }
+  function lenText(r) { return r.lengthKind === 'time' ? F.hm(r.length) + ' h' : r.length + ' laps'; }
+  function place(r) { return r.classPos ? 'P' + r.classPos : '--'; }
+  function sesName(n) { return ((F.sessionName(n) || 'session') + '').toLowerCase(); }
+  function facts(a) { return a.filter(Boolean).map(function (x) { return '<div class="fact">' + x[0] + '<b' + (x[2] ? ' class="' + x[2] + '"' : '') + '>' + x[1] + '</b></div>'; }).join(''); }
+  function head(line, big, f) { return '<div class="view-t">' + line + '</div><div class="view-hero"><div class="big">' + big + '</div>' + facts(f) + '</div>'; }
+  function you(m) { return m.me ? '<i class="you">you</i>' : ''; }
+
+  // a driver's colour = the place in the member list, the same everywhere on this page; a name in a result file belongs to a member when all words of the member's name are in it
+  function words(n) { return String(n || '').toLowerCase().split(/[\s._-]+/).filter(Boolean); }
+  function isName(m, name) { var my = words(m.name), w = words(name); return my.length > 0 && my.every(function (y) { return w.indexOf(y) >= 0; }); }
+  function colorAt(i) { return 'var(--d' + i % 6 + ')'; }
+  function colorOf(id) { for (var i = 0; i < members.length; i++) if (members[i].id === id) return colorAt(i); return 'var(--faint)'; }
+  function colorName(name, all) { for (var i = 0; i < members.length; i++) if (isName(members[i], name)) return colorAt(i); return colorAt(members.length + Math.max(0, all.indexOf(name))); }
+  function av(name, col) { return '<span class="tm-av" style="--c:' + col + '">' + initial(name) + '</span>'; }
+  function racesOf(m) { return results.filter(function (x) { return ((x.result && x.result.drivers) || []).some(function (q) { return isName(m, q.name); }); }); }
+  function lapsOf(m, x) { return x.result.drivers.filter(function (q) { return isName(m, q.name); })[0]; }
+  // the game's own outline of a track (api/tracks), kept: a redraw every 30 s never asks again
+  function drawMaps(id) {
+    [].forEach.call($(id).querySelectorAll('[data-map]'), function (e) {
+      var n = e.getAttribute('data-map'), big = e.offsetWidth > 500, k = n + big, p = maps[k] = maps[k] || H.json('api/tracks?name=' + encodeURIComponent(n)).then(function (t) { return TM.outline(t && t.paths, { W: big ? 820 : 360, H: big ? 460 : 150 }); }, function () { return ''; });
+      p.then(function (h) { if (e.isConnected) e.innerHTML = h; });
+    });
+  }
 
   // ---------- load ----------
   document.addEventListener('pw-online', function (e) { if (st && !!e.detail.online !== !!st.connected) load(); });   // logged in or out just now
   function load() {
-    if (!H.inApp) { info('Open this page in the app.'); return; }
+    if (!H.inApp) { info('Open this page in the app.'); return Promise.resolve(); }
     return api('status').then(function (s) {
-      st = s;
-      var member = !!(s.connected && s.member && s.me);
-      // offline / no team yet: what to do (Online at the top; then make a team or paste a team-mate's join link)
-      var noTeam = !member || !(s.me.teams || []).length;
-      $('noTeamCard').classList.toggle('none', !s.connected); if (!s.connected) { show('noTeamCard', true); show('teamArea', false); show('newCard', false); show('chips', false); show('teamMenuBtn', false); show('teamBtns', false); info(''); P.start.empty($('noTeamText'), 'team'); return; }
-      $('noTeamText').className = 'sub';
-      show('noTeamCard', noTeam); show('chips', member); show('teamMenuBtn', member); show('teamBtns', btnsShown());
-      $('noTeamText').textContent = !s.reachable ? 'The online service cannot be reached right now.'
-        : 'You are in no team yet: make one, or join your team with the link a team manager sends you.';
-      info('');
-      if (!member) { show('teamArea', false); show('newCard', false); return; }
-      var keep = team && teamById(team.id); team = keep || teams()[0] || null;
-      renderChips(); loadTeam(); loadSuggest(); liveLoad();
-    }, function (e) { info(e.message, true); });
+      st = s; info('');
+      var member = !!(s.connected && s.member && s.me), keep = team && teamById(team.id);
+      team = member ? keep || teams()[0] || null : null; show('topRow', !!team);
+      if (!team) { ready = false; drawn = {}; ['front', 'opened', 'manage'].forEach(function (id) { show(id, false); }); noTeam(member); H.loaded(); return; }
+      show('noTeam', false); renderTeams(); loadSuggest(); return loadTeam();
+    }, fail);
   }
+  function noTeam(member) {
+    var el = $('noTeam'); show('noTeam', true);
+    if (!st.connected) { P.start.empty(el, 'team'); return; }
+    el.innerHTML = '<div class="hm fill">' + (member ? P.start.hero('You are in no team yet', 'Make one and send your team-mates its link, or join your team with the link a manager sent you.', '<button type="button" class="btn lime" data-form="new">Make a team</button><button type="button" class="btn grey" data-form="join">Join with a link</button>')
+      : P.start.hero('Your team is not here right now', st.reachable ? 'Log in again with Online at the top.' : 'The online service cannot be reached. Try again in a few minutes.', '<button type="button" class="btn grey" data-again>Try again</button>')) + '</div>';
+    P.start.drawTeam(el);
+  }
+  $('noTeam').addEventListener('click', function (e) { var b = e.target.closest('[data-form]'); if (b) openForm(b.getAttribute('data-form')); else if (e.target.closest('[data-again]')) load(); });
   function loadSuggest() {
-    $('syncInfo') && ($('syncInfo').textContent = 'checking your files...');
+    $('syncInfo').textContent = 'Checking your files...';
     api('suggest').then(function (s) {
-      sug = s || { races: [], teams: [] }; renderChips(); renderNew(); renderSettings(); sharePace();
+      sug = s || { races: [], teams: [] }; renderNew();
       if (team && (sug.races || []).some(function (r) { return r.status === 'sent now' && r.sentTo.indexOf(team.id) >= 0; })) loadTeam();
-    }, function () {});
+    }, function () { $('syncInfo').textContent = 'Your files could not be checked now.'; });
   }
   function loadTeam() {
-    show('teamArea', !!team); if (!team) return;
-    $('teamName').textContent = team.name; $('teamInfo').textContent = 'You: ' + roleWords(team.roles) + ' · ' + teams().length + (teams().length === 1 ? ' team' : ' teams'); loadLogos(); paintLogo();
-    show('inviteBox', isOwner()); setTab(tab);
-    var id = team.id;
-    Promise.all([api('team', { team: id }), api('results', { team: id }), api('pace', { team: id }).catch(function () { return []; })]).then(function (a) {
+    if (!team) return Promise.resolve();
+    var id = team.id; loadLogos();
+    return Promise.all([api('team', { team: id }), api('results', { team: id }), api('pace', { team: id }).catch(function () { return []; }), api('live').catch(function () { return []; })]).then(function (a) {
       if (!team || team.id !== id) return;
-      tinfo = a[0] || {}; members = tinfo.members || []; results = a[1] || []; pace = a[2] || [];
-      if (st.sharePace && !resent[id] && !pace.some(function (p) { return p.me; })) { resent[id] = true; try { localStorage.removeItem('pw-team-pace'); } catch (e) {} sharePace(); }   // none of yours there: send it again
-      renderAsks();
-      renderSummary(); renderResults(); renderMembers(); renderPace(); renderSettings(); renderTeamPace(); renderNews(); renderCards(); H.loaded();
-    }, function (e) { info(e.message, true); });
+      tinfo = a[0] || {}; members = tinfo.members || []; results = a[1] || []; pace = a[2] || []; setLives(a[3]);
+      if (st.sharePace && !resent[id] && !pace.some(function (p) { return p.me; })) { resent[id] = true; try { localStorage.removeItem('pw-team-pace'); } catch (e) {} H.shareMine({ sessions: mySessions }); }   // none of yours there: send it again
+      classes(); ready = true; route(); H.loaded();
+    }, fail);
   }
 
-  // ---------- team chips + tabs ----------
-  // ---------- team logos (the team server: a PNG rebuilt from its pixels; fetched once per version of it) ----------
-  var logos = {};                                                                      // team id -> { at, src } (src '' = none / loading)
-  function logoHtml(t, big) {
-    var l = t && logos[t.id], first = esc(String((t && t.name) || '?').trim().charAt(0).toUpperCase() || '?');
-    return l && l.src ? '<img src="' + l.src + '" alt="">' : first;
-  }
+  // ---------- which team, make one, join one ----------
+  var resent = {};                                                                      // teams your pace was sent again for: once per visit
+  var logos = {};                                                                      // team id -> { at, src } (src '' = none / loading; fetched once per version of it)
+  function logoHtml(t) { var l = t && logos[t.id]; return l && l.src ? '<img src="' + l.src + '" alt="">' : initial(t && t.name); }
   function loadLogos() {
     teams().forEach(function (t) {
-      var at = t.logo || 0, l = logos[t.id];
-      if (l && l.at === at) return;
-      logos[t.id] = { at: at, src: '' };
-      if (!at) { renderChips(); paintLogo(); return; }
+      var v = t.logo || 0, l = logos[t.id];
+      if (l && l.at === v) return;
+      logos[t.id] = { at: v, src: '' };
+      if (!v) { renderTeams(); return; }
       api('logo', { team: t.id }).then(function (r) {
         if (!r || !r.png || !/^[A-Za-z0-9+/=]+$/.test(r.png)) return;
-        logos[t.id] = { at: at, src: 'data:image/png;base64,' + r.png }; renderChips(); paintLogo();
+        logos[t.id] = { at: v, src: 'data:image/png;base64,' + r.png }; renderTeams();
       }, function () {});
     });
   }
-  function paintLogo() { if (!team) return; $('teamLogo').innerHTML = logoHtml(team, true); $('logoPrev').innerHTML = logoHtml(team, true); show('logoDel', !!(team.logo)); }
-  function renderChips() {
-    $('chips').innerHTML = teams().map(function (t) {
-      return '<button class="tchip' + (team && t.id === team.id ? ' on' : '') + '" data-team="' + t.id + '"><span class="tlogo">' + logoHtml(t) + '</span><span><b>' + esc(t.name) + '</b><small>' + esc(roleWords(t.roles)) + (t.asks ? ' · <b style="color:var(--yellow)">' + t.asks + ' asking to join</b>' : '') + '</small></span></button>';
+  function renderTeams() {
+    if (!team) return;
+    var asks = team.asks || 0;
+    $('teamName').textContent = $('setName').textContent = team.name; $('teamLogo').innerHTML = $('logoPrev').innerHTML = logoHtml(team);
+    show('logoBox', isManager()); show('logoDel', !!team.logo);
+    $('manageBtn').innerHTML = (isManager() ? 'Manage team' : 'Team settings') + (asks ? ' <span class="tm-cnt" title="' + (asks === 1 ? '1 person' : asks + ' people') + ' asking to join">' + asks + '</span>' : '');
+    $('teamList').innerHTML = teams().map(function (t) {
+      return '<button type="button" data-team="' + t.id + '"' + (t.id === team.id ? ' class="on" aria-current="true"' : '') + '><span class="tlogo">' + logoHtml(t) + '</span><span>' + esc(t.name) + '<small>' + esc(roleWords(t.roles)) + (t.asks ? ', ' + t.asks + ' asking to join' : '') + '</small></span></button>';
     }).join('');
   }
-  // the owner: a picture -> 256 x 256 PNG here (canvas: only its pixels leave this PC) -> the server (which checks and rebuilds it)
-  $('logoPick').onclick = function () { $('logoFile').value = ''; $('logoFile').click(); };
-  $('logoFile').onchange = function () {
-    var f = this.files && this.files[0]; if (!f || !team) return;
-    if (f.size > 15 * 1024 * 1024) { info('That picture is too big (15 MB at most).', true); return; }
-    var url = URL.createObjectURL(f), img = new Image(), id = team.id;
-    img.onload = function () {
-      URL.revokeObjectURL(url);
-      var send = function (side) {
-        var c = document.createElement('canvas'); c.width = c.height = side; var g = c.getContext('2d'), k = Math.min(side / img.width, side / img.height);
-        var w = Math.round(img.width * k), h = Math.round(img.height * k); g.drawImage(img, Math.round((side - w) / 2), Math.round((side - h) / 2), w, h);
-        var png = c.toDataURL('image/png').split(',')[1];
-        if (png.length > 230000 && side > 96) return send(Math.round(side * 0.75));                     // a busy photo: a little smaller
-        api('setLogo', { team: id, png: png }).then(function () { info('Logo saved.'); load(); }, function (e) { info('The logo was not saved: ' + e.message, true); });
-      };
-      send(256);
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); info('That file is not a picture this app can read.', true); };
-    img.src = url;
+  $('teamList').onclick = function (e) {
+    var c = e.target.closest('[data-team]'), t = c && teamById(+c.getAttribute('data-team')); $('teamMenu').open = false; if (!t || t.id === team.id) return;
+    team = t; races = {}; cls = pCar = find = ''; $('invOut').innerHTML = ''; info(''); renderTeams();
+    if (at.k && at.k !== 'manage') history.replaceState(null, '', location.pathname);       // a race or driver of the other team: to the front page
+    loadTeam();
   };
-  $('logoDel').onclick = function () { if (!team) return; var id = team.id; MyLMUHub.dialog.confirm('Remove the logo of ' + team.name + '?', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('removeLogo', { team: id }).then(function () { info('Logo removed.'); load(); }, function (e) { info(e.message, true); }); }); };
-  $('chips').onclick = function (e) { var c = e.target.closest('[data-team]'); if (!c) return; team = teamById(+c.getAttribute('data-team')); paceTrack = null; show('rvArea', false); show('resCard', true); renderChips(); loadTeam(); };
-  function setTab(t) {
-    tab = t; try { localStorage.setItem('pw-team-tab', t); } catch (e) {}
-    [].forEach.call(document.querySelectorAll('#tabs [data-tab]'), function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === t); });
-    [].forEach.call(document.querySelectorAll('[data-pane]'), function (p) { p.hidden = p.getAttribute('data-pane') !== t; });
+  var formKind = '', joinLink = '';
+  function openForm(kind) {
+    formKind = kind; joinLink = ''; $('teamMenu').open = false; show('teamForm', true);
+    $('teamFormLabel').textContent = kind === 'new' ? 'Name of the new team' : 'Paste the team link a manager sent you';
+    $('teamOk').textContent = kind === 'new' ? 'Make the team' : 'Look up the team';
+    $('teamInput').value = ''; $('teamInput').hidden = false; $('teamInput').focus();
   }
-  $('tabs').onclick = function (e) { var a = e.target.closest('[data-tab]'); if (a) setTab(a.getAttribute('data-tab')); };
-
-  // ---------- team races from your files (sent by themselves, TeamClient.Suggest) ----------
-  var STATUS = { 'sent': ['sent', 'var(--green)'], 'sent now': ['sent just now', 'var(--green)'], 'incomplete': ['not sent: incomplete (no finish or laps missing in your files)', 'var(--yellow)'],
-    'unclear': ['not sent: fits more than one team', 'var(--yellow)'], 'unknown': ['not sent: no team recognised', 'var(--faint)'] };
-  // folded by default; the choice is kept
-  var newOpen = false; try { newOpen = localStorage.getItem('pw-team-races-open') === '1'; } catch (e) {}
-  function foldNew() { $('newBody').hidden = !newOpen; $('newArrow').innerHTML = newOpen ? '&#9662;' : '&#9656;'; }
-  $('newHead').onclick = function () { newOpen = !newOpen; try { localStorage.setItem('pw-team-races-open', newOpen ? '1' : '0'); } catch (e) {} foldNew(); };
-  foldNew();
-  function renderNew() {
-    var list = sug.races || [];
-    show('newCard', !!teams().length);
-    var sent = list.filter(function (r) { return r.sentTo.length; }).length;
-    $('syncInfo').textContent = list.length ? sent + ' of ' + list.length + ' with the team' : '';
-    if (!list.length) { $('newTbl').innerHTML = '<tbody><tr><td class="faint">No special events of yours in the last 60 days (10 laps or more).</td></tr></tbody>'; return; }
-    $('newTbl').innerHTML = '<thead><tr><th>When</th><th>Race</th><th class="num">Class</th><th>Team</th><th>Status</th></tr></thead><tbody>' + list.map(function (r) {
-      var c = r.candidates[0], to = r.sentTo.map(function (id) { var t = teamById(id); return t ? t.name : '?'; });
-      var st = STATUS[r.status] || ['', 'var(--faint)'];
-      var teamCell = to.length ? '<span class="tag">' + esc(to.join(', ')) + '</span>' : c ? esc(r.candidates.map(function (x) { return x.name; }).join(' / ')) : '<span class="faint">--</span>';
-      var why = c ? '<div class="why">' + esc(c.why.join(' · ')) + '</div>' : '';
-      return '<tr><td>' + day(r.date) + '</td><td>' + esc(trackName(r.track)) + '<div class="why">' + esc([r.car, r.teamName].filter(Boolean).join(' · ')) + ' · ' + r.laps + ' laps</div></td>' +
-        '<td class="num">' + (r.classPos ? 'P' + r.classPos : '--') + '</td><td>' + teamCell + why + '</td><td style="color:' + st[1] + '">' + esc(st[0]) + '</td></tr>';
-    }).join('') + '</tbody>';
-  }
-
-  // ---------- overview ----------
-  function renderSummary() {
-    var rs = results.map(function (x) { return x.result; }), best = null, laps = 0;
-    rs.forEach(function (r) { laps += r.laps || 0; if (r.classPos > 0 && (best === null || r.classPos < best.classPos)) best = r; });
-    var tracks = {}; pace.forEach(function (p) { tracks[p.track] = 1; });
-    $('sumTiles').innerHTML = tile('Members', members.length, members.filter(function (m) { return m.roles.indexOf('driver') >= 0; }).length + ' drivers') +
-      tile('Races', rs.length, rs.length ? 'last ' + day(rs[0].date) : '') + tile('Laps raced', laps, 'in team races') +
-      tile('Best finish', best ? 'P' + best.classPos : '--', best ? esc(best.cls + ' · ' + trackName(best.track)) : '') +
-      tile('Tracks with pace', Object.keys(tracks).length, 'shared by the members');
-  }
-  // ---------- the website's team features (owner 2026-11-17): team news, the team's pace on the last race's track, driver cards and profiles ----------
-  function agoText(t) { var d = Math.floor((Date.now() / 1000 - t) / 86400); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : day(t); }
-  function gapText(d) { return (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(3); }
-  function initialOf(n) { return esc((String(n || '?').trim()[0] || '?').toUpperCase()); }
-  function nameWords(n) { return String(n || '').toLowerCase().split(/[\s._-]+/).filter(Boolean); }
-  function racesOf(m) { var my = nameWords(m.name); return results.filter(function (x) { return my.length && ((x.result && x.result.drivers) || []).some(function (q) { var w = nameWords(q.name); return my.every(function (y) { return w.indexOf(y) >= 0; }); }); }); }
-  function renderTeamPace() {
-    var last = results[0] && results[0].result, lt = last ? trackName(last.track) : null, lc = last ? (R.className(last.cls) || last.cls) : null;
-    $('tpTitle').textContent = 'Team pace' + (lt ? ' · ' + lt : '');
-    var here = lt ? perDriver(pace.filter(function (p) { return trackName(p.track) === lt && clsOf(p) === lc; })).filter(function (x) { return x.pace > 0; }).sort(function (a, b) { return a.pace - b.pace; }) : [];
-    $('tpBox').innerHTML = here.length ? '<div class="plist">' + here.slice(0, 8).map(function (x, i) {
-      return '<div class="prow" data-prof="' + x.user + '"><span><b><span class="faint">' + (i + 1) + '</span> ' + esc(x.name) + (x.me ? '<em class="you">you</em>' : '') + '</b><small>' + esc(x.paceCar || x.bestCar || '') + '</small></span>' +
-        '<span class="num">' + lap(x.pace) + '<small class="' + (i === 0 ? 'green' : '') + '">' + (i === 0 ? 'fastest' : gapText(x.pace - here[0].pace)) + '</small></span></div>';
-    }).join('') + '</div>' : '<div class="faint">No race pace shared for ' + (lt ? esc(lt) : 'the last race\'s track') + ' yet.</div>';
-  }
-  function renderNews() {
-    var items = [];
-    members.forEach(function (m) { if (m.joined > 0) items.push({ t: m.joined, i: initialOf(m.name), h: '<b>' + esc(m.name) + '</b> joined the team', attr: 'data-prof="' + m.id + '"' }); });
-    results.forEach(function (x) { var r = x.result; items.push({ t: r.date, i: 'R', h: 'Team race: <b>' + esc(trackName(r.track)) + '</b>' + (r.classPos ? ', P' + r.classPos : '') + ' <span class="faint">(' + esc((r.drivers || []).map(function (q) { return q.name.split(' ')[0]; }).join(', ')) + ')</span>', attr: 'data-race="' + x.id + '"' }); });
-    items.sort(function (a, b) { return b.t - a.t; });
-    $('newsBox').innerHTML = items.length ? '<div class="news">' + items.slice(0, 7).map(function (n) { return '<div ' + n.attr + '><i>' + n.i + '</i><span><span>' + n.h + '</span><small>' + esc(agoText(n.t)) + '</small></span></div>'; }).join('') + '</div>' : '<div class="faint">Nothing yet.</div>';
-  }
-  function renderCards() {
-    $('memCards').innerHTML = members.map(function (m) {
-      var rows = pace.filter(function (p) { return p.user === m.id; }), tr = {}; rows.forEach(function (p) { tr[trackName(p.track)] = 1; });
-      return '<button type="button" class="pcard" data-prof="' + m.id + '"><span class="ph"><span class="av">' + initialOf(m.name) + '</span><span><b>' + esc(m.name) + (m.me ? '<em class="you">you</em>' : '') + '</b><small>' + esc(roleWords(m.roles)) + '</small></span></span>' +
-        '<span class="pl">' + Object.keys(tr).length + ' tracks with pace · ' + racesOf(m).length + ' team races</span><span class="go">View profile</span></button>';
-    }).join('');
-  }
-  // a member's race pace: one row per track for the chosen class, the cars of that class folded in (owner rule: never per track + car)
-  var profCls = '';
-  function byTrack(rows, cls) {
-    var g = {}; rows.forEach(function (p) { if (clsOf(p) !== cls) return; var k = trackName(p.track); (g[k] = g[k] || []).push(p); });
-    return Object.keys(g).map(function (k) { var d = perDriver(g[k])[0]; d.track = k; return d; }).sort(function (a, b) { return b.last - a.last; });
-  }
-  function openProfile(id, cls) {
-    var m = members.filter(function (x) { return x.id === id; })[0]; if (!m) return;
-    var rows = pace.filter(function (p) { return p.user === id; }), tracks = {}, top = [];
-    rows.forEach(function (p) { tracks[trackName(p.track) + '|' + clsOf(p)] = 1; });
-    Object.keys(tracks).forEach(function (k) {
-      var parts = k.split('|'), ds = perDriver(pace.filter(function (p) { return trackName(p.track) === parts[0] && clsOf(p) === parts[1]; })).filter(function (x) { return x.pace > 0; }).sort(function (a, b) { return a.pace - b.pace; });
-      if (ds.length > 1 && ds[0].user === id) top.push(parts[0]);
-    });
-    var steady = rows.filter(function (p) { return p.sd > 0 && p.clean >= 5; }).sort(function (a, b) { return a.sd - b.sd; })[0], races = racesOf(m);
-    var lapsBy = {}; rows.forEach(function (p) { var c = clsOf(p); lapsBy[c] = (lapsBy[c] || 0) + (p.laps || 0); });
-    var classes = Object.keys(lapsBy).sort(function (a, b) { return lapsBy[b] - lapsBy[a]; });
-    profCls = cls && lapsBy[cls] ? cls : classes[0] || '';
-    var list = byTrack(rows, profCls), trackCount = {}; rows.forEach(function (p) { trackCount[trackName(p.track)] = 1; });
-    var h = '<div class="prof-head"><span class="av">' + initialOf(m.name) + '</span><div><h3>' + esc(m.name) + (m.me ? '<em class="you">you</em>' : '') + '</h3><div class="faint">' + esc(roleWords(m.roles)) + (m.joined ? ' · in the team since ' + esc(day(m.joined)) : '') + '</div></div></div>';
-    h += '<div class="tiles">' + tile('Tracks', Object.keys(trackCount).length, classes.length + (classes.length === 1 ? ' class' : ' classes')) +
-      tile('Fastest in the team on', top.length, top.length ? esc(top.slice(0, 3).join(', ')) : '--') +
-      tile('Steadiest car', steady ? esc(steady.car) : '--', steady ? '± ' + steady.sd.toFixed(3) + ' s at ' + esc(trackName(steady.track)) : '') +
-      tile('Team races', races.length, races.length ? 'last ' + esc(agoText(races[0].result.date)) : '') + '</div>';
-    h += '<div class="tgrid"><div><h2 style="margin-top:6px">Race pace</h2>' +
-      (classes.length > 1 ? '<span class="seg" style="margin:8px 0 4px">' + classes.map(function (c) { return '<button type="button" data-pcls="' + esc(c) + '"' + (c === profCls ? ' class="on"' : '') + '>' + esc(clsLabel(c)) + '</button>'; }).join('') + '</span>' : '') +
-      (list.length ? '<div class="plist">' + list.slice(0, 16).map(function (d) {
-        return '<div class="prow"><span><b>' + esc(d.track) + '</b><small>' + esc(d.paceCar || d.bestCar) + (d.cars > 1 ? ' · ' + d.cars + ' cars' : '') + ' · ' + esc(agoText(d.last)) + '</small></span>' +
-          '<span class="num">' + lap(d.pace) + '<small style="color:var(--purple)">' + lap(d.best) + (d.cars > 1 && d.bestCar && d.bestCar !== d.paceCar ? ' · ' + esc(d.bestCar) : '') + '</small></span></div>';
-      }).join('') + '</div>' : '<div class="faint">No race pace shared with the team yet.</div>') + '</div>' +
-      '<div><h2 style="margin-top:6px">Team races</h2>' + (races.length ? '<div class="news">' + races.slice(0, 8).map(function (x) { var r = x.result; return '<div data-race="' + x.id + '"><i>' + (r.classPos ? 'P' + r.classPos : 'R') + '</i><span><span><b>' + esc(trackName(r.track)) + '</b> · ' + esc(r.cls || '') + '</span><small>' + esc(day(r.date)) + '</small></span></div>'; }).join('') + '</div>' : '<div class="faint">No team races with ' + esc(m.name.split(' ')[0]) + ' yet.</div>') + '</div></div>';
-    $('profBox').innerHTML = h; setTab('profile'); if (!cls) window.scrollTo(0, 0);
-    $('profBox').onclick = function (e) { var b = e.target.closest('[data-pcls]'); if (b) openProfile(id, b.getAttribute('data-pcls')); };
-  }
-  // a click on a driver (team pace, news, cards) opens their profile; on a race (news, profile) its review
-  document.addEventListener('click', function (e) {
-    var p = e.target.closest('[data-prof]'); if (p) { openProfile(+p.getAttribute('data-prof')); return; }
-    var r = e.target.closest('#newsBox [data-race], #profBox [data-race]'); if (r) { setTab('overview'); openRace(+r.getAttribute('data-race')); }
-  });
-  $('profBack').onclick = function () { setTab('members'); };
-  function renderResults() {
-    if (!results.length) { $('results').innerHTML = '<div class="faint">No races yet: a special event you drive for this team shows here by itself.</div>'; return; }
-    $('results').innerHTML = results.map(function (x) {
-      var r = x.result, len = r.lengthKind === 'time' ? F.hm(r.length) : r.length + ' laps';
-      var drv = (r.drivers || []).map(function (d) { return '<div class="drv">' + esc(d.name) + ' <span>' + d.laps + ' laps' + (d.avg ? ' · avg ' + F.lap(d.avg) : '') + (d.best ? ' · best ' + F.lap(d.best) : '') + '</span></div>'; }).join('');
-      return '<div class="rcard open" data-race="' + x.id + '" title="Open the review"><span class="pos">' + (r.classPos ? 'P' + r.classPos : '--') + '</span><div class="t">' + esc(trackName(r.track)) + '</div>' +
-        '<div class="d">' + day(r.date) + ' · ' + esc(len) + ' · ' + esc(r.cls || '') + (r.classCars ? ' (' + r.classCars + ' cars)' : '') + '</div>' +
-        '<div class="d">' + esc([r.car, r.teamName || r.entry].filter(Boolean).join(' · ')) + '</div>' +
-        '<div class="d">' + r.laps + ' laps' + (r.best ? ' · best ' + F.lap(r.best) : '') + (r.finish ? ' · ' + esc(r.finish) : '') + '</div>' + drv +
-        (isOwner() ? '<div style="margin-top:8px;text-align:right"><button class="btn sm" data-delres="' + x.id + '">Remove</button></div>' : '') + '</div>';
-    }).join('');
-  }
-  $('results').onclick = function (e) {
-    var b = e.target.closest('[data-delres]');
-    if (!b) { var c = e.target.closest('[data-race]'); if (c) openRace(+c.getAttribute('data-race')); return; }
-    var rid = +b.getAttribute('data-delres'), tid = team.id;
-    MyLMUHub.dialog.confirm('Remove this race from the team results?', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('deleteResult', { team: tid, id: rid }).then(function () { loadTeam(); loadSuggest(); }, function (er) { info(er.message, true); }); });
+  function closeForm() { show('teamForm', false); }
+  $('newTeamBtn').onclick = function () { openForm('new'); };
+  $('joinTeamBtn').onclick = function () { openForm('join'); };
+  $('teamCancel').onclick = closeForm;
+  $('teamInput').onkeydown = function (e) { if (e.key === 'Enter') $('teamOk').click(); else if (e.key === 'Escape') closeForm(); };
+  $('teamOk').onclick = function () {
+    var v = $('teamInput').value.trim();
+    if (formKind === 'new') {
+      if (!v) return;
+      api('create', { name: v }).then(function (r) { closeForm(); team = { id: r.id }; races = {}; load().then(function () { location.hash = 'manage'; info('Team made. Make a join link and send it to your team-mates.'); }); }, fail);
+    } else if (!joinLink) {
+      if (!v) return;
+      api('joinLook', { link: v }).then(function (t) {
+        if (t.member || t.asked) { closeForm(); info(t.member ? 'You are in ' + t.team + ' already.' : 'You asked to join ' + t.team + ' already: a manager will accept you.'); return; }
+        joinLink = v; $('teamInput').hidden = true;                                       // step 2: say which team, one button to join or ask
+        $('teamFormLabel').textContent = t.join === 'anyone' ? 'Join ' + t.team + '? You join at once.' : 'Ask to join ' + t.team + '? A team manager accepts you.';
+        $('teamOk').textContent = t.join === 'anyone' ? 'Join the team' : 'Ask to join';
+      }, fail);
+    } else {
+      api('join', { link: joinLink }).then(function (r) {
+        closeForm(); load().then(function () { info(r.result === 'joined' ? 'You are in the team.' : 'You asked to join: a manager will accept you.'); });
+      }, fail);
+    }
   };
+  // the small menus (the team, More): one open at a time, a click beside it or Esc closes it
+  document.addEventListener('pointerdown', function (e) { [].forEach.call(document.querySelectorAll('.tm .sp-menu[open]'), function (m) { if (!m.contains(e.target)) m.open = false; }); });
+  document.addEventListener('keydown', function (e) { var m = e.key === 'Escape' && document.querySelector('.tm .sp-menu[open]'); if (m) { m.open = false; m.firstElementChild.focus(); } });
 
-  // ---------- one race: its review (owner 2026-11-16: "like the review in Strategy"), from the laps sent with it (review-math.js) ----------
-  var RM = P.reviewMath, rvOpen = {}, rv = null, rvRace = null;
-  function openRace(id) {
-    $('rvTitle').textContent = 'Loading...'; show('resCard', false); show('rvArea', true); show('rvBody', false); $('rvTiles').innerHTML = ''; $('rvSub').textContent = ''; show('rvNoLaps', false);
-    window.scrollTo(0, $('rvArea').offsetTop - 20);
-    api('result', { team: team.id, id: id }).then(function (x) {
-      var r = x.result || {}, names = (r.drivers || []).map(function (d) { return d.name; });
-      // the laps as the Review tab reads them: [n, time, pit, tyre %, driver, VE used, VE left, wheels, race clock]
-      var laps = (x.lapRows || []).map(function (l) {
-        var v = function (k) { return l[k] >= 0 ? l[k] : null; };
-        return [l[0], v(1), l[2] ? 1 : 0, v(6), l[3] >= 0 ? names[l[3]] || '' : '', v(4), v(5), l.length >= 12 ? [l[8], l[9], l[10], l[11]] : null, v(7)];
-      });
-      rvRace = { track: r.track, time: r.date, laps: laps, car: { team: r.teamName, vehicle: r.entry, carType: r.car, cls: r.cls, pos: r.pos, classPos: r.classPos, finishTime: r.finishTime || 0, best: r.best, finish: r.finish } };
-      rvOpen = {}; lastRaceSummary = r; renderRace(r);
-    }, function (e) { $('rvTitle').textContent = 'Not found'; info(e.message, true); });
+  // ---------- what is open (the address), and the movement between the front page and the opened view ----------
+  function parse(h) {
+    var m = /^#(race|driver|track|live|manage)(?:=(.*))?$/.exec(h || ''), v = m && m[2] || ''; if (!m) return { k: '', v: '' };
+    try { v = decodeURIComponent(v); } catch (e) {} return { k: m[1], v: v };
   }
-  function renderRace(r) {
-    var len = r.lengthKind === 'time' ? F.hm(r.length) : r.length + ' laps';
-    $('rvTitle').textContent = trackName(r.track) + (r.classPos ? '  ·  P' + r.classPos : '');
-    $('rvSub').textContent = [day(r.date), len + ' race', r.cls + (r.classCars ? ' (' + r.classCars + ' cars)' : ''), r.car, r.teamName || r.entry, r.finish].filter(Boolean).join(' · ');
-    rv = rvRace.laps.length ? RM.review(rvRace, { length: r.lengthKind === 'time' && r.length > 0 ? { kind: 'time', time: r.length } : null }) : null;
-    if (!rv) {
-      // sent without its laps (an older app): the summary only
-      $('rvTiles').innerHTML = tile('Result', r.classPos ? 'P' + r.classPos : '--', r.pos ? 'class · P' + r.pos + ' overall' : '') + tile('Laps', r.laps, '') + tile('Best lap', r.best ? F.lap(r.best) : '--', '') +
-        (r.drivers || []).map(function (d) { return tile(d.name, d.avg ? F.lap(d.avg) : '--', d.laps + ' laps · best ' + (d.best ? F.lap(d.best) : '--')); }).join('');
-      $('rvNoLaps').textContent = 'This race was sent without its laps (an older app version), so there is no full review.';
-      show('rvNoLaps', true); show('rvBody', false); return;
-    }
-    show('rvBody', true);
-    var c = rv.car || {}, stops = rv.stints.filter(function (s) { return s.pitted; }).length;
-    $('rvTiles').innerHTML = tile('Result', c.classPos ? 'P' + c.classPos : '--', c.pos ? 'class · P' + c.pos + ' overall' : '') + tile('Laps', rv.laps, rv.length && rv.length.kind !== 'laps' ? F.hm(rv.length.time) + ' race' : '') +
-      tile('Stops', stops, rv.pitLoss ? Math.round(rv.pitLoss) + ' s each (median)' : '') + tile('Finish', rv.finish > 0 ? F.clock(rv.finish) : '--', 'race time') +
-      '<div class="tile"><div class="k">Best lap</div><div class="v purple">' + (c.best > 0 ? F.lap(c.best) : '--') + '</div><div class="n"></div></div>' +
-      rv.drivers.map(function (d) { return tile(d.name || '?', d.avg ? F.lap(d.avg) : '--', d.stints + ' stints · best ' + (d.best ? F.lap(d.best) : '--')); }).join('');
-    $('rvFindings').innerHTML = rv.findings.map(function (f) { return '<div class="finding ' + f.kind + '"><b>' + esc(f.title) + '</b><span class="muted">' + esc(f.text) + '</span></div>'; }).join('') || '<div class="faint">Nothing to point out.</div>';
-    $('rvStints').innerHTML = '<thead><tr><th class="num">#</th><th>Driver</th><th class="num">Laps</th><th class="num">Average</th><th class="num">Fastest</th><th class="num">VE / lap</th><th class="num">VE left</th><th>Stop after</th></tr></thead><tbody>' +
-      rv.stints.map(function (s, i) {
-        var nx = rv.stints[i + 1];
-        var stop = s.pitted ? (s.stopLoss > 0 ? Math.round(s.stopLoss) + ' s' : 'stop') + (nx ? (nx.tyres ? ' · ' + RM.tyreWord(nx.tyres) + (nx.tyresLikely ? ' (likely)' : '') : nx.tyres === '' ? ' · no tyres' : '') + (nx.driver && nx.driver !== s.driver ? ' · swap to ' + esc(nx.driver) : '') : '') : '<span class="faint">finish</span>';
-        return '<tr class="click" data-st="' + i + '"><td class="num">' + s.n + '</td><td>' + esc(s.driver || '?') + '</td><td class="num">' + s.laps + '<span class="two">' + s.from + '-' + s.to + '</span></td>' +
-          '<td class="num">' + (s.avg ? F.lap(s.avg) : '--') + '<span class="two">' + s.clean + ' clean</span></td><td class="num purple">' + (s.best ? F.lap(s.best) : '--') + '</td>' +
-          '<td class="num">' + (s.ve ? F.pct(s.ve, 2) : '--') + '</td><td class="num">' + (s.veLeft >= 0 ? F.pct(s.veLeft, 1) : '--') + '</td><td>' + stop + '</td></tr>' + (rvOpen[i] ? lapsRow(s) : '');
-      }).join('') + '</tbody>';
-    $('rvDrivers').innerHTML = '<thead><tr><th>Driver</th><th class="num">Stints</th><th class="num">Laps</th><th class="num">Average lap</th><th class="num">Fastest</th><th class="num">VE per lap</th></tr></thead><tbody>' +
-      rv.drivers.map(function (d) { return '<tr><td>' + esc(d.name || '?') + '</td><td class="num">' + d.stints + '</td><td class="num">' + d.laps + '</td><td class="num">' + (d.avg ? F.lap(d.avg) : '--') + '</td><td class="num purple">' + (d.best ? F.lap(d.best) : '--') + '</td><td class="num">' + (d.vePerLap ? F.pct(d.vePerLap, 2) : '--') + '</td></tr>'; }).join('') + '</tbody>';
-    var w = rv.whatIf; show('rvWhatCard', !!(w && w.options.length));
-    if (w && w.options.length) {
-      $('rvWhatSub').textContent = 'The race again with its own numbers: ' + F.lap(w.pace) + ' a lap, ' + F.pct(w.rate, 2) + ' VE a lap without lifting (the most a stint used), ' + Math.round(rv.pitLoss) + ' s a stop. ' +
-        (w.costKnown ? 'Lifting costs ' + (rv.cost.cost * 0.1).toFixed(2) + ' s a lap per 0.1 % (from this race), so a stint length that needs lifting has slower laps.' : 'What lifting costs is not known from this race: lap times stay the same.');
-      $('rvWhat').innerHTML = '<thead><tr><th class="num">Laps a stint</th><th class="num">VE per lap</th><th class="num">Lifting</th><th class="num">Lap time</th><th class="num">Stops</th><th class="num">Laps</th><th class="num">Finish</th><th></th></tr></thead><tbody>' +
-        w.options.map(function (o) {
-          return '<tr' + (o === w.best ? ' class="ls-now"' : '') + '><td class="num">' + o.laps + '</td><td class="num">' + F.pct(o.perLap, 2) + '</td><td class="num">' + (o.save > 0 ? F.pct(o.save, 2) : '<span class="faint">none</span>') + '</td>' +
-            '<td class="num">' + F.lap(o.lap) + '</td><td class="num">' + o.stops + '</td><td class="num">' + o.raceLaps + '</td><td class="num">' + F.clock(o.end) + '</td><td>' +
-            (o.laps === w.did ? '<span class="chip lime">THE TEAM DID</span> ' : '') + (o === w.best ? '<span class="chip ok">BEST</span>' : '') + '</td></tr>';
-        }).join('') + '</tbody>';
-    }
+  function link(k, v) { return 'href="#' + k + '=' + esc(encodeURIComponent(v)) + '"'; }
+  function pane() { return !at.k ? 'front' : at.k === 'manage' ? 'manage' : 'opened'; }
+  function draw() {
+    if (!ready) return;
+    var p = pane(); ['front', 'opened', 'manage'].forEach(function (id) { show(id, id === p); });
+    show('inviteBtn', isManager() && p !== 'manage'); show('manageBtn', p !== 'manage'); show('manageBack', p === 'manage');
+    if (p === 'front') front(); else if (p === 'manage') manage(); else { list(); view(); }
+    watch();
   }
-  // the laps of one stint (under its row)
-  function lapsRow(s) {
-    var rows = s.lapList.map(function (l) {
-      var d = l.t && s.avg ? l.t - s.avg : null, note = l.pit ? 'in lap' : (s.n > 1 && l === s.lapList[0]) ? 'out lap' : l.n === 1 ? 'start' : l.t && s.avg && l.t > s.avg * 1.07 ? 'slow' : !l.t ? 'not timed' : '';
-      var tw = l.wheels ? Math.round((l.wheels[0] + l.wheels[1] + l.wheels[2] + l.wheels[3]) / 4 * 100) + '%' : '';
-      return '<tr><td class="num">' + l.n + '</td><td class="num"' + (l.t && l.t === s.best ? ' style="color:var(--purple);font-weight:700"' : '') + '>' + (l.t ? F.lap(l.t) : '--') + '</td>' +
-        '<td class="num"' + (d !== null && !note ? ' style="color:var(' + (d <= 0 ? '--green' : '--red') + ')"' : '') + '>' + (d !== null && !note ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(3) : '') + '</td>' +
-        '<td class="num">' + (l.veUsed ? F.pct(l.veUsed, 2) : '--') + '</td><td class="num">' + (l.veLeft >= 0 && l.veLeft !== null ? F.pct(l.veLeft, 1) : '--') + '</td><td class="num">' + tw + '</td><td class="faint">' + note + '</td></tr>';
-    }).join('');
-    return '<tr class="laps"><td colspan="8"><table class="tbl"><thead><tr><th class="num">Lap</th><th class="num">Time</th><th class="num">vs average</th><th class="num">VE used</th><th class="num">VE left</th><th class="num">Tyres left</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></td></tr>';
+  var from = null, scroll = 0;                                                         // the link on the front page that opened the view: its place, to go back into
+  $('front').addEventListener('click', function (e) { var a = e.target.closest('a[href^="#"]'); if (a) from = [].indexOf.call($('front').querySelectorAll('a[href^="#"]'), a); });
+  function origin() { var a = from === null ? null : $('front').querySelectorAll('a[href^="#"]')[from]; return a && (a.closest('.hm-hero') || a); }
+  function route(e) {
+    var was = pane(), old = at.k + '=' + at.v; at = parse(location.hash); if (!ready) return;
+    var now = pane(); if (at.k + '=' + at.v !== old) { stint = 0; info(''); }
+    if (!e || was === now) { draw(); if (e) { showRow(); root.scrollTo(0, 0); } return; }
+    var o = null, card = was === 'front' && now === 'opened' && origin();
+    if (was === 'front') { scroll = root.scrollY; if (card) o = H.middle(card); }
+    draw(); root.scrollTo(0, now === 'front' ? scroll : 0); if (now === 'opened') showRow();
+    card = was === 'opened' && now === 'front' && origin(); if (card) o = H.middle(card);
+    H.grow($(now), o);
+    var f = now === 'opened' ? $('view') : card && (card.matches('a') ? card : card.querySelector('a')); if (f) f.focus({ preventScroll: true });
   }
-  $('rvStints').onclick = function (e) { var tr = e.target.closest('tr[data-st]'); if (!tr || !rv) return; var i = +tr.getAttribute('data-st'); rvOpen[i] = !rvOpen[i]; renderRace(lastRaceSummary); };
-  var lastRaceSummary = null;
-  $('rvBack').onclick = function () { show('rvArea', false); show('resCard', true); };
+  root.addEventListener('hashchange', route);
 
-  // ---------- race pace (like the Race Pace page: class buttons, car buttons, the tracks, a page per track) ----------
-  var CLASSES = [['LMH', 'Hypercar'], ['LMP2wec', 'LMP2'], ['LMP2elms', 'LMP2 ELMS'], ['LMP3', 'LMP3'], ['LMGT3', 'GT3'], ['GTE', 'GTE'], ['Innovative', 'Innovative']], pCar = '', pFind = '';
-  function clsOf(p) { return (R && R.className(p.cls)) || p.cls || '?'; }
-  function clsLabel(c) { var x = CLASSES.filter(function (k) { return k[0] === c; })[0]; return x ? x[1] : c; }
-  function segHtml(items, on) { return items.map(function (it) { return '<button data-v="' + esc(it[0]) + '"' + (it[0] === on ? ' class="on"' : '') + '>' + esc(it[1]) + '</button>'; }).join(''); }
-  function renderPace() {
-    // classes the team drove, the one with the most rows first chosen
-    var count = {}; pace.forEach(function (p) { var c = clsOf(p); count[c] = (count[c] || 0) + 1; });
-    var classes = CLASSES.map(function (c) { return c[0]; }).filter(function (c) { return count[c]; }).concat(Object.keys(count).filter(function (c) { return !CLASSES.some(function (k) { return k[0] === c; }); }));
-    if (!cls || !count[cls]) cls = classes.slice().sort(function (a, b) { return count[b] - count[a]; })[0] || '';
-    $('segPCls').innerHTML = segHtml(classes.map(function (c) { return [c, clsLabel(c)]; }), cls);
-    var inCls = pace.filter(function (p) { return clsOf(p) === cls; }), cars = {}; inCls.forEach(function (p) { cars[p.car] = 1; });
-    if (pCar && !cars[pCar]) pCar = '';
-    $('segPCar').innerHTML = segHtml([['', 'All cars']].concat(Object.keys(cars).sort().map(function (c) { return [c, c]; })), pCar);
-    var rows = inCls.filter(function (p) { return !pCar || p.car === pCar; }), by = {};
-    rows.forEach(function (p) { var k = trackName(p.track); if (!by[k]) by[k] = { name: k, raw: {}, rows: [], last: 0 }; by[k].raw[p.track] = 1; by[k].rows.push(p); by[k].last = Math.max(by[k].last, p.last); });
-    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.last - a.last; });
-    if (!pace.length) { $('trkTbl').innerHTML = '<tbody><tr><td class="faint">No race pace shared yet. Each member shares theirs by opening the Team tab (Settings: on by default).</td></tr></tbody>'; show('pTrack', false); show('pList', true); return; }
-    if (paceTrack && by[paceTrack]) { showTrack(by[paceTrack]); return; }
-    paceTrack = null; show('pTrack', false); show('pList', true);
-    var f = pFind.toLowerCase(), shown = list.filter(function (g) { return !f || g.name.toLowerCase().indexOf(f) >= 0 || Object.keys(g.raw).join(' ').toLowerCase().indexOf(f) >= 0; });
-    // per track (owner 2026-11-16): best pace, the team's average pace (each driver's average over their cars), best quali lap, your pace
-    $('trkTbl').innerHTML = '<thead><tr><th>Track</th><th class="num">Drivers</th><th class="num">Best pace</th><th class="num">Average team pace</th><th class="num">Best quali</th><th class="num">Your pace</th><th class="num">Last driven</th></tr></thead><tbody>' + shown.map(function (g) {
-      var ds = perDriver(g.rows), wp = ds.filter(function (d) { return d.pace > 0; }), topP = wp.slice().sort(function (a, b) { return a.pace - b.pace; })[0];
-      var avg = wp.length ? wp.reduce(function (t, d) { return t + d.pace; }, 0) / wp.length : 0, topL = ds.filter(function (d) { return d.best > 0; }).sort(function (a, b) { return a.best - b.best; })[0];
-      var mine = wp.filter(function (d) { return d.me; })[0];
-      return '<tr class="click" data-trk="' + esc(g.name) + '"><td><b>' + esc(g.name) + '</b><span class="two">' + esc(Object.keys(g.raw).join(', ')) + '</span></td><td class="num">' + ds.length + '</td>' +
-        '<td class="num">' + (topP ? lap(topP.pace) + '<span class="two">' + esc(topP.name) + '</span>' : '--') + '</td>' +
-        '<td class="num">' + (avg ? lap(avg) + '<span class="two">' + wp.length + (wp.length === 1 ? ' driver' : ' drivers') + '</span>' : '--') + '</td>' +
-        '<td class="num purple">' + (topL ? lap(topL.best) + '<span class="two">' + esc(topL.name) + '</span>' : '--') + '</td>' +
-        '<td class="num">' + (mine ? lap(mine.pace) + '<span class="two">' + (topP && mine.user !== topP.user ? '+' + (mine.pace - topP.pace).toFixed(3) + ' to the best' : 'the best') + '</span>' : '--') + '</td><td class="num">' + day(g.last) + '</td></tr>';
-    }).join('') + '</tbody>';
+  // ---------- the front page ----------
+  function front() {
+    var x = lives[0], r0 = results[0], r = r0 && r0.result, tr = x ? trackName(x.track) : r ? trackName(r.track) : '', c = r && !x ? clsOf(r) : cls, h;
+    if (x) {
+      var s = x.sum || {}, also = lives.slice(1).map(function (o) { return '<a class="btn grey" ' + link('live', o.user) + '>Watch ' + esc(first(o.name)) + '</a>'; }).join('');
+      h = '<section class="hm-box hm-hero kind live"><div><p class="hm-lead"><span class="lp-live">Live</span><b>' + esc(x.name) + '</b> is driving at <b>' + esc(trackName(x.track)) + '</b>, ' + esc(sesName(x.session)) + '</p><div class="hm-time">' + (s.classPos ? 'P' + s.classPos + '<small> in class</small>' : 'On track') + '</div><div class="view-hero">' +
+        facts([s.lap > 0 && ['Lap', s.lap], s.timeLeft >= 0 && ['Time left', F.clock(s.timeLeft)], s.overall > 0 && ['Overall', 'P' + s.overall]]) + '</div><div class="hm-acts"><a class="btn lime" ' + link('live', x.user) + '>Watch ' + esc(first(x.name)) + '</a>' + also + '</div></div><div class="hm-map" data-map="' + esc(x.track) + '"></div></section>';
+    } else if (r) {
+      var ds = r.drivers || [], q = ds.filter(function (d) { return d.best > 0; }).sort(function (a, b) { return a.best - b.best; })[0], n = ds.map(function (d) { return first(d.name); });
+      h = '<section class="hm-box hm-hero kind" data-type="Race"><div><p class="hm-lead"><span class="hm-kind">Race</span><b>' + esc(tr) + '</b>, ' + esc(lenText(r)) + ', ' + esc(F.day(r.date)) + '</p><div class="hm-time">' + place(r) + (r.classCars ? '<small> of ' + r.classCars + '</small>' : '') + '</div><p class="hm-say">' +
+        esc((n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0] || 'The team') + ' drove ' + count(r.laps, 'lap') + '.' + (q ? ' Fastest lap: ' + first(q.name) + ', ' + F.lap(q.best) + '.' : '')) + '</p><div class="hm-acts"><a class="btn lime" ' + link('race', r0.id) + '>Open the race</a></div></div><div class="hm-map" data-map="' + esc(r.track) + '"></div></section>';
+    } else h = P.start.hero('No team race yet', 'Drive a special event with your team-mates. The race comes here by itself, with every stint and lap.', isManager() ? '<a class="btn lime" href="#manage">Invite a driver</a>' : '');
+    if (put('hero', h)) { drawMaps('hero'); P.start.drawTeam($('hero')); }
+    // the race pace on that track, who is fastest on the others, the members
+    var here = tr ? paced(tr, c) : [], others = trackList(c, '').filter(function (g) { return g.name !== tr; }).slice(0, 3), mates = members.filter(function (m) { return !m.me; }).sort(function (a, b) { return !!liveOf(b.id) - !!liveOf(a.id); }).slice(0, 3);
+    put('boxes', '<div class="tm-boxes"><section class="hm-box"><div class="tm-h"><h2>Race pace' + (tr ? ' at ' + esc(tr) : '') + '</h2></div>' + (here.slice(0, 3).map(function (d) {
+        return '<a class="tm-row" ' + link('driver', d.user) + '>' + av(d.name, colorOf(d.user)) + '<span class="f"><b>' + esc(d.name) + you(d) + '</b><small>' + esc(d.paceCar) + '</small></span><span><b>' + lap(d.pace) + '</b><small>' + (d === here[0] ? 'fastest' : gap(d.pace - here[0].pace)) + '</small></span></a>';
+      }).join('') || '<p>Nobody has shared a race pace here yet.</p>') + '</section>' +
+      '<section class="hm-box"><div class="tm-h"><h2>Who is fastest where</h2>' + (others.length ? '<a class="btn grey go" href="#track">All tracks</a>' : '') + '</div>' + (others.map(function (g) {
+        return '<a class="tm-row" ' + link('track', g.name) + '><span class="f"><b>' + esc(g.name) + '</b><small>' + mineText(g) + '</small></span><span><b>' + (g.top ? esc(first(g.top.name)) : '--') + '</b><small>' + (g.top ? lap(g.top.pace) : 'no race pace') + '</small></span></a>';
+      }).join('') || '<p>Every track you drive in a race shows here who of you is the fastest.</p>') + '</section>' +
+      '<section class="hm-box"><div class="tm-h"><h2>Members</h2><a class="btn grey go" href="#driver">All ' + members.length + '</a></div>' + (mates.map(function (m) {
+        var n = racesOf(m).length; return '<a class="tm-row" ' + (liveOf(m.id) ? link('live', m.id) : link('driver', m.id)) + '>' + av(m.name, colorOf(m.id)) + '<span class="f"><b>' + esc(m.name) + '</b><small>' + esc(roleWords(m.roles)) + '</small></span><span><small>' + (liveOf(m.id) ? '<span class="good">driving now</span>' : n ? count(n, 'team race') : 'since ' + esc(F.day(m.joined))) + '</small></span></a>';
+      }).join('') || '<p>Only you so far. Send your team-mates the join link.</p>') + '</section></div>');
+    var more = results.slice(x ? 0 : 1);
+    if (put('cards', more.length ? '<div class="hm-cards">' + more.slice(0, 4).map(function (y) {
+      var q = y.result; return '<a class="hm-box hm-ses kind" data-type="Race" ' + link('race', y.id) + '><b>' + esc(trackName(q.track)) + '</b><small>' + esc(lenText(q) + ', ' + q.car) + '</small><div class="hm-map" data-map="' + esc(q.track) + '"></div><div class="hm-foot"><span>' + place(q) + (q.classCars ? ' <small>of ' + q.classCars + '</small>' : '') + '</span><em>' + esc(F.day(q.date)) + '</em></div></a>';
+    }).join('') + '</div>' + (more.length > 4 ? '<a class="btn grey hm-all" href="#race">All races</a>' : '') : '')) drawMaps('cards');
   }
-  // one row per driver (owner 2026-11-16): race pace = the average over their cars (weighted by clean laps), best lap = their best in any car, clean laps
-  // added up; plus which car had the best race pace, the fastest lap and the most consistent laps (smallest spread of the clean laps)
+
+  // ---------- race pace (one class at a time, one row per track, a driver's cars folded in: owner rule) ----------
+  // the class with the most laps first, until another one is chosen
+  function classes() {
+    var n = {}; pace.forEach(function (p) { var c = clsOf(p); n[c] = (n[c] || 0) + (p.laps || 0); });
+    var l = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }); if (l.indexOf(cls) < 0) { cls = l[0] || ''; pCar = ''; } return l;
+  }
+  // one row per driver: race pace = the average over their cars (by clean laps), best lap = their best in any car; which car had the best race pace, the fastest lap, the steadiest laps
   function perDriver(rows) {
     var by = {};
     rows.forEach(function (p) { (by[p.user] = by[p.user] || []).push(p); });
@@ -364,244 +242,320 @@
         best: bl ? bl.best : 0, bestCar: bl ? bl.car : '', paceCar: bp ? bp.car : '', pacePace: bp ? bp.pace : 0, consCar: cs ? cs.car : '', consSd: cs ? cs.sd : 0,
         optimal: opt ? opt.optimal : 0, clean: rs.reduce(function (t, p) { return t + (p.clean || 0); }, 0), laps: rs.reduce(function (t, p) { return t + (p.laps || 0); }, 0),
         last: Math.max.apply(null, rs.map(function (p) { return p.last; })) };
-    });
+    }).sort(function (a, b) { return (a.pace > 0 ? a.pace : 1e9) - (b.pace > 0 ? b.pace : 1e9) || (a.best || 1e9) - (b.best || 1e9); });
   }
-  function showTrack(g) {
-    show('pList', false); show('pTrack', true);
-    var ds = perDriver(g.rows).sort(function (a, b) { return (a.pace > 0 ? a.pace : 1e9) - (b.pace > 0 ? b.pace : 1e9) || (a.best || 1e9) - (b.best || 1e9); });
-    var wp = ds.filter(function (d) { return d.pace > 0; }), top = wp[0], avg = wp.length ? wp.reduce(function (t, d) { return t + d.pace; }, 0) / wp.length : 0;
-    var topL = ds.filter(function (d) { return d.best > 0; }).sort(function (a, b) { return a.best - b.best; })[0], mine = wp.filter(function (d) { return d.me; })[0];
-    $('trkName').textContent = g.name; $('trkSub').textContent = clsLabel(cls) + (pCar ? ' · ' + pCar : ' · all cars') + ' · ' + Object.keys(g.raw).join(', ');
-    $('trkTiles').innerHTML = tile('Best pace', top ? lap(top.pace) : '--', top ? esc(top.name) : '') + tile('Average team pace', avg ? lap(avg) : '--', wp.length + (wp.length === 1 ? ' driver' : ' drivers')) +
-      '<div class="tile"><div class="k">Best quali</div><div class="v purple">' + (topL ? lap(topL.best) : '--') + '</div><div class="n">' + (topL ? esc(topL.name + ' · ' + topL.bestCar) : '') + '</div></div>' +
-      tile('Your pace', mine ? lap(mine.pace) : '--', mine && top ? (mine === top ? 'the best' : '+' + (mine.pace - top.pace).toFixed(3) + ' to the best · ' + (mine.pace - avg >= 0 ? '+' : '−') + Math.abs(mine.pace - avg).toFixed(3) + ' to the average') : 'not driven here');
-    var many = !pCar && ds.some(function (d) { return d.cars > 1; });
-    $('paceTbl').innerHTML = '<thead><tr><th>Driver</th><th class="num">Race pace</th><th class="num">Gap</th><th class="num">Best lap</th><th class="num">Optimal</th><th class="num">Clean laps</th>' +
-      (many ? '<th>Best race pace</th><th>Fastest lap</th><th>Most consistent</th>' : '<th>Car</th><th class="num">Consistency</th>') + '<th class="num">Last driven</th></tr></thead><tbody>' + ds.map(function (d) {
-      var carCells = many
-        ? '<td>' + esc(d.paceCar || '--') + (d.cars > 1 && d.pacePace ? '<span class="two">' + lap(d.pacePace) + '</span>' : '') + '</td><td>' + esc(d.bestCar || '--') + '</td><td>' + esc(d.consCar || '--') + (d.consSd ? '<span class="two">± ' + d.consSd.toFixed(3) + ' s</span>' : '') + '</td>'
-        : '<td>' + esc(d.paceCar || d.bestCar) + '</td><td class="num">' + (d.consSd ? '± ' + d.consSd.toFixed(3) : '--') + '</td>';
-      return '<tr' + (d.me ? ' class="sel"' : '') + '><td>' + esc(d.name) + (d.me ? ' <span class="faint">(you)</span>' : '') + (many && d.cars > 1 ? '<span class="two">' + d.cars + ' cars, average</span>' : '') + '</td>' +
-        '<td class="num">' + lap(d.pace) + '</td><td class="num">' + (top && d.pace > 0 ? (d === top ? '<span class="faint">best</span>' : '+' + (d.pace - top.pace).toFixed(3)) : '--') + '</td>' +
-        '<td class="num purple">' + lap(d.best) + '</td><td class="num">' + lap(d.optimal) + '</td><td class="num">' + d.clean + '<span class="two">of ' + d.laps + '</span></td>' + carCells + '<td class="num">' + day(d.last) + '</td></tr>';
-    }).join('') + '</tbody>';
-    $('paceNote').textContent = 'Race pace = the average of clean laps in race sessions (no pit, out or incident laps, nothing over 5 % slower than that session\'s median), shown from 3 clean laps; with several cars, the average over them (by clean laps). ' +
-      'Consistency = how much the clean laps spread (smaller = steadier). Best quali = the fastest lap in any session.';
+  function drivers(track, c, car) { return perDriver(pace.filter(function (p) { return trackName(p.track) === track && clsOf(p) === c && (!car || p.car === car); })); }
+  function paced(track, c, car) { return drivers(track, c, car).filter(function (d) { return d.pace > 0; }); }
+  function trackList(c, car) {
+    var by = {}; pace.forEach(function (p) { if (clsOf(p) !== c || (car && p.car !== car)) return; var k = trackName(p.track); by[k] = by[k] || { name: k, raw: p.track, last: 0 }; by[k].last = Math.max(by[k].last, p.last); });
+    return Object.keys(by).map(function (k) { var g = by[k], w = paced(k, c, car); g.top = w[0]; g.mine = w.filter(function (d) { return d.me; })[0]; return g; }).sort(function (a, b) { return b.last - a.last; });
   }
-  $('segPCls').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; cls = b.getAttribute('data-v'); pCar = ''; paceTrack = null; renderPace(); };
-  $('segPCar').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; pCar = b.getAttribute('data-v'); renderPace(); };
-  $('pFind').oninput = function () { pFind = this.value; renderPace(); };
-  $('trkTbl').onclick = function (e) { var r = e.target.closest('[data-trk]'); if (r) { paceTrack = r.getAttribute('data-trk'); renderPace(); window.scrollTo(0, $('pTrack').offsetTop - 20); } };
-  $('pBack').onclick = function () { paceTrack = null; renderPace(); };
+  function mineText(g) { return !g.mine ? 'not raced by you' : g.mine === g.top ? 'you are the fastest' : 'you ' + gap(g.mine.pace - g.top.pace); }
 
-  // my sheet: per track + car from my result files (the Race Pace numbers), ONE sheet for all my teams (v2), sent when it changed
-  function myRows() {
-    if (!mySessions) return null;
-    return PM.groups(mySessions).slice(0, 400).map(function (g) {
-      var c = PM.combine(g.sessions, 0.05, ['Race']).dry;
-      return { track: g.track, car: g.car, cls: g.cls || '', best: c.best || 0, optimal: c.optimal || 0, pace: c.clean >= 3 ? c.pace : 0, sd: c.clean >= 3 && c.sd > 0 ? c.sd : 0, clean: c.clean || 0, laps: c.laps || 0, last: g.last };
-    }).filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; });
-  }
-  var resent = {};                                                                      // teams your pace was sent again for: once per visit
-  function sharePace() {
-    var rows = myRows(); if (!rows || !st || !st.member || !teams().length) return;
-    var sig = JSON.stringify(rows), old = null;
-    try { old = localStorage.getItem('pw-team-pace'); } catch (e) {}
-    if (old === sig || (!rows.length && !old)) return;
-    api('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', sig); } catch (e) {} if (team) loadTeam(); }, function () {});
-  }
-
-  // ---------- members (v2: a manager or not, Driver and / or Engineer (both can be on), and one owner who can hand the team over) ----------
-  function renderMembers() {
-    var own = isOwner(), meM = members.filter(function (m) { return m.me; })[0], canHand = own && meM && (!tinfo.owner || tinfo.owner === meM.id);
-    $('memTbl').innerHTML = '<thead><tr><th>Name</th><th>Manager</th><th>Role</th><th class="num">Tracks shared</th><th>Since</th><th></th></tr></thead><tbody>' + members.map(function (m) {
-      var n = {}; pace.forEach(function (p) { if (p.user === m.id) n[p.track] = 1; });
-      var mgr = own ? '<input type="checkbox" data-mgr="' + m.id + '"' + (m.manager ? ' checked' : '') + '>' : m.manager ? 'Manager' : '';
-      var role = own || m.me ? ['driver', 'Driver', 'engineer', 'Engineer'].reduce(function (h, x, i, a) { return i % 2 ? h : h + '<label class="chk"><input type="checkbox" data-role="' + m.id + '" value="' + x + '"' + (m.roles.indexOf(x) >= 0 ? ' checked' : '') + '> ' + a[i + 1] + '</label> '; }, '')
-        : esc(m.roles.filter(function (x) { return x !== 'manager'; }).map(function (x) { return x === 'engineer' ? 'Engineer' : 'Driver'; }).join(' + '));
-      return '<tr><td>' + esc(m.name) + (m.me ? ' <span class="faint">(you)</span>' : '') + (tinfo.owner === m.id ? ' <span class="chip dim">Owner</span>' : '') + '</td><td>' + mgr + '</td><td>' + role + '</td><td class="num">' + Object.keys(n).length + '</td><td class="faint">' + day(m.joined) + '</td>' +
-        '<td style="text-align:right;white-space:nowrap">' + (canHand && !m.me ? '<button class="btn sm" data-owner="' + m.id + '" title="Make this member the owner of the team">Make owner</button> ' : '') + (own && !m.me ? '<button class="btn sm" data-remove="' + m.id + '">Remove</button>' : '') + '</td></tr>';
-    }).join('') + '</tbody>';
-    show('inviteBox', own); if (own) { $('joinMode').value = tinfo.join || 'ask'; show('linkOffBtn', !!tinfo.link); }
-  }
-  $('memTbl').onclick = function (e) {
-    var ob = e.target.closest('[data-owner]');
-    if (ob) {
-      var om = members.filter(function (x) { return x.id === +ob.getAttribute('data-owner'); })[0]; if (!om) return; var otid = team.id;
-      MyLMUHub.dialog.confirm('Make ' + om.name + ' the owner of ' + team.name + '? They become a manager too. You stay a manager until you step down.', { ok: 'Make owner' }).then(function (y) { if (y) api('owner', { team: otid, user: om.id }).then(function () { info('Saved.'); loadTeam(); }, function (er) { info(er.message, true); }); });
-      return;
+  // ---------- opened: the list ----------
+  function liveOf(id) { return lives.filter(function (x) { return x.user === id; })[0]; }
+  function memberAt() { return members.filter(function (m) { return String(m.id) === at.v; })[0] || members.filter(function (m) { return m.me; })[0] || members[0]; }
+  function raceAt() { return results.filter(function (x) { return String(x.id) === at.v; })[0] || results[0]; }
+  function trackAt() { var l = trackList(cls, pCar); return l.filter(function (g) { return g.name === at.v; })[0] || (at.v ? { name: at.v, raw: '' } : l[0]); }
+  function options(id, l, on) { put(id, l.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === on ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('')); $(id).value = on; }
+  function row(k, v, on, style, name, small, right) { return '<a class="side-row' + (on ? ' on" aria-current="true' : '') + '" ' + style + ' ' + link(k, v) + '><span><b>' + name + '</b><small>' + small + '</small></span><span>' + right + '</span></a>'; }
+  function list() {
+    var t = at.k === 'live' ? 'race' : at.k, h = '';
+    [].forEach.call($('tabs').children, function (b) { var on = b.getAttribute('data-v') === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); H.glide($('tabs'));
+    show('trackPick', t === 'track');
+    if (lives.length) h += '<div class="side-day">Driving now</div>' + lives.map(function (x) {
+      var s = x.sum || {}; return row('live', x.user, at.k === 'live' && String(x.user) === at.v, 'data-type="live"', esc(x.name), esc(trackName(x.track) + ', ' + sesName(x.session)), '<b class="p">' + (s.classPos ? 'P' + s.classPos : '') + '</b>');
+    }).join('');
+    if (t === 'race') {
+      var r0 = at.k === 'race' && raceAt();
+      h += '<div class="side-day">Team races</div>' + (results.map(function (x) {
+        var r = x.result; return row('race', x.id, x === r0, 'data-type="Race"', esc(trackName(r.track)), esc([F.day(r.date), lenText(r)].concat((r.drivers || []).map(function (d) { return first(d.name); })).join(', ')), '<b class="p">' + place(r) + '</b>');
+      }).join('') || '<div class="empty">No team races yet.</div>');
+    } else if (t === 'driver') {
+      var m0 = memberAt();
+      h += '<div class="side-day">Members</div>' + members.map(function (m, i) { var n = racesOf(m).length; return row('driver', m.id, m === m0, 'data-type="driver" style="--kind:' + colorAt(i) + '"', esc(m.name) + you(m), esc(roleWords(m.roles)), n ? count(n, 'race') : ''); }).join('');
+    } else {
+      var l = trackList(cls, pCar), g0 = trackAt(), q = find.toLowerCase(), cars = {};
+      pace.forEach(function (p) { if (clsOf(p) === cls) cars[p.car] = 1; });
+      options('selCls', classes().map(function (c) { return [c, clsLabel(c)]; }), cls); options('selCar', [['', 'All cars']].concat(Object.keys(cars).sort().map(function (c) { return [c, c]; })), pCar);
+      h += '<div class="side-day">Race pace</div>' + (l.filter(function (g) { return !q || (g.name + ' ' + g.raw).toLowerCase().indexOf(q) >= 0; }).map(function (g) {
+        return row('track', g.name, g0 && g.name === g0.name, '', esc(g.name), mineText(g), g.top ? esc(first(g.top.name)) + '<small>' + lap(g.top.pace) + '</small>' : '');
+      }).join('') || '<div class="empty">' + (l.length ? 'No track matches.' : 'No race pace shared yet. Everyone shares theirs by opening the app.') + '</div>');
     }
-    var b = e.target.closest('[data-remove]'); if (!b) return;
-    var m = members.filter(function (x) { return x.id === +b.getAttribute('data-remove'); })[0];
-    if (!m) return; var tid = team.id;
-    MyLMUHub.dialog.confirm('Remove ' + m.name + ' from ' + team.name + '? The races they drove with the team stay.', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('remove', { team: tid, user: m.id }).then(loadTeam, function (er) { info(er.message, true); }); });
-  };
-  $('memTbl').onchange = function (e) {
-    var c = e.target, u = +(c.getAttribute('data-mgr') || c.getAttribute('data-role')); if (!u) return;
-    var body;
-    if (c.hasAttribute('data-mgr')) body = { team: team.id, user: u, manager: c.checked };
-    else body = { team: team.id, user: u, label: [].filter.call($('memTbl').querySelectorAll('[data-role="' + u + '"]'), function (x) { return x.checked; }).map(function (x) { return x.value; }).join(',') };   // "" = no role
-    api('member', body).then(function () { info('Saved.'); load(); }, function (er) { info(er.message, true); loadTeam(); });
-  };
-  // join asks (managers): accept or decline
-  function renderAsks() {
-    var asks = tinfo.asks || []; show('asksBox', isOwner() && asks.length > 0);
-    $('asksTbl').innerHTML = '<tbody>' + asks.map(function (a) {
-      return '<tr><td><b>' + esc(a.name) + '</b></td><td class="faint">' + esc(agoText(a.at)) + '</td><td style="text-align:right;white-space:nowrap"><button class="btn sm lime" data-ask="' + a.id + '" data-ok="1">Accept</button> <button class="btn sm" data-ask="' + a.id + '">Decline</button></td></tr>';
-    }).join('') + '</tbody>';
-    if (isOwner() && asks.length) info(asks.length + (asks.length === 1 ? ' person asks' : ' people ask') + ' to join ' + team.name + ': see Members.');
+    put('list', h);
   }
-  $('asksTbl').onclick = function (e) {
-    var b = e.target.closest('[data-ask]'); if (!b) return;
-    api('answer', { team: team.id, user: +b.getAttribute('data-ask'), accept: b.hasAttribute('data-ok') }).then(function () { info(''); load(); }, function (er) { info(er.message, true); });
+  function showRow() { var box = $('list'), r = box.querySelector('.on'); if (r && (r.offsetTop < box.scrollTop || r.offsetTop + r.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = r.offsetTop - box.clientHeight / 3; }
+  $('tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) location.hash = b.getAttribute('data-v'); };
+  $('selCls').onchange = function () { cls = this.value; pCar = ''; draw(); };
+  $('selCar').onchange = function () { pCar = this.value; draw(); };
+  $('find').oninput = function () { find = this.value.trim(); list(); };
+  root.addEventListener('resize', function () { if (pane() === 'opened') H.glide($('tabs')); });
+
+  // ---------- opened: the chosen one ----------
+  function view() {
+    if (at.k === 'live') { liveView(); return; }
+    var h = at.k === 'race' ? raceView() : at.k === 'driver' ? driverView() : trackView();
+    if (put('view', h)) {
+      drawMaps('view'); var b = $('removeRace'), x = at.k === 'race' && raceAt(), id = x && x.id;
+      if (b) H.hold(b, 'Remove this race?', 'Remove', function () { api('deleteResult', { team: team.id, id: id }).then(function () { location.hash = 'race'; loadTeam(); loadSuggest(); }, fail); });
+    }
+  }
+  function fold(k, title, body) { return '<details data-fold="' + k + '"' + (open[k] ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>'; }
+  $('view').addEventListener('toggle', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-fold'); if (k) open[k] = e.target.open; }, true);
+  $('view').onclick = function (e) {
+    var b = e.target.closest('[data-stint]'), r = e.target.closest('tr[data-go]'), s = e.target.closest('tr[data-laps]');
+    if (b) { var i = +b.getAttribute('data-stint'); stint = stint === i ? -1 : i; view(); var n = $('view').querySelector('[data-stint="' + i + '"]'); if (n) n.focus({ preventScroll: true }); }
+    else if (r) location.hash = r.getAttribute('data-go');
+    else if (s) { var k = 'laps' + s.getAttribute('data-laps'); open[k] = !open[k]; view(); }
   };
+
+  // the stints as one line of blocks (as on Strategy) and the laps of the clicked one as bars
+  function blocks(sts, col, now) {
+    return '<div class="sp-line' + (sts.length > 10 ? ' many' : '') + '">' + sts.map(function (s, i) {
+      var n = now && i === sts.length - 1, t = s.lapList[0].et;
+      return '<button type="button" class="sp-blk' + (n ? ' now' : '') + (i === stint ? ' sel' : '') + '" data-stint="' + i + '" aria-pressed="' + (i === stint) + '" style="flex-grow:' + s.laps + ';--c:' + (n ? now.col : col(s)) + (n ? ';--p:' + now.p + '%' : '') + '"><b>' + (n ? esc(now.name) + ', now' : now ? 'Stint ' + s.n : esc(first(s.driver))) + '</b>' + (t >= 0 && !n ? '<em>' + F.hm(t) + '</em>' : '') +
+        '<span class="v"><span><b>' + s.laps + '</b>' + (s.laps === 1 ? 'lap' : 'laps') + '</span></span><span class="w"><b>' + (sts.length > 14 ? s.laps + '</b><small>' + (s.laps === 1 ? 'lap' : 'laps') : lap(s.avg) + '</b><small>average') + '</small></span></button>';
+    }).join('') + '</div>' + lapBars(sts[stint]);
+  }
+  function whyDark(s, l) { return l.pit ? 'lap into the pits' : s.n > 1 && l === s.lapList[0] ? 'lap out of the pits' : l.n === 1 ? 'the start' : l.t && s.avg && l.t > s.avg * 1.07 ? 'slow' : ''; }
+  function lapBars(s) {
+    if (!s) return '<p class="view-note">Click a stint to see its laps.</p>';
+    var l = s.best ? PM.bars(s.lapList, s.best) : [], every = Math.ceil(l.length / 40);
+    return '<h3>' + (s.driver ? esc(first(s.driver)) + ', s' : 'S') + 'tint ' + s.n + '<small>' + (l.length ? 'shorter is faster, dark laps do not count' : 'no timed laps') + '</small></h3>' + (l.length ? '<div class="sp-bars">' + l.map(function (b, i) {
+      var w = whyDark(s, b.lap); return '<div class="' + (w ? 'x' : b.lap.t === s.best ? 'b' : '') + '" style="height:' + Math.round(14 + b.h * 86) + '%" title="Lap ' + b.lap.n + ': ' + F.lap(b.lap.t) + (w ? ', ' + w : '') + '">' + (i % every ? '' : '<i>' + b.lap.n + '</i>') + '</div>';
+    }).join('') + '</div>' : '');
+  }
+
+  // a race: its summary is there at once, its laps come from the server (kept while the page is open)
+  function raceView() {
+    var x = raceAt(); if (!x) return head('<b>Team races</b>', 'None yet', []) + '<p class="view-note">A special event you drive for this team shows here by itself.</p>';
+    var r = x.result, c = races[x.id], names = (r.drivers || []).map(function (d) { return d.name; }), col = function (n) { return colorName(n, names); };
+    if (!c) { c = races[x.id] = { wait: true }; loadRace(x.id); }
+    var rv = c.rv, stops = rv ? rv.stints.filter(function (s) { return s.pitted; }).length : 0;
+    var h = (isManager() ? '<details class="sp-menu tm-more"><summary class="btn">More</summary><div class="sp-pop"><button type="button" class="hold" id="removeRace"><span>Remove from the team</span></button></div></details>' : '') +
+      head('<b>' + esc(trackName(r.track)) + '</b> in the ' + esc(r.car) + ', ' + esc(lenText(r)) + ' race on ' + esc(F.day(r.date)), place(r) + (r.classCars ? ' of ' + r.classCars : ''),
+        [['Laps', r.laps], r.best > 0 && ['Best lap', F.lap(r.best)], rv && ['Stops', stops + (rv.pitLoss ? ', ' + Math.round(rv.pitLoss) + ' s each' : '')], r.pos > 0 && ['Overall', 'P' + r.pos], r.finish && r.finish !== 'Finished' && ['Finish', esc(r.finish), 'loss']]);
+    if (c.error) return h + '<p class="view-note loss">The laps could not be loaded: ' + esc(c.error) + '</p>';
+    if (c.wait) return h + '<p class="view-note">Loading the laps...</p>';
+    if (!rv) return h + '<h3>Drivers</h3>' + drvTable((r.drivers || []).map(function (d) { return { name: d.name, laps: d.laps, avg: d.avg, best: d.best }; }), col) + '<p class="view-note">This race was sent without its laps (an older app version), so its stints are not known.</p>';
+    return h + '<h3>The race, stint by stint</h3>' + blocks(rv.stints, function (s) { return col(s.driver); }) +
+      '<div class="tm-two"><div><h3>Drivers</h3>' + drvTable(rv.drivers, col) + '</div><div><h3>What stands out</h3>' + (rv.findings.map(function (f) { return '<p class="tm-find"><b>' + esc(f.title) + '.</b> ' + esc(f.text) + '</p>'; }).join('') || '<p>Nothing to point out.</p>') + '</div></div>' +
+      fold('stints', 'All stints as a table', '<p class="view-note">Average = clean laps only. Stop = the lap in and the lap out against two normal laps. Click a stint for its laps.</p><div class="sp-scroll">' + stintTable(rv) + '</div>') + whatIf(rv);
+  }
+  function loadRace(id) {
+    api('result', { team: team.id, id: id }).then(function (x) {
+      var r = x.result || {}, names = (r.drivers || []).map(function (d) { return d.name; });
+      // the laps as review-math reads them: [n, time, pit, tyre %, driver, VE used, VE left, wheels, race clock]
+      var laps = (x.lapRows || []).map(function (l) {
+        var v = function (k) { return l[k] >= 0 ? l[k] : null; };
+        return [l[0], v(1), l[2] ? 1 : 0, v(6), l[3] >= 0 ? names[l[3]] || '' : '', v(4), v(5), l.length >= 12 ? [l[8], l[9], l[10], l[11]] : null, v(7)];
+      });
+      races[id] = { rv: laps.length ? RM.review({ track: r.track, time: r.date, laps: laps, car: { team: r.teamName, vehicle: r.entry, carType: r.car, cls: r.cls, pos: r.pos, classPos: r.classPos, finishTime: r.finishTime || 0, best: r.best, finish: r.finish } },
+        { length: r.lengthKind === 'time' && r.length > 0 ? { kind: 'time', time: r.length } : null }) : null };
+    }).catch(function (e) { races[id] = { error: e.message }; }).then(function () { if (at.k === 'race') view(); if (races[id] && races[id].error) delete races[id]; });   // the next visit tries again
+  }
+  function drvTable(l, col) {
+    var ve = l.some(function (d) { return d.vePerLap; }), best = Math.min.apply(null, l.map(function (d) { return d.best || 1e9; }));
+    return '<div class="sp-scroll"><table class="tbl"><thead><tr><th>Driver</th>' + (l[0] && l[0].stints ? '<th class="num">Stints</th>' : '') + '<th class="num">Laps</th><th class="num">Average</th><th class="num">Fastest</th>' + (ve ? '<th class="num">VE a lap</th>' : '') + '</tr></thead><tbody>' + l.map(function (d) {
+      return '<tr><td><i class="sw2" style="--c:' + col(d.name) + '"></i>' + esc(d.name || '?') + '</td>' + (d.stints ? '<td class="num">' + d.stints + '</td>' : '') + '<td class="num">' + d.laps + '</td><td class="num">' + lap(d.avg) + '</td><td class="num' + (d.best === best ? ' best' : '') + '">' + lap(d.best) + '</td>' + (ve ? '<td class="num">' + (d.vePerLap ? F.pct(d.vePerLap, 2) : '--') + '</td>' : '') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function stintTable(rv) {
+    return '<table class="tbl"><thead><tr><th class="num">#</th><th>Driver</th><th class="num">Laps</th><th class="num">Average</th><th class="num">Fastest</th><th class="num">VE a lap</th><th class="num">VE left</th><th>Stop after</th></tr></thead><tbody>' + rv.stints.map(function (s, i) {
+      var nx = rv.stints[i + 1], stop = !s.pitted ? 'finish' : (s.stopLoss > 0 ? Math.round(s.stopLoss) + ' s' : 'stop') + (!nx ? '' : (nx.tyres ? ', ' + RM.tyreWord(nx.tyres) + (nx.tyresLikely ? ' (likely)' : '') : nx.tyres === '' ? ', no tyres' : '') + (nx.driver && nx.driver !== s.driver ? ', swap to ' + esc(nx.driver) : ''));
+      return '<tr class="click" data-laps="' + i + '"><td class="num">' + s.n + '</td><td>' + esc(s.driver || '?') + '</td><td class="num">' + s.laps + '<span class="two">' + s.from + '-' + s.to + '</span></td><td class="num">' + lap(s.avg) + '<span class="two">' + s.clean + ' clean</span></td><td class="num best">' + lap(s.best) + '</td>' +
+        '<td class="num">' + (s.ve ? F.pct(s.ve, 2) : '--') + '</td><td class="num">' + (s.veLeft !== null && s.veLeft >= 0 ? F.pct(s.veLeft, 1) : '--') + '</td><td>' + stop + '</td></tr>' + (open['laps' + i] ? lapsRow(s) : '');
+    }).join('') + '</tbody></table>';
+  }
+  // the laps of one stint, under its row
+  function lapsRow(s) {
+    return '<tr class="tm-laps"><td colspan="8"><table class="tbl"><thead><tr><th class="num">Lap</th><th class="num">Time</th><th class="num">Against the average</th><th class="num">VE used</th><th class="num">VE left</th><th class="num">Tyres left</th><th></th></tr></thead><tbody>' + s.lapList.map(function (l) {
+      var note = whyDark(s, l) || (l.t ? '' : 'not timed'), d = l.t && s.avg && !note ? l.t - s.avg : null, w = l.wheels;
+      return '<tr><td class="num">' + l.n + '</td><td class="num' + (l.t && l.t === s.best ? ' best' : '') + '">' + lap(l.t) + '</td><td class="num ' + (d === null ? '' : d <= 0 ? 'good' : 'loss') + '">' + (d === null ? '' : gap(d)) + '</td><td class="num">' + (l.veUsed ? F.pct(l.veUsed, 2) : '--') + '</td><td class="num">' + (l.veLeft !== null && l.veLeft >= 0 ? F.pct(l.veLeft, 1) : '--') + '</td>' +
+        '<td class="num">' + (w ? Math.round((w[0] + w[1] + w[2] + w[3]) * 25) + '%' : '') + '</td><td>' + note + '</td></tr>';
+    }).join('') + '</tbody></table></td></tr>';
+  }
+  function whatIf(rv) {
+    var w = rv.whatIf; if (!w || !w.options.length) return '';
+    return fold('whatif', 'What if we stopped less, or more?', '<p class="view-note">' + 'The race again with its own numbers: ' + F.lap(w.pace) + ' a lap, ' + F.pct(w.rate, 2) + ' VE a lap without lifting, ' + Math.round(rv.pitLoss) + ' s a stop. ' +
+      (w.costKnown ? 'Lifting costs ' + (rv.cost.cost * 0.1).toFixed(2) + ' s a lap per 0.1% (from this race).' : 'What lifting costs is not known from this race, so the lap times stay the same.') + '</p><div class="sp-scroll"><table class="tbl"><thead><tr><th class="num">Laps a stint</th><th class="num">VE a lap</th><th class="num">Lifting</th><th class="num">Lap time</th><th class="num">Stops</th><th class="num">Laps</th><th class="num">Finish</th><th></th></tr></thead><tbody>' +
+      w.options.map(function (o) {
+        return '<tr' + (o === w.best ? ' class="mine"' : '') + '><td class="num">' + o.laps + '</td><td class="num">' + F.pct(o.perLap, 2) + '</td><td class="num">' + (o.save > 0 ? F.pct(o.save, 2) : 'none') + '</td><td class="num">' + F.lap(o.lap) + '</td><td class="num">' + o.stops + '</td><td class="num">' + o.raceLaps + '</td><td class="num">' + F.clock(o.end) + '</td><td>' + [o === w.best && 'best', o.laps === w.did && 'you did this'].filter(Boolean).join(', ') + '</td></tr>';
+      }).join('') + '</tbody></table></div>');
+  }
+
+  // a member: where they are the fastest, their race pace per track, their team races
+  function driverView() {
+    var m = memberAt(); if (!m) return '';
+    var rows = pace.filter(function (p) { return p.user === m.id; }), n = {}, seen = {}, top = 0, mine = racesOf(m);
+    rows.forEach(function (p) {
+      var c = clsOf(p), k = trackName(p.track) + '|' + c; n[c] = (n[c] || 0) + (p.laps || 0); if (seen[k]) return; seen[k] = 1;
+      var l = paced(trackName(p.track), c); if (l.length > 1 && l[0].user === m.id) top++;
+    });
+    var cl = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }), c = n[cls] ? cls : cl[0] || '', steady = rows.filter(function (p) { return p.sd > 0 && p.clean >= 5; }).sort(function (a, b) { return a.sd - b.sd; })[0];
+    var tr = trackList(c, '').map(function (g) { var l = drivers(g.name, c), d = l.filter(function (x) { return x.user === m.id; })[0]; return d && { g: g, d: d, me: g.mine }; }).filter(Boolean).sort(function (a, b) { return b.d.last - a.d.last; });
+    var laps = mine.reduce(function (t, x) { return t + (lapsOf(m, x).laps || 0); }, 0);
+    return (cl.length > 1 ? '<select class="sel tm-more" id="drvCls" aria-label="Class">' + cl.map(function (x) { return '<option value="' + esc(x) + '"' + (x === c ? ' selected' : '') + '>' + esc(clsLabel(x)) + '</option>'; }).join('') + '</select>' : '') +
+      head('<b>' + esc(m.name) + '</b>, ' + esc(roleWords(m.roles).toLowerCase()) + (m.joined ? ', in the team since ' + esc(F.day(m.joined)) : ''), top ? 'Fastest on ' + count(top, 'track') : mine.length ? count(mine.length, 'team race') : esc(roleWords(m.roles.filter(function (x) { return x !== 'manager'; }))),
+        [top && mine.length && ['Team races', mine.length], laps && ['Laps in them', laps], steady && ['Steadiest car', esc(steady.car)], steady && ['Spread', '± ' + steady.sd.toFixed(2) + ' s']]) +
+      '<div class="tm-two"><div><h3>Race pace per track' + (c ? '<small>' + esc(clsLabel(c)) + '</small>' : '') + '</h3>' + (tr.length ? '<div class="sp-scroll"><table class="tbl"><thead><tr><th>Track</th><th class="num">Race pace</th><th class="num">In the team</th>' + (m.me ? '' : '<th class="num">Against you</th>') + '<th class="num">Best lap</th><th class="num">Last driven</th></tr></thead><tbody>' + tr.map(function (x) {
+        var d = x.d.pace > 0 && x.me ? x.d.pace - x.me.pace : null;
+        return '<tr class="click" data-go="track=' + esc(encodeURIComponent(x.g.name)) + '"><td><b>' + esc(x.g.name) + '</b><span class="two">' + esc(x.d.paceCar || x.d.bestCar) + (x.d.cars > 1 ? ', ' + x.d.cars + ' cars' : '') + '</span></td><td class="num">' + lap(x.d.pace) + '</td><td class="num">' + (!(x.d.pace > 0) ? '--' : x.g.top.user === m.id ? '<span class="good">fastest</span>' : gap(x.d.pace - x.g.top.pace)) + '</td>' +
+          (m.me ? '' : '<td class="num">' + (d === null ? '--' : Math.abs(d).toFixed(3) + (d < 0 ? ' faster' : ' slower')) + '</td>') + '<td class="num">' + lap(x.d.best) + '</td><td class="num">' + esc(F.day(x.d.last)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p>No race pace shared with the team yet.</p>') + '</div><div><h3>Team races</h3>' + (mine.map(function (x) {
+        var r = x.result, d = lapsOf(m, x); return '<a class="tm-row" ' + link('race', x.id) + '><span class="f"><b>' + esc(trackName(r.track)) + ', ' + place(r) + '</b><small>' + esc(F.day(r.date) + ', ' + lenText(r)) + '</small></span><span><b>' + count(d.laps, 'lap') + '</b><small>' + (d.avg ? F.lap(d.avg) + ' average' : '') + '</small></span></a>';
+      }).join('') || '<p>No team race yet.</p>') + '</div></div>';
+  }
+  $('view').addEventListener('change', function (e) { if (e.target.id === 'drvCls') { cls = e.target.value; pCar = ''; draw(); } });
+
+  // a track: who is the fastest of you, the gaps as bars, everyone's numbers
+  function trackView() {
+    var g = trackAt(); if (!g) return head('<b>Race pace</b>', 'Nothing yet', []) + '<p class="view-note">Every member shares their race pace by opening the app. Your own switch is under ' + (isManager() ? 'Manage team' : 'Team settings') + '.</p>';
+    var ds = drivers(g.name, cls, pCar), wp = ds.filter(function (d) { return d.pace > 0; }), top = wp[0], mine = wp.filter(function (d) { return d.me; })[0], max = wp.length ? wp[wp.length - 1].pace - top.pace : 0;
+    var q = ds.filter(function (d) { return d.best > 0; }).sort(function (a, b) { return a.best - b.best; })[0], many = ds.some(function (d) { return d.cars > 1; });
+    return head('<b>' + esc(g.name) + '</b>, ' + esc(clsLabel(cls)) + (pCar ? ', ' + esc(pCar) : '') + ' race pace', !top ? 'No race pace yet' : top.me ? 'You are the fastest' : esc(first(top.name)) + ' is the fastest',
+        [mine && mine !== top && ['You', gap(mine.pace - top.pace) + ' s a lap'], wp.length > 1 && ['Team average', lap(wp.reduce(function (t, d) { return t + d.pace; }, 0) / wp.length)], q && ['Best single lap', lap(q.best) + ' <small>' + esc(first(q.name)) + '</small>']]) +
+      '<div class="tm-two"><div><h3>Seconds behind the fastest, per lap</h3>' + (wp.map(function (d) {
+        return '<div class="tm-bar"><b>' + esc(d.name) + you(d) + '</b><span><i style="width:' + (max ? Math.max(1, (d.pace - top.pace) / max * 100) : 1).toFixed(1) + '%;--c:' + colorOf(d.user) + '"></i></span><b>' + lap(d.pace) + '</b><em>' + (d === top ? 'fastest' : gap(d.pace - top.pace)) + '</em></div>';
+      }).join('') || '<p>Nobody has 3 clean race laps here in this class.</p>') + '</div><div class="tm-map"><div class="hm-map" data-map="' + esc(g.raw) + '"></div></div></div>' +
+      (ds.length ? '<h3>More about the drivers here</h3><div class="sp-scroll"><table class="tbl"><thead><tr><th>Driver</th><th class="num">Best lap</th><th class="num">Optimal</th><th class="num">Clean laps</th>' + (many ? '<th>Best race pace</th><th>Fastest lap</th><th>Steadiest</th>' : '<th>Car</th><th class="num">Spread</th>') + '<th class="num">Last driven</th></tr></thead><tbody>' + ds.map(function (d) {
+        return '<tr class="click" data-go="driver=' + d.user + '"><td><i class="sw2" style="--c:' + colorOf(d.user) + '"></i>' + esc(d.name) + you(d) + '</td><td class="num' + (d === q ? ' best' : '') + '">' + lap(d.best) + '</td><td class="num">' + lap(d.optimal) + '</td><td class="num">' + d.clean + ' of ' + d.laps + '</td>' +
+          (many ? '<td>' + esc(d.paceCar || '--') + (d.cars > 1 && d.pacePace ? '<span class="two">' + lap(d.pacePace) + '</span>' : '') + '</td><td>' + esc(d.bestCar || '--') + '</td><td>' + esc(d.consCar || '--') + (d.consSd ? '<span class="two">± ' + d.consSd.toFixed(2) + ' s</span>' : '') + '</td>' : '<td>' + esc(d.paceCar || d.bestCar) + '</td><td class="num">' + (d.consSd ? '± ' + d.consSd.toFixed(2) + ' s' : '--') + '</td>') + '<td class="num">' + esc(F.day(d.last)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '') +
+      fold('note', 'How these numbers are made', '<p class="view-note">Race pace = the average of the clean laps in race sessions (dry, no pit laps, nothing over 5% slower than that session\'s median), from 3 clean laps. With several cars: the average over them. Spread = how much the clean laps differ, smaller is steadier. Best single lap = from any session.</p>');
+  }
+
+  // ---------- a team-mate driving now (live v2): the list = summaries every 30 s; the opened one is asked every 2 s, which switches their app from a 30 s summary to
+  // the full numbers every 2 s (so the car, energy and laps can take up to 30 s to appear) ----------
+  var watched = null, gone = false, watching = '', watchTimer = null;
+  function setLives(l) { lives = (l || []).filter(function (x) { return !x.me; }); }
+  function liveLoad() {
+    if (!team || !ready) return;
+    api('live').then(function (l) { setLives(l); if (!ready) return; if (pane() === 'front') front(); else if (pane() === 'opened') { list(); if (at.k === 'live') liveView(); } }, function () {});
+  }
+  function watch() {
+    var id = at.k === 'live' ? at.v : ''; if (id === watching) return;
+    watching = id; watched = null; gone = false; clearInterval(watchTimer); if (id) { ask(); watchTimer = setInterval(ask, 2000); }
+  }
+  function ask() {
+    if (document.hidden) return; var id = watching;
+    api('liveOne', { user: +id }).then(function (w) { if (watching === id) { watched = w; gone = false; liveView(); } }, function () { if (watching === id) { gone = true; liveView(); } });
+  }
+  function liveView() {
+    if (!$('lvHead')) { ['lvHead', 'lvLaps', 'lvCar'].forEach(function (k) { delete drawn[k]; }); }
+    if (put('view', '<span class="tm-more" id="lvAge"></span><div id="lvHead"></div><div id="lvLaps"></div><div id="lvCar"></div>')) ['lvHead', 'lvLaps', 'lvCar'].forEach(function (k) { delete drawn[k]; });
+    var x = watched || lives.filter(function (l) { return String(l.user) === at.v; })[0], m = members.filter(function (q) { return String(q.id) === at.v; })[0];
+    if (!x) { $('lvAge').textContent = ''; put('lvHead', head('<b>' + esc(m ? m.name : 'Your team-mate') + '</b>', gone ? 'Not driving now' : 'Looking...', [])); return; }
+    var s = x.sum || {}, full = !!x.car, c = x.car || { model: s.model, inPits: s.inPits }, t = x.top || { lap: s.lap, classPos: s.classPos, overall: s.overall, timeLeft: s.timeLeft }, ve = c.ve || {}, fu = c.fuel || {}, name = c.driver || x.name;
+    $('lvAge').textContent = gone ? 'not live any more' : full ? 'updated ' + Math.max(0, Math.round((Date.now() - (x.fullAt || x.at)) / 1000)) + ' s ago' : 'car, energy and laps can take 30 s';
+    put('lvHead', head((gone ? '' : '<span class="lp-live">Live</span>') + '<b>' + esc(name) + '</b> at <b>' + esc(trackName(x.track)) + '</b>, ' + esc([sesName(x.session), c.model || x.entry, c.inPits && 'in the pits'].filter(Boolean).join(', ')), t.classPos ? 'P' + t.classPos + ' in class' : 'On track',
+      [t.lap > 0 && ['Lap', t.lap], t.timeLeft >= 0 ? ['Time left', F.clock(t.timeLeft)] : t.lapsLeft >= 0 && ['Laps left', Math.ceil(t.lapsLeft)], t.overall > 0 && ['Overall', 'P' + t.overall], t.last > 0 && ['Last lap', F.lap(t.last)], t.best > 0 && ['Best', F.lap(t.best)],
+        ve.now >= 0 && full && ['Energy', F.pct(ve.now, 0) + (ve.laps > 0 ? ', ' + ve.laps.toFixed(1) + ' laps' : ''), F.veColor && F.veColor(ve.now, { none: '', low: 'loss', mid: 'warn', ok: '' })], fu.now > 0 && ['Fuel', fu.now.toFixed(1) + ' L' + (fu.avg > 0 ? ', ' + fu.avg.toFixed(2) + ' a lap' : '')]]));
+    // the stints of this session from their app: who drove the earlier ones is not known
+    var laps = (x.laps || []).map(function (l) { return [l[0], l[1] > 0 ? l[1] : null, l[2] ? 1 : 0, null, '', l[3] > 0 ? l[3] : null, l[4] >= 0 ? l[4] : null, null, -1]; }), sts = laps.length ? RM.stints({ laps: laps }) : [], end = sts[sts.length - 1], left = ve.laps > 0 ? ve.laps : 0;
+    if (end) { if (stint === 0 && !open.liveStint) { stint = -1; open.liveStint = 1; } put('lvLaps', '<h3>The session so far</h3>' + blocks(sts, function () { return 'var(--faint)'; }, end.pitted ? { name: '', col: 'var(--faint)', p: 0, none: 1 } : { name: first(name), col: m ? colorOf(m.id) : 'var(--faint)', p: left ? Math.round(end.laps / (end.laps + left) * 100) : 100 })); }
+    if (full && put('lvCar', '<h3>The car</h3>' + P.liveCar.html(c))) P.liveCar.paint($('lvCar'));
+  }
+  setInterval(liveLoad, 30000);
+
+  // ---------- manage: join asks, members (a manager or not; driver and / or engineer; one owner who can hand the team over), the join link, sharing, logo, name ----------
+  function manage() {
+    var own = isManager(), me = members.filter(function (m) { return m.me; })[0], canHand = own && me && (!tinfo.owner || tinfo.owner === me.id), asks = own ? tinfo.asks || [] : [];
+    show('asksBox', asks.length > 0); show('inviteBox', own); if (own) { $('joinMode').value = tinfo.join || 'ask'; show('linkOffBtn', !!tinfo.link); } $('shareChk').checked = !!st.sharePace;
+    put('asks', asks.map(function (a, i) {
+      return '<div class="tm-row">' + av(a.name, 'var(--faint)') + '<span class="f"><b>' + esc(a.name) + '</b><small>asked ' + esc(F.day(a.at)) + '</small></span><button type="button" class="btn ' + (i ? 'grey' : 'lime') + '" data-ask="' + a.id + '" data-ok="1">Accept</button><button type="button" class="btn grey" data-ask="' + a.id + '">Decline</button></div>';
+    }).join(''));
+    delete drawn.memRows;                                                                // a refused change: the menus show the server's answer again
+    put('memRows', members.map(function (m, i) {
+      var has = function (x) { return m.roles.indexOf(x) >= 0; }, role = (has('driver') ? 'driver' : '') + (has('driver') && has('engineer') ? ',' : '') + (has('engineer') ? 'engineer' : ''), menu = own && !m.me;
+      return '<div class="tm-row">' + av(m.name, colorAt(i)) + '<span class="f"><b>' + esc(m.name) + you(m) + '</b><small>since ' + esc(F.day(m.joined)) + (tinfo.owner === m.id ? ', owner' : '') + '</small></span>' +
+        (own || m.me ? select('role', m, [['driver', 'Driver'], ['engineer', 'Engineer'], ['driver,engineer', 'Driver and engineer'], ['', 'No role']], role) : '<span>' + esc(roleWords(m.roles.filter(function (x) { return x !== 'manager'; }))) + '</span>') +
+        (own ? select('mgr', m, [['', 'Member'], ['1', 'Manager']], m.manager ? '1' : '') : m.manager ? '<span>Manager</span>' : '') +
+        (menu ? '<details class="sp-menu"><summary class="btn grey">More</summary><div class="sp-pop">' + (canHand ? '<button type="button" data-owner="' + m.id + '">Make owner</button>' : '') + '<button type="button" class="tm-bad" data-remove="' + m.id + '">Remove from the team</button></div></details>' : own ? '<span class="tm-gap"></span>' : '') + '</div>';
+    }).join(''));
+  }
+  function select(k, m, l, on) { return '<select class="sel" data-' + k + '="' + m.id + '" aria-label="' + (k === 'role' ? 'Role' : 'Manager or member') + ' of ' + esc(m.name) + '">' + l.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === on ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; }
+  $('memRows').onclick = function (e) {
+    var o = e.target.closest('[data-owner]'), b = o || e.target.closest('[data-remove]'), tid = team.id; if (!b) return;
+    var m = members.filter(function (x) { return x.id === +b.getAttribute(o ? 'data-owner' : 'data-remove'); })[0]; if (!m) return; b.closest('details').open = false;
+    if (o) P.dialog.confirm('Make ' + m.name + ' the owner of ' + team.name + '? They become a manager too. You stay a manager until you step down.', { ok: 'Make owner' }).then(function (y) { if (y) api('owner', { team: tid, user: m.id }).then(function () { return loadTeam(); }).then(function () { info('Saved.'); }, fail); });
+    else P.dialog.confirm('Remove ' + m.name + ' from ' + team.name + '? The races they drove with the team stay.', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('remove', { team: tid, user: m.id }).then(loadTeam, fail); });
+  };
+  $('memRows').onchange = function (e) {
+    var c = e.target, mgr = c.hasAttribute('data-mgr'), u = +c.getAttribute(mgr ? 'data-mgr' : 'data-role'); if (!u) return;
+    api('member', mgr ? { team: team.id, user: u, manager: !!c.value } : { team: team.id, user: u, label: c.value })          // "" = no role
+      .then(load).then(function () { info('Saved.'); }, function (er) { loadTeam().then(function () { fail(er); }); });
+  };
+  $('asks').onclick = function (e) { var b = e.target.closest('[data-ask]'); if (b) api('answer', { team: team.id, user: +b.getAttribute('data-ask'), accept: b.hasAttribute('data-ok') }).then(load, fail); };
   // the join link (managers): a new one is shown once and stops the old one
+  $('inviteBtn').onclick = function () { setTimeout(function () { $('invBtn').focus(); }, 300); };
   $('invBtn').onclick = function () {
-    if (tinfo.link) { MyLMUHub.dialog.confirm('Make a new link? The old link stops working.', { ok: 'Make a new link' }).then(function (y) { if (y) newLink(); }); } else newLink();
+    if (tinfo.link) P.dialog.confirm('Make a new link? The old link stops working.', { ok: 'Make a new link' }).then(function (y) { if (y) newLink(); }); else newLink();
   };
   function newLink() {
     api('link', { team: team.id }).then(function (r) {
-      $('invOut').innerHTML = '<div class="codebox">' + esc(r.url) + '</div><div class="faint">For ' + esc(team.name) + '. Shown only now: copy it and send it in a chat.</div><button class="btn" id="copyCode" style="margin-top:6px">Copy</button>';
-      $('copyCode').onclick = function () { try { navigator.clipboard.writeText(r.url); this.textContent = 'Copied'; } catch (e) {} };
+      $('invOut').innerHTML = '<div class="tm-link">' + esc(r.url) + '</div><p>Shown only now: copy it and send it in a chat.</p><div class="sp-bt"><button type="button" class="btn grey" id="copyLink">Copy</button></div>';
+      $('copyLink').onclick = function () { try { navigator.clipboard.writeText(r.url); this.textContent = 'Copied'; } catch (e) {} };
       tinfo.link = true; show('linkOffBtn', true);
-    }, function (e) { info(e.message, true); });
-  };
+    }, fail);
+  }
   $('linkOffBtn').onclick = function () {
     var tid = team.id;
-    MyLMUHub.dialog.confirm('Turn the join link off? Nobody can join with it any more.', { ok: 'Turn off', danger: true }).then(function (y) { if (y) api('linkOff', { team: tid }).then(function () { $('invOut').innerHTML = ''; info('The join link is off.'); loadTeam(); }, function (e) { info(e.message, true); }); });
+    P.dialog.confirm('Turn the join link off? Nobody can join with it any more.', { ok: 'Turn off', danger: true }).then(function (y) { if (y) api('linkOff', { team: tid }).then(function () { $('invOut').innerHTML = ''; return loadTeam(); }).then(function () { info('The join link is off.'); }, fail); });
   };
-  $('joinMode').onchange = function () { api('joinMode', { team: team.id, join: this.value }).then(function () { info('Saved.'); }, function (e) { info(e.message, true); loadTeam(); }); };
-  // make a team / join one with a pasted link: a small form on the page (not the browser's pop-up)
-  var formKind = '', joinLink = '';
-  function openForm(kind) {
-    formKind = kind; joinLink = ''; show('teamBtns', false); show('teamForm', true);
-    $('teamFormLabel').textContent = kind === 'new' ? 'Name of the new team' : 'Paste the team link a manager sent you';
-    $('teamOk').textContent = kind === 'new' ? 'Make the team' : 'Look up the team';
-    $('teamInput').value = ''; $('teamInput').hidden = false; $('teamInput').focus();
-  }
-  // the make / join buttons hide behind a small "+ Team" button (open by themselves while you have no team)
-  var menuOpen = false;
-  function btnsShown() { var m = st && st.connected && st.member && st.me; return !!m && (!(st.me.teams || []).length || menuOpen); }
-  $('teamMenuBtn').onclick = function () { menuOpen = !menuOpen; show('teamBtns', btnsShown()); };
-  function closeForm() { show('teamForm', false); show('teamBtns', btnsShown()); }
-  $('newTeamBtn').onclick = function () { openForm('new'); };
-  $('joinTeamBtn').onclick = function () { openForm('join'); };
-  $('teamCancel').onclick = closeForm;
-  $('teamInput').onkeydown = function (e) { if (e.key === 'Enter') $('teamOk').click(); else if (e.key === 'Escape') closeForm(); };
-  $('teamOk').onclick = function () {
-    var v = $('teamInput').value.trim();
-    if (formKind === 'new') {
-      if (!v) return;
-      api('create', { name: v }).then(function (r) { closeForm(); team = { id: r.id }; load().then(function () { info('Team made. Send your team-mates its join link: Members.'); }); }, function (e) { info(e.message, true); });
-    } else if (!joinLink) {
-      if (!v) return;
-      api('joinLook', { link: v }).then(function (t) {
-        if (t.member || t.asked) { closeForm(); info(t.member ? 'You are in ' + t.team + ' already.' : 'You asked to join ' + t.team + ' already: a manager will accept you.'); return; }
-        joinLink = v; $('teamInput').hidden = true;                                       // step 2: say which team, one button to join or ask
-        $('teamFormLabel').textContent = t.join === 'anyone' ? 'Join ' + t.team + '? You join at once.' : 'Ask to join ' + t.team + '? A team manager accepts you.';
-        $('teamOk').textContent = t.join === 'anyone' ? 'Join the team' : 'Ask to join';
-      }, function (e) { info(e.message, true); });
-    } else {
-      api('join', { link: joinLink }).then(function (r) {
-        closeForm(); load().then(function () { info(r.result === 'joined' ? 'You are in the team.' : 'You asked to join: a manager will accept you.'); });
-      }, function (e) { info(e.message, true); });
-    }
-  };
-
-  // ---------- settings ----------
-  function renderSettings() {
-    if (!team) return;
-    show('renameTeamBtn', isOwner()); show('logoBox', isOwner()); paintLogo();
-    $('shareChk').checked = !!(st && st.sharePace);
-  }
+  $('joinMode').onchange = function () { api('joinMode', { team: team.id, join: this.value }).then(function () { info('Saved.'); }, function (e) { loadTeam().then(function () { fail(e); }); }); };
   // the account-wide switch (Settings > Online): off = the server keeps my sheet but my teams do not see it
-  $('shareChk').onchange = function () {
-    H.online('share', { pace: this.checked }).then(function (s) { st.sharePace = s.sharePace; info('Saved.'); loadTeam(); }, function (e) { info(e.message, true); });
-  };
+  $('shareChk').onchange = function () { H.online('share', { pace: this.checked }).then(function (s) { st.sharePace = s.sharePace; return loadTeam(); }).then(function () { info('Saved.'); }, function (e) { manage(); fail(e); }); };
   $('renameTeamBtn').onclick = function () {
-    if (!team) return; var tid = team.id, old = team.name;
-    MyLMUHub.dialog.prompt('New name for the team "' + old + '":', old, { title: 'Rename the team', ok: 'Rename' }).then(function (nn) {
+    var tid = team.id, old = team.name;
+    P.dialog.prompt('New name for the team "' + old + '":', old, { title: 'Rename the team', ok: 'Rename' }).then(function (nn) {
       if (nn === null || !nn.trim() || nn.trim() === old) return;
-      api('renameTeam', { team: tid, name: nn.trim() }).then(function () { info('The team is now called ' + nn.trim() + '.'); load(); }, function (er) { info(er.message, true); });
+      api('renameTeam', { team: tid, name: nn.trim() }).then(load).then(function () { info('The team is now called ' + nn.trim() + '.'); }, fail);
     });
   };
   $('leaveBtn').onclick = function () {
-    if (!team) return;
     var me = members.filter(function (m) { return m.me; })[0]; if (!me) return;
     var name = team.name, tid = team.id;
-    MyLMUHub.dialog.confirm('Leave "' + name + '"? The races you drove with the team stay in its results.' + (members.length === 1 ? ' You are its last member: the team is deleted.' : ''), { title: 'Leave the team', ok: 'Leave', danger: true }).then(function (y) {
-      if (y) api('remove', { team: tid, user: me.id }).then(function (r) { team = null; load().then(function () { info(r.teamDeleted ? name + ' is deleted.' : 'You left ' + name + '.'); }); }, function (e) { info(e.message, true); });
+    P.dialog.confirm('Leave "' + name + '"? The races you drove with the team stay in its results.' + (members.length === 1 ? ' You are its last member: the team is deleted.' : ''), { title: 'Leave the team', ok: 'Leave', danger: true }).then(function (y) {
+      if (y) api('remove', { team: tid, user: me.id }).then(function (r) { team = null; races = {}; history.replaceState(null, '', location.pathname); return load().then(function () { info(r.teamDeleted ? name + ' is deleted.' : 'You left ' + name + '.'); }); }).catch(fail);
     });
   };
+  // a picture -> 256 x 256 PNG here (canvas: only its pixels leave this PC) -> the server (which checks and rebuilds it)
+  $('logoPick').onclick = function () { $('logoFile').value = ''; $('logoFile').click(); };
+  $('logoFile').onchange = function () {
+    var f = this.files && this.files[0]; if (!f || !team) return;
+    if (f.size > 15 * 1024 * 1024) { info('That picture is too big (15 MB at most).', true); return; }
+    var url = URL.createObjectURL(f), img = new Image(), id = team.id;
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var send = function (side) {
+        var c = document.createElement('canvas'); c.width = c.height = side; var g = c.getContext('2d'), k = Math.min(side / img.width, side / img.height);
+        var w = Math.round(img.width * k), h = Math.round(img.height * k); g.drawImage(img, Math.round((side - w) / 2), Math.round((side - h) / 2), w, h);
+        var png = c.toDataURL('image/png').split(',')[1];
+        if (png.length > 230000 && side > 96) return send(Math.round(side * 0.75));                     // a busy photo: a little smaller
+        api('setLogo', { team: id, png: png }).then(load).then(function () { info('Logo saved.'); }, function (e) { info('The logo was not saved: ' + e.message, true); });
+      };
+      send(256);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); info('That file is not a picture this app can read.', true); };
+    img.src = url;
+  };
+  $('logoDel').onclick = function () { var id = team.id; P.dialog.confirm('Remove the logo of ' + team.name + '?', { ok: 'Remove', danger: true }).then(function (y) { if (y) api('removeLogo', { team: id }).then(load).then(function () { info('Logo removed.'); }, fail); }); };
 
-  // ---------- team-mates racing now (B9 live v2): the list = summaries every 30 s; an open live view asks for that driver every 2 s, which switches
-  // their app from a 30 s summary to the full numbers every 2 s (so the car, fuel and laps can take up to 30 s to appear) ----------
-  var lives = [], liveOpen = null, liveTimer = null, watchTimer = null, watched = null;
-  function liveLoad() {
-    if (!st || !st.member) return;
-    api('live').then(function (l) { lives = (l || []).filter(function (x) { return !x.me; }); liveBar(); if (liveOpen) liveView(); }, function () {});
+  // the team races found in your files
+  var STATUS = { 'sent': ['sent', 'good'], 'sent now': ['sent just now', 'good'], 'incomplete': ['not sent: no finish or laps missing in your files', 'warn'], 'unclear': ['not sent: fits more than one team', 'warn'], 'unknown': ['not sent: no team recognised', ''] };
+  function renderNew() {
+    var l = sug.races || [], sent = l.filter(function (r) { return r.sentTo.length; }).length;
+    $('syncInfo').textContent = l.length ? 'Sent to the team by themselves: ' + sent + ' of ' + l.length + '.' : 'No special events of yours in the last 60 days (10 laps or more).'; show('newFold', l.length > 0);
+    $('newTbl').innerHTML = '<thead><tr><th>When</th><th>Race</th><th class="num">Class</th><th>Team</th><th>Status</th></tr></thead><tbody>' + l.map(function (r) {
+      var c = r.candidates[0], to = r.sentTo.map(function (id) { var t = teamById(id); return t ? t.name : '?'; }), s = STATUS[r.status] || ['', ''];
+      return '<tr><td>' + esc(F.day(r.date)) + '</td><td>' + esc(trackName(r.track)) + '<span class="two">' + esc([r.car, r.teamName].filter(Boolean).join(', ')) + ', ' + r.laps + ' laps</span></td><td class="num">' + (r.classPos ? 'P' + r.classPos : '--') + '</td><td>' +
+        esc(to.length ? to.join(', ') : c ? r.candidates.map(function (x) { return x.name; }).join(' / ') : '--') + (c ? '<span class="two">' + esc(c.why.join(', ')) + '</span>' : '') + '</td><td class="' + s[1] + '">' + esc(s[0]) + '</td></tr>';
+    }).join('') + '</tbody>';
   }
-  function liveWatch() {
-    if (!liveOpen || document.hidden) return;
-    var id = liveOpen;
-    api('liveOne', { user: id }).then(function (w) { if (liveOpen === id) { watched = w; liveView(); } }, function () { if (liveOpen === id) { watched = null; $('lvAge').textContent = 'not live any more'; } });
-  }
-  function sesName(n) { return F.sessionName ? F.sessionName(n) : n >= 10 ? 'Race' : 'Session'; }
-  function liveBar() {
-    $('liveBar').innerHTML = lives.map(function (x) {
-      return '<div class="liveb" data-live="' + x.user + '"><i class="dot"></i><span><b>' + esc(x.name) + '</b> is in a ' + esc(sesName(x.session).toLowerCase()) + ' at ' + esc(trackName(x.track)) +
-        (x.sum && x.sum.classPos ? ' · P' + x.sum.classPos : '') + '</span><em>View</em></div>';
-    }).join('');
-    if (liveOpen && !lives.some(function (x) { return x.user === liveOpen; })) { $('lvAge').textContent = 'not live any more'; }
-  }
-  $('liveBar').onclick = function (e) { var b = e.target.closest('[data-live]'); if (!b) return; liveOpen = +b.getAttribute('data-live'); watched = null; lvOpenStint = {}; show('liveView', true); liveView(); liveWatch(); clearInterval(watchTimer); watchTimer = setInterval(liveWatch, 2000); };
-  $('lvClose').onclick = function () { liveOpen = null; watched = null; show('liveView', false); clearInterval(watchTimer); };
-  // the live view: a strip with the essentials; "Car" = the car from above (tyres coloured by temperature like the dashboard, wear, pressure, compound) and
-  // its damage; "Laps" = the stints of this session (review-math, like a team race) with their laps
-  var lvCar = false, lvLapsOpen = false, lvOpenStint = {};
-  $('lvCarBtn').onclick = function () { lvCar = !lvCar; liveView(); };
-  $('lvLapsBtn').onclick = function () { lvLapsOpen = !lvLapsOpen; liveView(); };
-  function bar(frac, color) { return '<div class="lv-bar"><i style="width:' + Math.max(0, Math.min(100, frac * 100)).toFixed(0) + '%;background:' + color + '"></i></div>'; }
-  function liveView() {
-    var x = watched && watched.user === liveOpen ? watched : lives.filter(function (l) { return l.user === liveOpen; })[0]; if (!x) return;
-    var sum = x.sum || {}, full = !!x.car;
-    var c = x.car || { model: sum.model, inPits: sum.inPits }, t = x.top || { lap: sum.lap, classPos: sum.classPos, overall: sum.overall, timeLeft: sum.timeLeft }, ve = c.ve || {}, fu = c.fuel || {};
-    $('lvName').textContent = c.driver || x.name;
-    $('lvSub').textContent = [trackName(x.track), sesName(x.session), c.model || x.entry, c.inPits ? 'in the pits' : ''].filter(Boolean).join(' · ');
-    $('lvPos').textContent = t.classPos ? 'P' + t.classPos : '--'; $('lvPos2').textContent = t.overall ? 'P' + t.overall + ' overall' : '';
-    $('lvAge').textContent = full ? 'updated ' + Math.max(0, Math.round((Date.now() - (x.fullAt || x.at)) / 1000)) + ' s ago' : 'starting the live view... (up to 30 s)';
-    var lastC = F.lastColor ? F.lastColor(t.lastFlag, { classBest: 'var(--purple)', ownBest: 'var(--green)', normal: 'var(--text)' }) : 'var(--text)';
-    var veC = F.veColor ? F.veColor(ve.now, { none: 'var(--faint)', low: 'var(--red)', mid: 'var(--yellow)', ok: 'var(--lime)' }) : 'var(--lime)';
-    var cell = function (k, v, n, style) { return '<div class="lv-cell"><div class="k">' + k + '</div><div class="v"' + (style ? ' style="' + style + '"' : '') + '>' + v + '</div><div class="n">' + (n || '') + '</div></div>'; };
-    $('lvStrip').innerHTML = cell('Lap', t.lap || '--', t.timeLeft >= 0 ? F.clock(t.timeLeft) + ' left' : t.lapsLeft >= 0 ? Math.ceil(t.lapsLeft) + ' laps left' : '') +
-      cell('Last lap', lap(t.last), t.lastDiff !== null && t.lastDiff !== undefined && t.last > 0 ? (t.lastDiff > 0 ? '+' : '') + t.lastDiff.toFixed(3) + ' to the lap before' : '', 'color:' + lastC) +
-      cell('Best', lap(t.best), '', 'color:var(--purple)') +
-      cell('Stint', c.stintLaps >= 0 ? c.stintLaps + (c.stintLaps === 1 ? ' lap' : ' laps') : '--', '') +
-      '<div class="lv-cell"><div class="k">Virtual energy</div><div class="v" style="color:' + veC + '">' + (ve.now >= 0 ? F.pct(ve.now, 1) : '--') + '</div>' + bar((ve.now || 0) / 100, veC) +
-        '<div class="n">' + (ve.avg > 0 ? F.pct(ve.avg, 2) + ' a lap' : '') + (ve.laps > 0 ? ' · ' + ve.laps.toFixed(1) + ' laps' : '') + '</div></div>' +
-      (fu.now > 0 ? cell('Fuel', fu.now.toFixed(1) + ' L', fu.avg > 0 ? fu.avg.toFixed(2) + ' L a lap' : '') : '');
-    $('lvCarBtn').classList.toggle('on', lvCar); $('lvLapsBtn').classList.toggle('on', lvLapsOpen);
-    show('lvCar', lvCar); if (lvCar) { $('lvCar').innerHTML = carHtml(c); P.liveCar.paint($('lvCar')); }
-    show('lvLapsBox', lvLapsOpen); if (lvLapsOpen) lapsHtml(x);
-  }
-  // the car: live-car.js (the same drawing as the website's live page)
-  function carHtml(c) { return P.liveCar.html(c); }
-  // this session's stints (a pit lap ends one) with their laps, the review's maths
-  function lapsHtml(x) {
-    var laps = (x.laps || []).map(function (l) { return [l[0], l[1] > 0 ? l[1] : null, l[2] ? 1 : 0, null, (x.car && x.car.driver) || x.name, l[3] > 0 ? l[3] : null, l[4] >= 0 ? l[4] : null, null, -1]; });
-    if (!laps.length) { $('lvLaps').innerHTML = '<tbody><tr><td class="faint">No laps yet in this session.</td></tr></tbody>'; return; }
-    var st = RM.stints({ laps: laps });
-    $('lvLaps').innerHTML = '<thead><tr><th class="num">#</th><th class="num">Laps</th><th class="num">Average</th><th class="num">Fastest</th><th class="num">VE / lap</th><th class="num">VE left</th><th></th></tr></thead><tbody>' +
-      st.map(function (s, i) {
-        return '<tr class="click" data-lst="' + i + '"><td class="num">' + s.n + '</td><td class="num">' + s.laps + '<span class="two">' + s.from + '-' + s.to + '</span></td><td class="num">' + lap(s.avg) + '<span class="two">' + s.clean + ' clean</span></td>' +
-          '<td class="num" style="color:var(--purple)">' + lap(s.best) + '</td><td class="num">' + (s.ve ? F.pct(s.ve, 2) : '--') + '</td><td class="num">' + (s.veLeft >= 0 && s.veLeft !== null ? F.pct(s.veLeft, 1) : '--') + '</td>' +
-          '<td class="faint">' + (i === st.length - 1 && !s.pitted ? 'now' : s.pitted ? 'stop' : '') + '</td></tr>' + (lvOpenStint[i] ? lapsRow(s).replace('colspan="8"', 'colspan="7"') : '');
-      }).join('') + '</tbody>';
-  }
-  $('lvLaps').onclick = function (e) { var tr = e.target.closest('tr[data-lst]'); if (!tr) return; var i = +tr.getAttribute('data-lst'); lvOpenStint[i] = !lvOpenStint[i]; liveView(); };
-  liveTimer = setInterval(liveLoad, 30000);
 
-  // my sessions (for the race pace I share)
-  if (H.inApp) H.loadPace(function () {}, function (data) { mySessions = (data.sessions || []).filter(function (s) { return !s.live; }); sharePace(); });
+  // your own race pace goes to your teams from hub.js (loadPace: one sheet for all of them); sent just now = the numbers here again
+  document.addEventListener('pw-shared', function () { if (team) loadTeam(); });
+  if (H.inApp) H.loadPace(function () {}, function (data) { mySessions = data.sessions; });
   load();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -319,6 +319,53 @@
     return out;
   }
 
+  // ---- the stint lengths next to each other, each one built as the whole plan (owner 2026-12-23). -> { list: [{ laps, perLap (% allowed), save (% per lap less
+  // than your use, null = use not known), stops, raceLaps, end }] (up to five, the current length always in it), best (null = cannot be judged), cur }
+  // best = the most laps, then the earliest finish, then the least saving. What lifting costs not known: only the lengths without lifting are judged.
+  function lengths(plan) {
+    var ve = plan.ve || {}, max = num(ve.max, 100), use = num(ve.perLap, 0), cur = stintLaps(ve), fit = use > 0 ? stintLaps({ perLap: use, max: max }) : cur, out = { list: [], best: null, cur: cur };
+    if (!isFinite(fit)) return out;
+    var ns = [], n, from = Math.max(1, fit - 1); for (n = from; n < from + 5; n++) ns.push(n);
+    if (isFinite(cur) && ns.indexOf(cur) < 0) { if (cur < from) ns.pop(); else ns.shift(); ns.push(cur); ns.sort(function (a, b) { return a - b; }); }
+    ns.forEach(function (k) {
+      var p = JSON.parse(JSON.stringify(plan)), b, per = veNeeded({ max: max }, k); if (k !== cur) setLength(p, k); b = build(p);
+      if (b.laps) out.list.push({ laps: k, perLap: per, save: use > 0 ? Math.max(0, use - per) : null, stops: b.stops, raceLaps: b.laps, end: b.end });
+    });
+    if (!(use > 0) || !out.list.length) return out;
+    var lift = function (o) { return o.save > 0.03 ? o.save : 0; };                                                        // less is no saving: such a stint just runs empty
+    var min = Math.min.apply(null, out.list.map(function (o) { return o.save; }));
+    out.best = out.list.filter(function (o) { return liftCost(plan.from) !== null || o.save <= min + 0.05; })            // 0.05 %: too little to call lifting
+      .sort(function (a, b) { return b.raceLaps - a.raceLaps || Math.round(a.end - b.end) || lift(a) - lift(b) || b.laps - a.laps; })[0];
+    return out;
+  }
+  // what the saving of the current stint length costs per lap (s): it is in the drivers' lap times
+  function liftLoss(plan) {
+    var c = liftCost(plan.from), u = num(plan.ve.perLap, 0), n = stintLaps(plan.ve);
+    return c > 0 && u > 0 && isFinite(n) ? c * Math.max(0, u - veNeeded(plan.ve, n)) : 0;
+  }
+  function ms(t) { return Math.round(t * 1000) / 1000; }
+  // another stint length: more (or less) saving makes every driver slower (or faster)
+  function setLength(plan, laps) {
+    var was = liftLoss(plan); plan.ve.mode = 'laps'; plan.ve.laps = laps; var d = liftLoss(plan) - was;
+    if (d) plan.drivers.forEach(function (x) { if (x.lap > 0) x.lap = ms(x.lap + d); });
+  }
+  // the ticked sessions (c = combine()) fill in the plan: your lap time, energy use, tyre wear, pit stop. The stint length follows the best one, unless you chose
+  // another. o = { isMe: name -> bool, fresh: another track, class or car (nothing of the old numbers is right) }
+  function learn(plan, c, o) {
+    var from = plan.from = plan.from || {}, L = lengths(plan), was = liftLoss(plan), follow = o.fresh || !isFinite(L.cur) || (L.best && L.best.laps === L.cur);
+    if (c.cost !== null) from.measured = ms(c.cost); else delete from.measured;
+    if (o.fresh) { plan.ve.perLap = 0; plan.ve.laps = 0; plan.tyres.wearPerLap = 0; }
+    if (c.rate) plan.ve.perLap = Math.round(c.rate * 100) / 100;
+    if (c.wear) plan.tyres.wearPerLap = Math.round(c.wear * 100) / 100;
+    if (c.pitLoss) plan.pit.base = Math.round(c.pitLoss);
+    if (c.rate && follow) { plan.ve.mode = 'laps'; plan.ve.laps = stintLaps({ perLap: plan.ve.perLap, max: plan.ve.max }); }
+    var now = liftLoss(plan), me = plan.drivers.filter(function (d) { return o.isMe(d.name); }); if (!me.length) me = plan.drivers.slice(0, 1);
+    plan.drivers.forEach(function (d) {
+      if (c.pace > 0 && (o.fresh || me.indexOf(d) >= 0 || !(d.lap > 0))) d.lap = ms(c.pace + now); else if (d.lap > 0) d.lap = ms(d.lap + now - was);
+    });
+    if (follow) { L = lengths(plan); if (L.best && L.best.laps !== L.cur) setLength(plan, L.best.laps); }
+  }
+
   // a race length as typed -> s: "8" / "8h" = 8 h, "8:00" / "8h00" / "8.30" (h.mm) = 8 h (30 min), "800" / "1230" (no separator, 3-4 digits) = h mm; else 0
   function parseDur(t) {
     var m = /^\s*(\d+)\s*(?:[:h.]\s*(\d{1,2}))?\s*h?\s*$/i.exec(t || '');
@@ -513,6 +560,6 @@
     return { laps: n, left: left, pitLap: finish ? null : done + left, target: left > 0 ? ve / left : null, ve: ve, veNow: cur.ve, finish: finish };
   }
 
-  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, stintOptions: stintOptions, combine: combine, firstPick: firstPick, liftCost: liftCost, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
+  P.strategyMath = { build: build, damageCheck: damageCheck, tyreDeg: tyreDeg, wheelAges: wheelAges, stintLaps: stintLaps, veNeeded: veNeeded, pastStints: pastStints, fromSessions: fromSessions, fromRace: fromRace, stintOptions: stintOptions, lengths: lengths, setLength: setLength, learn: learn, combine: combine, firstPick: firstPick, liftCost: liftCost, parseDur: parseDur, clockAt: clockAt, fromLive: fromLive, livePace: livePace, liveTarget: liveTarget, stintStats: stintStats, veCheck: veCheck, sameDriver: sameDriver, paceOf: paceOf, BEFORE: BEFORE };
   if (typeof module !== 'undefined') module.exports = P.strategyMath;
 })(typeof window !== 'undefined' ? window : globalThis);

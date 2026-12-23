@@ -71,7 +71,13 @@
     if (id && !recReady && H.inApp) { token++; $('detail').innerHTML = '<p>Loading the lap...</p>'; return; }
     detail();
   }
-  root.addEventListener('hashchange', function () { route(!(lapOpen && /[#&](lap|live|example)=/.test(location.hash))); });   // another lap or turn: the page stays where you scrolled
+  // another lap or turn: the page stays where you scrolled. A lap opens over the whole width: it grows from the lap you clicked, and back the list from the same place
+  var spot = null, clicked = null;
+  document.addEventListener('click', function (e) { var a = e.target.closest('a[href^="#"]'); clicked = a && H.middle(a); });
+  root.addEventListener('hashchange', function () {
+    var was = lapOpen; route(!(lapOpen && /[#&](lap|live|example)=/.test(location.hash))); if (was === lapOpen) { clicked = null; return; }
+    if (lapOpen) spot = clicked; clicked = null; H.grow($('detail'), spot);
+  });
 
   // ---------- the example lap ----------
   function isExample() { return /[#&]example=1/.test(location.hash); }

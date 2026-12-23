@@ -299,7 +299,7 @@
     if (old === h) return;
     teamApi('status').then(function (st) {
       if (!(st && st.connected && st.reachable)) return;                                // online: the sheet goes up even with no team (the portal's Me page shows it); share = what your teams see
-      return teamApi('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} });
+      return teamApi('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} document.dispatchEvent(new CustomEvent('pw-shared')); });
     }).catch(function () {});
   }
   // not while a guest drives (the pages then show his files)
@@ -349,5 +349,26 @@
     svg.onmouseleave = hideTip;
     svg.onclick = function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (k !== null && o.click) o.click(o.marks[k]); };
   }
-  P.hub = { online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
+  // the raised pill of a .seg slides to the chosen tab (docs/DESIGN.md section 4): one layer cut to size (clip-path); not measured while it is folded away
+  function glide(el) {
+    var b = el.querySelector('.on'), w = el.offsetWidth; el.classList.toggle('glide', !!b && w > 0); if (!b || !w) return;
+    el.style.setProperty('--l', b.offsetLeft + 'px'); el.style.setProperty('--r', (w - b.offsetLeft - b.offsetWidth) + 'px');
+  }
+  // a page change inside one page (docs/DESIGN.md section 4): the new part grows from what you clicked, one fade + scale (hub.css .grow-in). at = middle(what you clicked), taken
+  // before the page changes. The class goes away after it, so nothing stays on its own layer
+  function middle(e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+  function grow(el, at) {
+    if (!at || root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var r = el.getBoundingClientRect(); el.style.transformOrigin = (at[0] - r.left) + 'px ' + (at[1] - r.top) + 'px'; el.classList.add('grow-in');
+  }
+  document.addEventListener('animationend', function (e) { if (e.animationName === 'grow-in') e.target.classList.remove('grow-in'); });
+  // hold to delete (docs/DESIGN.md section 4): 0.8 s with the mouse; a short click says so; with the keyboard the normal question (a text, or a function that gives it)
+  function hold(b, ask, ok, done) {
+    var t = null, word = b.firstElementChild, old = word.textContent;
+    function letGo() { clearTimeout(t); t = null; b.classList.remove('holding'); }
+    b.onpointerdown = function (e) { if (e.button) return; b.classList.add('holding'); t = setTimeout(function () { letGo(); done(); }, 800); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = function () { if (t) { letGo(); word.textContent = 'Hold to ' + ok.toLowerCase(); setTimeout(function () { word.textContent = old; }, 2000); } };
+    b.onclick = function (e) { if (!e.detail) P.dialog.confirm(typeof ask === 'function' ? ask() : ask, { ok: ok, danger: true }).then(function (y) { if (y) done(); }); };
+  }
+  P.hub = { shareMine: shareMine, grow: grow, middle: middle, glide: glide, hold: hold, online: onlineApi, onlineState: onlineState, onlinePop: onlinePop, loaded: loaded, helpWire: helpWire, esc: esc, json: json, saved: saved, ok: ok, header: header, setWho: setWho, guestPanel: guestPanel, themes: HUB_THEMES, theme: hubTheme, setTheme: setTheme, live: live, openRaceControl: openRaceControl, inApp: inApp, loadPace: loadPace, watchPace: watchPace, chart: chart };
 })(typeof window !== 'undefined' ? window : globalThis);

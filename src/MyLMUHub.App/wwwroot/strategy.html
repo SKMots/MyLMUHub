@@ -10,7 +10,7 @@
 <body>
 <div class="wrap">
   <header id="hdr"></header>
-  <main class="sp">
+  <main class="sp sp-plan">
     <div class="sp-top">
       <nav class="seg" aria-label="Strategy"><a class="segl on" aria-current="page" href="strategy.html">Make the plan</a><a class="segl" href="live.html">During the race</a></nav>
       <div class="sp-right">
@@ -32,82 +32,80 @@
       <div class="sp-bt"><select class="sel" id="pastSel" aria-label="Past race" hidden></select><button class="btn grey" id="pastBtn">Copy</button><button class="btn grey" id="pastClose">Close</button></div>
     </section>
 
-    <section class="sp-box" id="fromCard" hidden>
-      <div class="sp-head"><div><h2>Start from sessions you drove</h2>
-        <p>Tick the sessions that show how you drive there and say how you drove them. Then choose a stint length: it fills the plan.</p></div>
-        <label class="chk-ok" style="margin:0"><input type="checkbox" id="allTracks"> Other tracks and cars too</label><button class="btn grey" id="fromClose">Close</button></div>
-      <div id="fromBody" style="margin-top:14px"></div>
-    </section>
-
-    <div class="sp-two">
-      <div class="sp-col">
-        <h2 class="sp-ct">What you decide</h2>
-
-        <section class="sp-box sp-q"><i>1</i><div><h2>Which race?</h2>
-          <div class="sp-frm">
-            <label class="field">Track<select class="sel" data-k="track" id="trackSel"></select></label>
-            <label class="field">Class<select class="sel" data-k="cls" id="clsSel"></select></label>
-            <label class="field"><span>Length <span id="lenHint"></span></span><input class="input" id="lenInput" placeholder="6:00"></label>
-            <label class="field">Start (your clock)<input class="input" type="datetime-local" data-k="start"></label>
-          </div>
-          <details class="sp-fold"><summary>Name, car, race in laps</summary><div class="sp-frm">
-            <label class="field">Name of the plan<input class="input" data-k="name"></label>
-            <label class="field">Car<input class="input" data-k="car" list="carList" placeholder="optional"><datalist id="carList"></datalist></label>
-            <div class="field">Race length in<span class="seg" id="segLen"><button data-v="time">Hours</button><button data-v="laps">Laps</button></span></div>
+    <div class="work">
+      <aside class="side">
+        <div class="side-top" id="askTrack" hidden><h2>Where is the race?</h2><input class="input" id="trackFind" placeholder="Find a track" aria-label="Find a track"><div class="side-list" id="trackList"></div></div>
+        <div class="side-list" id="decs">
+          <h2>What you decide</h2>
+          <details class="dq" name="dq" data-q="race"><summary><span><small>Race</small><b id="sum-race"></b></span></summary><div class="bd">
+            <div class="sp-frm">
+              <label class="field wide">Track<select class="sel" data-k="track" id="trackSel"></select></label>
+              <label class="field"><span>Length <span id="lenHint"></span></span><input class="input" id="lenInput" placeholder="6:00"></label>
+              <div class="field">Length in<span class="seg" id="segLen"><button data-v="time">Hours</button><button data-v="laps">Laps</button></span></div>
+              <label class="field">Class<select class="sel" data-k="cls" id="clsSel"></select></label>
+              <label class="field">Car<input class="input" data-k="car" id="carIn" list="carList" placeholder="optional"><datalist id="carList"></datalist></label>
+              <label class="field wide">Start (your clock)<input class="input" type="datetime-local" data-k="start"></label>
+              <label class="field wide">Name of the plan<input class="input" data-k="name"></label>
+            </div>
           </div></details>
-        </div></section>
-
-        <section class="sp-box sp-q"><i>2</i><div><h2>How long is a stint?</h2><p id="stintSay"></p>
-          <div class="sp-chs" id="lenCards"></div>
-          <div class="sp-bt"><button class="btn grey go" id="fromOpen">Work it out from my sessions</button></div>
-          <details class="sp-fold" id="numFold"><summary>Energy and pit stop numbers</summary><div class="sp-frm">
-            <div class="field">Stint length from<span class="seg" id="segVe"><button data-v="laps">Laps I aim for</button><button data-v="perLap">VE a lap</button></span></div>
-            <label class="field" id="fVeLaps"><span data-h="stint">Laps a stint</span><input class="input" data-k="ve.laps" data-num></label>
-            <label class="field" id="fVePer"><span data-h="ve">VE a lap (%)</span><input class="input" data-k="ve.perLap" data-num></label>
-            <label class="field">VE at the start of a stint (%)<input class="input" data-k="ve.max" data-num></label>
-            <label class="field"><span data-h="push">Last stint push: % more VE a lap</span><input class="input" data-k="ve.push" data-num placeholder="15"></label>
-            <label class="field"><span data-h="pitloss">Pit stop time lost (s)</span><input class="input" data-k="pit.base" data-num></label>
-            <label class="field">+ tyre change (s)<input class="input" data-k="pit.tyres" data-num></label>
-            <label class="field">+ driver swap (s)<input class="input" data-k="pit.swap" data-num></label>
-          </div>
-          <div class="sp-bt" id="fillNote"><button class="btn grey" id="fillBtn">Fill from all my results here</button><span class="faint" id="fillInfo"></span></div></details>
-        </div></section>
-
-        <section class="sp-box sp-q"><i>3</i><div><h2>Who drives?</h2>
-          <div class="sp-chs" id="drvCards"></div>
-          <div class="sp-bt"><button class="btn grey" id="addDrv">Add a driver</button></div>
-          <details class="sp-fold" id="drvFold"><summary>Names, lap times and limits</summary>
-            <p>In driving order. Write names as in the game, so the race finds each driver.</p>
-            <div class="sp-scroll"><table class="tbl" id="drvTbl"></table></div>
+          <details class="dq" name="dq" data-q="races"><summary><span><small>Learn from your races</small><b id="sum-races"></b></span></summary><div class="bd">
+            <div id="raceBody"></div>
+          </div></details>
+          <details class="dq" name="dq" data-q="energy"><summary><span><small>Energy and pit stop</small><b id="sum-energy"></b></span></summary><div class="bd">
+            <div class="sp-frm">
+              <div class="field wide">Stint length from<span class="seg" id="segVe"><button data-v="laps">Laps I aim for</button><button data-v="perLap">Energy a lap</button></span></div>
+              <label class="field" id="fVeLaps"><span data-h="stint">Laps a stint</span><input class="input" data-k="ve.laps" data-num></label>
+              <label class="field" id="fVePer"><span data-h="ve">Energy (VE) a lap, %</span><input class="input" data-k="ve.perLap" data-num></label>
+              <label class="field">Energy at the start, %<input class="input" data-k="ve.max" data-num></label>
+              <label class="field"><span data-h="push">Last stint push, % more</span><input class="input" data-k="ve.push" data-num placeholder="15"></label>
+              <label class="field" id="fCost">Lifting 1% costs, s a lap<input class="input" id="costIn" placeholder="not known"></label>
+              <label class="field"><span data-h="pitloss">Pit stop time lost, s</span><input class="input" data-k="pit.base" data-num></label>
+              <label class="field">+ tyre change, s<input class="input" data-k="pit.tyres" data-num></label>
+              <label class="field">+ driver swap, s<input class="input" data-k="pit.swap" data-num></label>
+            </div>
+            <p id="costSay"></p>
+            <div class="sp-bt" id="fillNote"><button class="btn grey" id="fillBtn">Fill from all my results here</button><span class="faint" id="fillInfo"></span></div>
+          </div></details>
+          <details class="dq" name="dq" data-q="drivers"><summary><span><small>Drivers</small><b id="sum-drivers"></b></span></summary><div class="bd">
+            <div class="sp-chs" id="drvCards"></div>
             <datalist id="teamNames"></datalist>
-            <div class="sp-bt"><label class="field inline" id="teamField" hidden>Team<select class="sel" id="teamSel"></select></label>
-              <button class="btn grey" id="addTeamDrv" hidden>Add the team's drivers</button><button class="btn grey" id="fillTeamPace" hidden>Lap times from team race pace</button>
-              <span class="faint" id="teamInfo"></span></div>
-          </details>
-        </div></section>
-
-        <section class="sp-box sp-q"><i>4</i><div><h2>When do you take new tyres?</h2>
-          <div class="sp-bt"><span class="seg" id="segTyre"></span><span class="faint" id="tyreSay"></span></div>
-          <details class="sp-fold"><summary>Compound, wear and sets</summary><div class="sp-frm">
-            <label class="field">Compound<select class="sel" data-k="tyres.compound"><option>Soft</option><option>Medium</option><option>Hard</option><option>Wet</option></select></label>
-            <label class="field">Wear a lap (%)<input class="input" data-k="tyres.wearPerLap" data-num></label>
-            <label class="field" id="fMin">Change below (% left)<input class="input" data-k="tyres.minLeft" data-num></label>
-            <label class="field">Sets available (0 = no limit)<input class="input" data-k="tyres.sets" data-num></label>
+            <div class="sp-bt"><button class="btn grey" id="addDrv">Add a driver</button><button class="btn grey" id="addTeamDrv" hidden>Add the team's drivers</button><button class="btn grey" id="fillTeamPace" hidden>Lap times from team race pace</button>
+              <label class="field inline" id="teamField" hidden>Team<select class="sel" id="teamSel"></select></label><span class="faint" id="teamInfo"></span></div>
           </div></details>
-        </div></section>
-
-        <section class="sp-box sp-q"><i>5</i><div><h2>How do you drive the last stint?</h2>
-          <div class="sp-chs two" id="lastCards"></div>
-        </div></section>
-      </div>
+          <details class="dq" name="dq" data-q="tyres"><summary><span><small>New tyres</small><b id="sum-tyres"></b></span></summary><div class="bd">
+            <span class="seg" id="segTyre"></span>
+            <p id="tyreSay"></p>
+            <div class="sp-frm">
+              <label class="field">Compound<select class="sel" data-k="tyres.compound"><option>Soft</option><option>Medium</option><option>Hard</option><option>Wet</option></select></label>
+              <label class="field">Wear a lap, %<input class="input" data-k="tyres.wearPerLap" data-num></label>
+              <label class="field" id="fMin">Change below, % left<input class="input" data-k="tyres.minLeft" data-num></label>
+              <label class="field">Sets (0 = no limit)<input class="input" data-k="tyres.sets" data-num></label>
+            </div>
+          </div></details>
+          <details class="dq" name="dq" data-q="last"><summary><span><small>Last stint</small><b id="sum-last"></b></span></summary><div class="bd">
+            <div class="sp-chs" id="lastCards"></div>
+          </div></details>
+        </div>
+      </aside>
 
       <div class="sp-col">
-        <h2 class="sp-ct">What comes out</h2>
-        <section class="sp-box sp-out">
+        <section class="sp-box" id="newBox" hidden>
+          <div class="lead">Pick the track in the list</div>
+          <p>The app then ticks your newest sessions there and fills in the plan. You only check it.</p>
+          <div class="field">How long is the race?<div class="sp-bt"><span class="sp-bt" id="newLens"></span><input class="input short" id="newOther" placeholder="other" aria-label="Another race length, hours:minutes"></div></div>
+          <div class="sp-bt"><button class="btn grey" id="byHand">Type everything yourself</button></div>
+        </section>
+        <section class="sp-box" id="outBox">
           <div class="sp-hero"><div class="big" id="outBig"></div><button class="btn lime" id="followBtn">Follow in the race</button></div>
           <div class="sp-facts" id="outFacts"></div>
           <div id="warn"></div>
-          <div class="sp-list" id="stints"></div>
+          <div class="sp-line" id="stints"></div>
+          <div id="stintEdit"></div>
+        </section>
+        <section class="sp-box" id="lenBox" hidden>
+          <h2>How long is a stint?</h2>
+          <p id="lenSay"></p>
+          <div class="sp-chs five" id="lenCards"></div>
         </section>
       </div>
     </div>

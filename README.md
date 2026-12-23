@@ -63,7 +63,7 @@ Your results are read from the game's own result files, so every session you eve
 ![Tracks](docs/images/tracks.png)
 
 ## Strategy
-- **Make the plan:** five questions (which race, how long a stint, who drives, when new tyres, how the last stint) and the stints that come out next to them. Every stint runs empty; the last one gets 1 extra lap to save or 2 to push. Tick sessions you drove and it works out your pace, energy use and what lifting costs, then suggests the best stint length.
+- **Make the plan:** pick the track and the race length, and the app fills in the plan from your newest sessions there: your pace, energy use, tyre wear and pit stop. The questions (race, sessions to learn from, energy, drivers, tyres, last stint) are on the left, the stints big next to them. Click a stint to change its driver, laps or tyres, and compare five stint lengths with the best one marked.
 - **During the race:** follows the race you're in with the plan you pick: when to pit, whether to push or lift, the rest of the race planned again from now with real lap times. With damage it shows the top speed and time you lose, the extra pit time, and whether a repair pays off.
 
 ![Strategy: make the plan](docs/images/strategy.png)
@@ -73,7 +73,7 @@ Your results are read from the game's own result files, so every session you eve
 ## Team and online
 Everything online is **optional and off until you log in** (in the welcome window, or later with **Offline** at the top right). Log out and nothing is sent. What is and isn't sent is listed on [mylmuhub.com/sends](https://mylmuhub.com/sends/).
 
-- **Teams:** make one on the website or in the app, share the invite link. Members get roles (owner, engineer, driver). You see the team's races with a full review (stints, stops, tyres, what-if), everyone's race pace per track, and member profiles. The app finds your team races in your result files by itself.
+- **Teams:** make one on the website or in the app, share the invite link. Members get roles (owner, engineer, driver). The Team page opens on your last race together, or on the team-mate who is driving now. Click a race for its stints, laps, stops and what-if, a driver for their pace against yours, or a track for who is the fastest there. The app finds your team races in your result files by itself.
 - **Live:** when a team-mate is racing, see their position, laps, stint, virtual energy, fuel and car damage. Nothing is stored.
 - **Leaderboard and sharing:** your fastest valid dry lap per track, car and game version can go online (you choose). Tracks shows your place, **Compare** puts your lap next to another driver's, and you can share a lap or a session as a link.
 - **Website** (app.mylmuhub.com): the same on your phone: your stats, your teams, who is driving now, your devices, export or delete all your data.

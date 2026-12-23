@@ -6,238 +6,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="css/hub.css">
 <script>try { var t = localStorage.getItem('pw-hub-theme'); if (t) document.documentElement.setAttribute('data-hub-theme', t); } catch (e) {}</script>
-<style>
-  .rcards { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
-  .rcard { background:var(--tile); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .rcard .t { font-weight:700; font-size:15px; } .rcard .d { color:var(--faint); font-size:12px; margin:2px 0 6px 0; }
-  .rcard .pos { float:right; font-family:var(--mono); font-size:22px; font-weight:700; color:var(--lime); }
-  .rcard .drv { font-size:12.5px; margin-top:3px; } .rcard .drv span { color:var(--faint); }
-  .codebox { font-family:var(--mono); font-size:26px; letter-spacing:.08em; color:var(--lime); }
-  .roles label { margin-right:10px; white-space:nowrap; font-size:13px; }
-  /* your teams: a card each, the team you look at stands out (owner 2026-11-16: make it obvious which team you are in, with its logo) */
-  .tchips { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
-  .tchip { display:flex; align-items:center; gap:12px; min-width:220px; border:1px solid var(--line); background:var(--tile); border-radius:14px; padding:10px 16px 10px 10px; cursor:pointer; color:var(--text); font:inherit; text-align:left; }
-  .tchip:hover { border-color:var(--muted); }
-  .tchip.on { border-color:var(--lime); background:var(--lime-dim); box-shadow:inset 0 0 0 1px var(--lime); }
-  .tchip b { display:block; font-size:16px; } .tchip small { display:block; color:var(--faint); font-size:12px; margin-top:2px; } .tchip.on small { color:var(--muted); }
-  /* the top row: no card around it, just the team buttons (as before) and a small + Team button */
-  .tbar { padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
-  .tbar > div { gap:10px !important; } .tbar .tchips { gap:10px; }
-  /* the selected team's button: the same height as the + Team button (one line: logo, name, role) */
-  .tbar .tchip { min-width:0; gap:8px; padding:4px 14px 4px 5px; border-radius:10px; align-items:center; }
-  .tbar .tchip .tlogo { width:28px; height:28px; border-radius:7px; font-size:14px; }
-  .tbar .tchip > span:last-child { display:flex; align-items:baseline; gap:8px; } .tbar .tchip b, .tbar .tchip small { display:inline; margin:0; } .tbar .tchip b { font-size:14px; } .tbar .tchip small { font-size:12px; }
-  .tbar .livebar:empty, .tbar #info:empty { display:none; }   /* empty = no gap under the row */
-  .chk { white-space:nowrap; margin-right:8px; font-size:13px; }
-  .tbar #teamBtns:not([hidden]) { display:flex; gap:10px; }
-  .tlogo { flex:none; width:44px; height:44px; border-radius:10px; display:grid; place-items:center; background:var(--tile2); color:var(--lime); font-weight:800; font-size:18px; overflow:hidden; }
-  .tlogo img { width:100%; height:100%; object-fit:contain; }
-  .tlogo.big { width:72px; height:72px; border-radius:16px; font-size:30px; }
-  .thead { display:flex; align-items:center; gap:16px; } .thead h2 { font-size:22px !important; letter-spacing:0 !important; text-transform:none !important; } .thead h2::before { display:none !important; }
-  .tgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:14px; margin-top:14px; } .tgrid .card { margin-top:0 !important; }
-  .plist { display:flex; flex-direction:column; } .prow { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 4px; border-bottom:1px solid var(--line); color:var(--text); text-decoration:none; border-radius:6px; }
-  .prow:last-child { border-bottom:0; } .prow:hover { background:var(--tile); } .prow small { display:block; color:var(--faint); font-size:12px; margin-top:2px; } .prow .num { text-align:right; font-family:var(--mono); }
-  .prow .num small.green { color:var(--green); } .you { color:var(--lime); font-size:11.5px; font-weight:700; margin-left:4px; font-style:normal; }
-  .news { display:flex; flex-direction:column; } .news > div { display:flex; gap:12px; align-items:flex-start; padding:9px 4px; border-bottom:1px solid var(--line); border-radius:6px; }
-  .news > div:last-child { border-bottom:0; } .news > div[data-race]:hover, .news > div[data-prof]:hover { background:var(--tile); }
-  .news i { flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:9px; background:var(--tile); color:var(--lime); font-style:normal; font-weight:800; font-size:13px; }
-  .news > div > span { display:flex; flex-direction:column; gap:2px; min-width:0; } .news small { color:var(--faint); font-size:12px; }
-  .pcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px; margin-top:6px; }
-  .pcard { display:flex; flex-direction:column; gap:8px; text-align:left; background:var(--tile); border:1px solid var(--line); border-radius:14px; padding:14px; color:var(--text); font:inherit; }
-  .pcard .ph { display:flex; align-items:center; gap:12px; } .pcard .av { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:var(--lime-dim); color:var(--lime); font-weight:800; font-size:17px; }
-  .pcard b { font-size:15.5px; } .pcard small { display:block; color:var(--muted); font-size:12.5px; } .pcard .pl { color:var(--muted); font-size:13px; } .pcard .go { color:var(--lime); font-weight:700; font-size:13px; }
-  .prof-head { display:flex; align-items:center; gap:16px; margin:10px 0 14px; } .prof-head .av { display:grid; place-items:center; width:64px; height:64px; border-radius:50%; background:var(--lime-dim); color:var(--lime); font-weight:800; font-size:26px; }
-  .prof-head h3 { margin:0; font-size:24px; }
-  .logo-edit { display:flex; align-items:center; gap:14px; margin-top:14px; flex-wrap:wrap; }
-  .why { color:var(--faint); font-size:12px; }
-  .tag { display:inline-block; border:1px solid var(--lime); color:var(--lime); border-radius:999px; padding:1px 8px; font-size:12px; font-weight:700; margin-right:4px; }
-  .sm { padding:3px 10px; font-size:12px; }
-  .switch { display:flex; gap:10px; align-items:flex-start; margin:10px 0; } .switch input { margin-top:3px; }
-  .switch b { display:block; } .switch span { color:var(--faint); font-size:12.5px; }
-  .tbl tr.click td { cursor:pointer; }
-  .livebar { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-  .liveb { display:flex; align-items:center; gap:10px; border:1px solid var(--lime); background:var(--lime-dim); border-radius:10px; padding:8px 12px; cursor:pointer; font-size:13.5px; }
-  .liveb .dot { width:8px; height:8px; border-radius:50%; background:var(--red); }
-  .liveb b { color:var(--text); } .liveb span { color:var(--muted); } .liveb em { font-style:normal; color:var(--lime); font-weight:700; margin-left:6px; }
-  /* the live view (owner 2026-11-16: "like the dashboard": little by default, more on demand) */
-  .lv-top { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
-  .lv-live { display:inline-flex; align-items:center; gap:6px; background:#3A0E10; color:#FF6A6F; border-radius:6px; padding:3px 8px; font-weight:800; font-size:11px; letter-spacing:.12em; }
-  .lv-live i { width:7px; height:7px; border-radius:50%; background:#FF5A5F; }
-  .lv-who b { display:block; font-size:20px; } .lv-who span { color:var(--muted); font-size:12.5px; }
-  .lv-pos { margin-left:auto; text-align:right; font-family:var(--mono); } .lv-pos b { font-size:34px; color:var(--lime); line-height:1; } .lv-pos span { display:block; color:var(--faint); font-size:12px; }
-  .lv-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-top:12px; }
-  .lv-cell { background:var(--tile); border-radius:10px; padding:9px 12px; } .lv-cell .k { color:var(--muted); font-size:11.5px; } .lv-cell .v { font-family:var(--mono); font-size:20px; font-weight:700; margin-top:2px; }
-  .lv-cell .n { color:var(--faint); font-size:11.5px; margin-top:2px; } .lv-bar { height:5px; background:var(--tile2); border-radius:3px; margin-top:6px; overflow:hidden; } .lv-bar i { display:block; height:100%; }
-  .lv-more { display:flex; gap:8px; margin-top:12px; } .lv-more .btn { padding:6px 14px; font-size:13px; } .lv-more .btn.on { border-color:var(--lime); color:var(--lime); }
-.lc { display:flex; flex-wrap:wrap; gap:14px 28px; align-items:flex-start; justify-content:center; margin-top:12px; }
-  .lc-car { flex:none; width:min(340px, 100%); } .lc-svg { width:100%; height:auto; display:block; }
-  .lc-svg .lc-t1 { fill:var(--text); font:700 13px var(--mono); } .lc-svg .lc-t2 { fill:var(--muted); font:11px var(--mono); }
-  .lc-svg .lc-bad { fill:var(--red); } .lc-svg .lc-warn { fill:var(--cat3); }
-  .lc-key { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; font-size:11px; color:var(--faint); margin-top:6px; }
-  .lc-key i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
-  .lc-key .k-ok { background:#1E262B; border:1px solid #3A4348; } .lc-key .k-light { background:#FFD21F; } .lc-key .k-heavy { background:#FF5A5F; } .lc-key .k-off { background:#B47CFF; }
-  .lc-info { flex:1; min-width:250px; max-width:460px; }
-  .lc-cmp { display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:13px; }
-  .lc-cmpb { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; border:4px solid #888; font:800 12px var(--sans); color:var(--text); background:var(--tile); box-sizing:border-box; }
-  .lc-cmpb.soft { border-color:#FF5A5F; } .lc-cmpb.med { border-color:#FFD21F; } .lc-cmpb.hard { border-color:var(--text); } .lc-cmpb.wet { border-color:#3B9CFF; }
-  .lc-row { display:flex; align-items:center; gap:10px; margin:7px 0; font-size:13px; } .lc-row b { width:86px; color:var(--muted); font-weight:600; flex:none; }
-  .lc-bar { flex:1; height:8px; background:var(--tile2); border-radius:4px; overflow:hidden; } .lc-bar i { display:block; height:100%; border-radius:4px; }
-  .lc-row span { width:44px; text-align:right; font-family:var(--mono); }
-  .lc-list { margin-top:12px; display:flex; flex-direction:column; gap:5px; }
-  .lc-p { display:flex; align-items:center; gap:8px; font-size:13px; background:var(--tile); border-radius:8px; padding:6px 10px; }
-  .lc-p i { width:8px; height:8px; border-radius:50%; flex:none; }
-  .lc-l0 i { background:#3DDC84; } .lc-l1 i { background:#FFD21F; } .lc-l2 i { background:#FF9F43; } .lc-l3 i { background:#FF5A5F; } .lc-l3 { color:var(--red); }
-  .lc-set { margin-top:10px; color:var(--muted); font-size:12.5px; font-family:var(--mono); }
-  #lvLaps tr.laps td { background:var(--tile); padding:6px 10px; }
-</style>
 </head>
 <body>
 <div class="wrap">
   <header id="hdr"></header>
 
-  <section class="card tbar" style="margin-top:14px">
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-      <div class="tchips" id="chips" hidden style="margin-top:0"></div>
-      <button class="btn" id="teamMenuBtn" hidden title="Make a team, or join one with a link">+ Team</button>
-      <span id="teamBtns" hidden><button class="btn" id="newTeamBtn">Make a team</button> <button class="btn" id="joinTeamBtn">Join with a link</button></span>
+  <main class="sp tm">
+    <div class="sp-top" id="topRow" hidden>
+      <details class="sp-menu tm-team" id="teamMenu"><summary class="btn grey"><span class="tlogo" id="teamLogo"></span><span id="teamName">Team</span></summary>
+        <div class="sp-pop"><div id="teamList"></div><button type="button" id="newTeamBtn">Make a team</button><button type="button" id="joinTeamBtn">Join a team with a link</button></div></details>
+      <div class="sp-right"><a class="btn grey" id="inviteBtn" href="#manage" hidden>Invite a driver</a><a class="btn grey go" id="manageBtn" href="#manage"></a><a class="btn grey" id="manageBack" href="#" hidden>Back to the team</a></div>
     </div>
-    <div id="teamForm" hidden style="margin-top:10px"><label class="field" id="teamFormLabel" style="display:block">-</label>
-      <input class="input" id="teamInput" style="min-width:320px" maxlength="300"> <button class="btn lime" id="teamOk">OK</button> <button class="btn" id="teamCancel">Cancel</button></div>
-    <div class="livebar" id="liveBar"></div>
-    <div class="faint" id="info" style="margin-top:8px"></div>
-  </section>
-
-  <section class="card" style="margin-top:14px" id="noTeamCard" hidden>
-    <div id="noTeamText" class="sub" style="margin:0"></div>
-  </section>
-
-  <!-- a team-mate racing now: their app's own numbers, little by default, more on demand -->
-  <section class="card" style="margin-top:14px" id="liveView" hidden>
-    <div class="lv-top">
-      <span class="lv-live"><i></i>LIVE</span>
-      <div class="lv-who"><b id="lvName">-</b><span id="lvSub"></span></div>
-      <div class="lv-pos"><b id="lvPos">--</b><span id="lvPos2"></span></div>
-    </div>
-    <div class="lv-strip" id="lvStrip"></div>
-    <div class="lv-more"><button class="btn" id="lvCarBtn">Car</button><button class="btn" id="lvLapsBtn">Laps</button><span style="flex:1"></span><span class="faint" id="lvAge" style="align-self:center"></span><button class="btn" id="lvClose">Close</button></div>
-    <div id="lvCar" hidden></div>
-    <div id="lvLapsBox" hidden style="margin-top:12px"><div class="sub">Stints of this session from their app: click a stint for its laps.</div><div class="scroll"><table class="tbl" id="lvLaps"></table></div></div>
-  </section>
-
-  <!-- one team -->
-  <div id="teamArea" hidden>
-    <section class="card" style="margin-top:14px">
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-        <div class="thead"><span class="tlogo big" id="teamLogo"></span><div><h2 id="teamName">Team</h2><div class="faint" id="teamInfo" style="margin-top:4px"></div></div></div>
-        <span class="seg" id="tabs"><a class="segl on" data-tab="overview">Overview</a><a class="segl" data-tab="pace">Race pace</a><a class="segl" data-tab="members">Members</a><a class="segl" data-tab="settings">Settings</a></span>
-      </div>
+    <section class="sp-box" id="teamForm" hidden>
+      <label class="field" id="teamFormLabel" for="teamInput">-</label>
+      <div class="sp-bt"><input class="input" id="teamInput" maxlength="300"><button type="button" class="btn lime" id="teamOk">OK</button><button type="button" class="btn grey" id="teamCancel">Cancel</button></div>
     </section>
+    <p id="info" role="status" hidden></p>
 
-    <div data-pane="overview">
-      <section class="card" style="margin-top:14px"><div class="tiles" id="sumTiles" style="margin-top:0" data-load></div></section>
-      <div class="tgrid">
-        <section class="card"><h2 id="tpTitle">Team pace</h2><div class="sub" id="tpSub">The team's race pace on the track of the last team race. Click a driver for their profile.</div><div id="tpBox" data-load style="--ph:160px"></div></section>
-        <section class="card"><h2>Team news</h2><div class="sub">Who joined and which team races came in, newest first.</div><div id="newsBox" data-load style="--ph:160px"></div></section>
+    <!-- offline, or in no team yet -->
+    <div id="noTeam" hidden></div>
+
+    <!-- the front page: who drives now, else the last team race -->
+    <div id="front"><div id="hero" data-load style="--ph:330px"></div><div id="boxes" data-load style="--ph:220px"></div><div id="cards" data-load style="--ph:200px"></div></div>
+
+    <!-- after a click: the list left, the chosen race / driver / track / team-mate driving now right (#race= #driver= #track= #live=) -->
+    <div class="work" id="opened" hidden>
+      <aside class="side">
+        <div class="side-top"><a class="btn grey tm-back" href="#">Back to the front page</a>
+          <div class="seg" id="tabs"><button type="button" data-v="race">Races</button><button type="button" data-v="driver">Drivers</button><button type="button" data-v="track">Tracks</button></div>
+          <div id="trackPick" hidden><div class="side-pick"><select class="sel" id="selCls" aria-label="Class"></select><select class="sel" id="selCar" aria-label="Car"></select></div><input class="input" id="find" type="search" placeholder="Find a track" aria-label="Find a track"></div></div>
+        <nav class="side-list" id="list" aria-label="The team"></nav>
+      </aside>
+      <section class="view" id="view" tabindex="-1"></section>
+    </div>
+
+    <!-- manage the team -->
+    <div class="tm-manage" id="manage" hidden>
+      <div class="tm-col">
+        <section class="sp-box" id="asksBox" hidden><h2>Wants to join</h2><div id="asks"></div></section>
+        <section class="sp-box"><h2>Members</h2><div id="memRows"></div></section>
+        <section class="sp-box" id="newCard"><div class="sp-head"><div><h2>Team races from your files</h2><p id="syncInfo"></p></div></div>
+          <details class="sp-fold" id="newFold"><summary>Show them</summary>
+            <p>Your special events of the last 60 days (daily races are not team races). The app finds the right team by the car's team name and your team-mates, and sends the race by itself.</p>
+            <div class="sp-scroll"><table class="tbl" id="newTbl"></table></div></details></section>
       </div>
-      <section class="card" style="margin-top:14px" id="resCard">
-        <h2>Race results</h2>
-        <div class="sub">The races the team drove, newest first. Click one for its review. They stay with the team, also when someone leaves.</div>
-        <div class="rcards" id="results" data-load style="--ph:200px"></div>
-      </section>
-      <div id="rvArea" hidden>
-        <section class="card" style="margin-top:14px">
-          <div class="back" id="rvBack" style="cursor:pointer">&larr; All races</div>
-          <div class="big" id="rvTitle" style="margin-top:6px">-</div>
-          <div class="sub" id="rvSub" style="margin-left:0"></div>
-          <div class="tiles" id="rvTiles"></div>
-          <div id="rvNoLaps" class="warnbox" hidden></div>
-        </section>
-        <div id="rvBody">
-          <section class="card" style="margin-top:14px"><h2>What we see</h2><div id="rvFindings"></div></section>
-          <section class="card" style="margin-top:14px">
-            <h2>Stints</h2>
-            <div class="sub">Average = clean laps only (no in / out lap, nothing over 107 % of the stint's median). Stop = in-lap + out-lap against two normal laps. Click a stint for its laps.</div>
-            <div class="scroll"><table class="tbl" id="rvStints"></table></div>
-          </section>
-          <section class="card" style="margin-top:14px"><h2>Drivers</h2><div class="scroll"><table class="tbl" id="rvDrivers"></table></div></section>
-          <section class="card" style="margin-top:14px" id="rvWhatCard"><h2>What if</h2><div class="sub" id="rvWhatSub"></div><div class="scroll"><table class="tbl" id="rvWhat"></table></div></section>
-        </div>
+      <div class="tm-col">
+        <section class="sp-box" id="inviteBox" hidden><h2>Join link</h2><p>Send it in a chat. Whoever opens it logs in with Discord.</p>
+          <div class="sp-bt"><select class="sel" id="joinMode" aria-label="Who can join"><option value="ask">They ask, a manager accepts</option><option value="anyone">Anyone with the link joins</option></select></div>
+          <div class="sp-bt"><button type="button" class="btn grey" id="invBtn">Make a new link</button><button type="button" class="btn grey" id="linkOffBtn" hidden>Turn the link off</button></div>
+          <div id="invOut"></div></section>
+        <section class="sp-box"><h2>Your race pace</h2><label class="tm-row"><span class="f"><b>Share it with your teams</b><small>Best lap, optimal lap and race pace per track and car. The same switch as in Settings.</small></span><input type="checkbox" id="shareChk"></label></section>
+        <section class="sp-box"><h2>The team</h2><div class="tm-row"><span class="tlogo" id="logoPrev"></span><span class="f"><b id="setName"></b></span>
+            <span class="sp-bt" id="logoBox" hidden><button type="button" class="btn grey" id="logoPick">Change logo</button><button type="button" class="btn grey" id="logoDel" hidden>Remove logo</button><button type="button" class="btn grey" id="renameTeamBtn">Rename</button></span></div>
+          <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+          <div class="sp-bt"><button type="button" class="btn grey tm-bad" id="leaveBtn">Leave this team</button></div></section>
       </div>
     </div>
-
-    <div data-pane="pace" hidden>
-      <section class="card" style="margin-top:14px">
-        <div class="sub" style="margin-left:0">Every member's race pace from all their sessions (the same numbers as their own Tracks page: race sessions, clean laps, dry). A track the team never raced together still shows what each of you drives there.</div>
-        <div class="form" style="display:flex;flex-wrap:wrap;gap:16px;margin-top:10px">
-          <label class="field">Class<span class="seg" id="segPCls"></span></label>
-          <label class="field">Car<span class="seg" id="segPCar"></span></label>
-        </div>
-      </section>
-      <section class="card" style="margin-top:14px" id="pList">
-        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><h2>Tracks</h2><input class="input" id="pFind" placeholder="Find a track" style="min-width:220px"></div>
-        <div class="sub">Click a track for everyone's numbers there.</div>
-        <div class="scroll" style="max-height:640px"><table class="tbl" id="trkTbl"></table></div>
-      </section>
-      <section class="card" style="margin-top:14px" id="pTrack" hidden>
-        <div class="back" id="pBack" style="cursor:pointer">&larr; All tracks</div>
-        <div class="big" id="trkName" style="margin-top:6px">-</div>
-        <div class="sub" id="trkSub" style="margin-left:0"></div>
-        <div class="tiles" id="trkTiles"></div>
-        <div class="scroll" style="margin-top:12px"><table class="tbl" id="paceTbl"></table></div>
-        <div class="faint" id="paceNote" style="margin-top:8px"></div>
-      </section>
-    </div>
-
-    <div data-pane="members" hidden>
-      <section class="card" style="margin-top:14px">
-        <h2>Members</h2>
-        <div class="sub">Click a driver card for their profile: tracks, where they are fastest in the team, their steadiest car, their team races.</div>
-        <div id="asksBox" hidden style="margin-top:14px"><h2 style="font-size:15px">Asking to join</h2><div class="scroll"><table class="tbl" id="asksTbl"></table></div></div>
-        <div class="pcards" id="memCards"></div>
-        <div class="scroll" style="margin-top:14px"><table class="tbl" id="memTbl"></table></div>
-        <div id="inviteBox" hidden style="margin-top:16px">
-          <h2 style="font-size:15px">Join link</h2>
-          <div class="sub" style="margin-left:0">Send the link in a chat: whoever opens it logs in with Discord and asks to join (or joins at once, if you pick that). Shown once: a new link stops the old one.</div>
-          <div class="form" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
-            <label class="field">Who can join<select class="sel" id="joinMode"><option value="ask">They ask, a manager accepts</option><option value="anyone">Anyone with the link</option></select></label>
-            <button class="btn lime" id="invBtn">Make a new link</button><button class="btn" id="linkOffBtn" hidden>Turn the link off</button>
-          </div>
-          <div id="invOut" style="margin-top:10px"></div>
-        </div>
-      </section>
-    </div>
-
-    <!-- a member's profile (from the team's race pace and races) -->
-    <div data-pane="profile" hidden>
-      <section class="card" style="margin-top:14px"><div class="back" id="profBack">&larr; Members</div><div id="profBox"></div></section>
-    </div>
-
-    <div data-pane="settings" hidden>
-      <section class="card" style="margin-top:14px">
-        <h2>Settings for this team</h2>
-        <label class="switch"><input type="checkbox" id="shareChk"><div><b>Share my race pace with my teams</b><span>Your best lap, optimal lap and race pace per track and car, for all your teams (the same switch as in Settings &gt; Online). Sent when it changes.</span></div></label>
-        <div id="logoBox" hidden>
-          <div class="logo-edit"><span class="tlogo big" id="logoPrev"></span>
-            <div><b>Team logo</b><div class="faint" style="font-size:12.5px;margin:2px 0 8px">A picture (PNG, JPG, ...): made 256 × 256 here, and the server keeps only its pixels.</div>
-            <button class="btn" id="logoPick">Choose a picture</button> <button class="btn" id="logoDel" hidden>Remove</button><input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden></div></div>
-        </div>
-        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="renameTeamBtn" hidden>Rename the team</button><button class="btn" id="leaveBtn">Leave this team</button></div>
-      </section>
-    </div>
-  </div>
-
-  <!-- the team races found in your files: sent by themselves (owner 2026-11-16: at the bottom, folded) -->
-  <section class="card" style="margin-top:14px" id="newCard" hidden>
-    <div id="newHead" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;cursor:pointer">
-      <h2 style="margin:0"><span id="newArrow">&#9656;</span> Team races from your files</h2><span class="faint" id="syncInfo"></span>
-    </div>
-    <div id="newBody" hidden style="margin-top:10px">
-      <div class="sub">Your special events of the last 60 days (the game's scheduled endurance events, solo or with team-mates; daily races are not team races). Each is matched to a
-        team by the car's team name, the team's earlier races and team-mates in the car, and sent to it by itself: when the app starts, every 10 minutes, and when you
-        join a team. A race the team already has (sent by a team-mate) is not added twice.</div>
-      <div class="scroll" style="max-height:420px"><table class="tbl" id="newTbl"></table></div>
-    </div>
-  </section>
+  </main>
 </div>
 <script src="js/format.js"></script>
 <script src="js/pace-math.js"></script>
@@ -246,9 +71,7 @@
 <script src="js/review-math.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/hub.js"></script>
-<script src="js/potential-math.js"></script>
-<script src="js/lapview-math.js"></script>
-<script src="js/example.js"></script>
+<script src="js/trackmap.js"></script>
 <script src="js/start.js"></script>
 <script src="js/live-car.js"></script>
 <script src="js/team.js"></script>
