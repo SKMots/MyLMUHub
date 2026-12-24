@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var P = root.MyLMUHub = root.MyLMUHub || {};
-  var CSS = '.dlg-back{position:fixed;inset:0;z-index:100;background:rgba(8,11,18,.6);display:flex;align-items:center;justify-content:center;padding:20px}' +
+  var CSS = '.dlg-back{position:fixed;inset:0;z-index:100002;background:rgba(8,11,18,.6);display:flex;align-items:center;justify-content:center;padding:20px}' +
     '.dlg{background:var(--card,var(--panel,#232A3A));color:var(--text,#EDF1F7);border:1px solid var(--line,var(--border,#364056));border-radius:12px;width:min(480px,100%);box-shadow:0 12px 40px rgba(0,0,0,.45);font:14px/1.5 system-ui,sans-serif}' +
     '.dlg-h{padding:18px 22px 6px;font-size:18px;font-weight:700}.dlg-t{padding:4px 22px 6px;white-space:pre-wrap;color:var(--text,#EDF1F7);max-height:50vh;overflow:auto}' +
     '.dlg-i{display:block;box-sizing:border-box;width:calc(100% - 44px);margin:8px 22px 4px;padding:8px 12px;background:var(--tile,#2D3548);border:1px solid var(--line,var(--border,#364056));border-radius:8px;color:inherit;font:inherit}' +

@@ -68,7 +68,8 @@
     var b = document.getElementById('onl'); onlinePopEl = document.createElement('div'); onlinePopEl.className = 'qpop'; onlinePopEl.setAttribute('role', 'dialog');
     drawPop(); document.body.appendChild(onlinePopEl);
     var r = b.getBoundingClientRect(), w = Math.min(380, innerWidth - 24);
-    onlinePopEl.style.width = w + 'px'; onlinePopEl.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; onlinePopEl.style.top = (r.bottom + scrollY + 8) + 'px';
+    onlinePopEl.style.position = 'fixed';                                                          // its button is in the header, which stays while the page scrolls
+    onlinePopEl.style.width = w + 'px'; onlinePopEl.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; onlinePopEl.style.top = (r.bottom + 8) + 'px';
     onlinePopEl.onclick = function (ev) {
       var o = ev.target.closest('[data-o]'); if (!o) return; ev.stopPropagation();
       var op = o.getAttribute('data-o');
@@ -138,13 +139,16 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-help]');
     if (!b) { if (pop && !pop.contains(e.target)) helpClose(); return; }
-    e.preventDefault(); e.stopPropagation(); helpClose();
+    e.preventDefault(); e.stopPropagation(); var again = pop && pop._of === b; helpClose(); onlinePopClose(); if (again) return;   // the same "?" once more: closed
     var t = HELP[b.getAttribute('data-help')]; if (!t) return;
-    pop = document.createElement('div'); pop.className = 'qpop'; pop.setAttribute('role', 'note');
+    pop = document.createElement('div'); pop.className = 'qpop'; pop.setAttribute('role', 'note'); pop._of = b;
     pop.innerHTML = '<b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span><button type="button" class="btn">Got it</button>';
     document.body.appendChild(pop);
     var r = b.getBoundingClientRect(), w = Math.min(360, innerWidth - 24), x = Math.min(Math.max(12, r.left - 20), innerWidth - w - 12);
-    pop.style.width = w + 'px'; pop.style.left = x + 'px'; pop.style.top = (r.bottom + scrollY + 8) + 'px';
+    pop.style.width = w + 'px'; pop.style.left = x + 'px';
+    // under the "?", above it when there is no room below
+    var h = pop.offsetHeight, y = r.bottom + 8, free = headerEnd() + 8; if (y + h > innerHeight - 8) { y = r.top - 8 - h; pop.style.transformOrigin = 'bottom left'; }
+    pop.style.top = Math.max(free, Math.min(y, innerHeight - 8 - h)) + scrollY + 'px';
     pop.querySelector('button').onclick = helpClose;
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') helpClose(); });
@@ -335,14 +339,22 @@
     return { left: Math.max(v.left, Math.min(l, v.right - w)), top: Math.max(v.top, Math.min(t, v.bottom - h)) };
   }
   function middle(e) { var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
-  // a short answer next to what you just used ("Saved"), or where it was when its row was drawn again: Settings and Race Control, pages with #page and #say
+  // a short answer next to what you just used ("Saved"): above it, or below it when the header is in the way; where it was when its row was drawn again. In window
+  // coordinates (.st-say is fixed), so it does not matter what the page puts around it. Settings and Race Control, pages with #say
   var last = null, lastAt = null, sayT = null;
-  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button, label, input, a'); if (b) { last = b; lastAt = b.getBoundingClientRect(); } }, true);
+  function used(e) {
+    var t = e.target, b = t.closest && !t.closest('.dlg-back, .qpop') && t.closest('button, label, input, select, textarea, a');   // a question in between ("Delete?") is not the place
+    if (b) { last = b; lastAt = b.getBoundingClientRect(); }
+  }
+  document.addEventListener('click', used, true); document.addEventListener('change', used, true);     // change: a list, or a number you typed
+  function headerEnd() { var e = document.getElementById('hdr'); return e ? Math.max(0, e.getBoundingClientRect().bottom) : 0; }
   function say(t, bad) {
-    var s = document.getElementById('say'), at = last && last.isConnected && last.getClientRects().length ? last.getBoundingClientRect() : lastAt || { left: innerWidth / 2, width: 0, top: 120 }, p = document.getElementById('page').getBoundingClientRect();
-    s.textContent = t; s.classList.toggle('bad', !!bad); s.classList.add('on');
-    s.style.left = Math.max(0, Math.min(at.left + at.width / 2 - s.offsetWidth / 2, p.right - s.offsetWidth) - p.left) + 'px'; s.style.top = (at.top - p.top - s.offsetHeight - 8) + 'px';
-    clearTimeout(sayT); sayT = setTimeout(function () { s.classList.remove('on'); }, bad ? 6000 : 2500);
+    var s = document.getElementById('say'), at = last && last.isConnected && last.getClientRects().length ? last.getBoundingClientRect() : lastAt || { left: innerWidth / 2, width: 0, top: 120, bottom: 120 }, free = headerEnd() + 8;
+    s.textContent = t; s.classList.toggle('bad', !!bad);
+    var w = s.offsetWidth, h = s.offsetHeight, x = Math.max(8, Math.min(at.left + at.width / 2 - w / 2, document.documentElement.clientWidth - w - 8)) + 'px', up = at.top - h - 8;
+    var y = Math.max(free, Math.min(up < free ? at.bottom + 8 : up, innerHeight - h - 8)) + 'px';
+    if (s.style.left !== x || s.style.top !== y) { s.style.transition = 'none'; s.classList.remove('on'); s.style.left = x; s.style.top = y; void s.offsetWidth; s.style.transition = ''; }   // another place: it shows there anew, it never jumps
+    s.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(function () { s.classList.remove('on'); }, bad ? 6000 : 2500);
   }
   // a page change inside one page (docs/DESIGN.md section 4): the new part grows from what you clicked, one fade + scale (hub.css .grow-in). at = middle(what you clicked), taken
   // before the page changes. The class goes away after it, so nothing stays on its own layer

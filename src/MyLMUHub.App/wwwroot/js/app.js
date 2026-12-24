@@ -43,11 +43,11 @@
     var toolbar = $('toolbar'), status = $('status'), hint = $('hint'), viewSel = $('viewSel');
     var SAFE = { l: 12, t: 12, r: 12, b: 46 };                                                       // edge strips no widget can go into; the bottom one = the button bar
     var lm = new P.LayoutManager({ stage: $('stage'), canvas: $('canvas'), safe: SAFE, persist: { save: function (l) { ws.setArrangement(kind, l.widgets); return ws.save(); } },
-      onEdit: function (on) { toolbar.hidden = !on; hint.hidden = true; if (!on) editor.close(); },
-      editInset: function () { return toolbar.offsetHeight ? toolbar.offsetHeight + 20 : 0; },
+      onEdit: function (on) { toolbar.hidden = !on; hint.hidden = true; if (!on) { editor.close(); closeAdd(); doc.body.style.removeProperty('--pw-top'); } },
+      editInset: function () { var h = toolbar.offsetHeight; doc.body.style.setProperty('--pw-top', h ? Math.max(64, h + 18) + 'px' : '64px'); return h ? h + 44 : 0; },   // the panels start under the toolbar; 44: the 'full screen area' label fits in between
       onCanvas: function (c) { if (bar) { bar.style.top = (c.h - SAFE.b) + 'px'; bar.style.width = c.w + 'px'; } fillShape(); },
       onStyle: function (inst) {
-        var st = inst.item.settings.style = inst.item.settings.style || { colors: {}, font: '' }, th = ws.theme();
+        only('editor'); var st = inst.item.settings.style = inst.item.settings.style || { colors: {}, font: '' }, th = ws.theme();
         var parts = inst.def.colors || [], byKey = {}; parts.forEach(function (s) { byKey[s.key] = s; });
         var item = inst.item;
         editor.open({ title: inst.def.title, style: st, items: parts, note: 'This widget only. A colour you did not change follows its theme colour.',
@@ -80,24 +80,24 @@
     // NETWORK: this dashboard on another PC / tablet at home (the app's network access, LanAccess.cs). On this PC: shows the address and switches it;
     // opened from another PC: says so (switching and the hub window are this PC's)
     var remote = !demo && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(root.location.hostname), net = null, netPanel = null;
-    function netLoad() {
+    function netLoad(again) {                                                                           // again = draw the open panel again, also when nothing changed
       if (demo) { $('netBtn').hidden = true; return; }
       root.fetch('/api/net').then(function (r) { return r.json(); }).then(function (n) {
-        net = n; var b = $('netBtn');
+        var was = JSON.stringify(net); net = n; var b = $('netBtn');
         b.textContent = remote ? 'ON THE NETWORK · ' + root.location.host : (n.on && n.urls.length ? 'NETWORK · ' + n.urls[0].replace(/^http:\/\/|\/$/g, '') : 'NETWORK: OFF');
         b.className = n.on || remote ? 'on' : '';
-        if (netPanel) netOpen();
+        if (netPanel && (again || JSON.stringify(n) !== was)) netOpen();
       }, function () {});
     }
     function netDo(what) {
       return root.fetch('/api/net?do=' + what, { method: 'POST' }).then(function (r) { return r.json(); }).then(function (x) {
-        if (x.result === 'setup') return P.dialog.confirm('Windows has to allow this once: an admin prompt follows.\n\nIt lets My LMU Hub use port ' + x.info.port + ' for your home network and opens the firewall for it on PRIVATE networks only (home / work, not public Wi-Fi).', { title: 'Home network access', ok: 'Continue' }).then(function (y) { if (y) return netDo('setup'); netLoad(); });
+        if (x.result === 'setup') return P.dialog.confirm('Windows has to allow this once: an admin prompt follows.\n\nIt lets My LMU Hub use port ' + x.info.port + ' for your home network and opens the firewall for it on PRIVATE networks only (home / work, not public Wi-Fi).', { title: 'Home network access', ok: 'Continue' }).then(function (y) { if (y) return netDo('setup'); netLoad(true); });
         if (x.result) P.dialog.alert('Network access did not start: ' + x.result);
-        netLoad();
+        netLoad(true);
       });
     }
     function netOpen() {
-      editor.close(); if (netPanel) netPanel.remove();
+      only('net'); if (netPanel) netPanel.remove();
       var p = netPanel = doc.createElement('div'); p.className = 'pw-panel'; doc.body.appendChild(p);
       var n = net || { on: false, urls: [] }, esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
       // a dashboard per device / window: every view has its own address (?view=); on this PC a view can also get its own window
@@ -133,6 +133,9 @@
     var spec = new P.Spectate({ parent: doc.body, button: $('specBtn'),
       load: demo ? function () { return Promise.reject(); } : function () { return root.fetch('/api/spectate').then(function (r) { return r.json(); }); },
       choose: function (t) { return root.fetch('/api/spectate', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t || {}) }); } });
+    $('specBtn').addEventListener('click', function () { only('spec'); });
+    // one panel at a time: they all open in the same place
+    function only(who) { if (who !== 'editor') editor.close(); if (who !== 'add') closeAdd(); if (who !== 'net' && netPanel) { netPanel.remove(); netPanel = null; } if (who !== 'spec') spec.close(); }
     // HUB: open the hub window (this window stays); opened from disk = the hub page
     $('hubBtn').onclick = function () { if (demo || remote) root.location.href = 'home.html'; else root.fetch('/api/open?what=hub', { method: 'POST' }); };   // from another PC: the hub page here
     // another page saved the layout file (the hub's Race Control page: theme, text size, hotkeys, which view to show): take those over
@@ -151,7 +154,7 @@
       }, function () {});
     }
     // spectating a team-mate whose app shares its live data (TeamClient): a small tag, so you know these car numbers are theirs (exact), not the game's spectator view
-    var liveTag = doc.createElement('div'), liveFrom = null; liveTag.className = 'pw-livetag'; liveTag.hidden = true; doc.body.appendChild(liveTag);
+    var liveTag = doc.createElement('div'), liveFrom = null; liveTag.className = 'pw-livetag'; liveTag.hidden = true; bar.insertBefore(liveTag, status);   // in the strip, where nothing is under it
     store.subscribe(function (s) {
       if (s.layoutMsg && s.layoutMsg.at !== lastMsg) { lastMsg = s.layoutMsg.at; if (s.layoutMsg.by !== P.pageId) fromFile(); }
       lm.update(s); spec.update(s);
@@ -220,7 +223,7 @@
     });
     // theme
     function openTheme() {
-      var th = ws.theme();
+      var th = ws.theme(); only('editor');
       editor.open({ title: 'Theme', style: th, items: P.theme.items, foldColors: false,
         note: 'Pick a theme, then change what you like (all views). A widget part changed in its own ⚙ keeps its colour.',
         base: function (k) { return P.theme.themeValue(k, th); }, onChange: function () { P.theme.applyTheme(doc.documentElement, th); saveSoon(); },
@@ -270,7 +273,7 @@
     function closeAdd() { if (addPanel) { addPanel.remove(); addPanel = null; } }
     $('addBtn').addEventListener('click', function () {
       if (addPanel) { closeAdd(); return; }
-      editor.close(); var p = addPanel = doc.createElement('div'); p.className = 'pw-panel'; doc.body.appendChild(p);
+      only('add'); var p = addPanel = doc.createElement('div'); p.className = 'pw-panel'; doc.body.appendChild(p);
       var types = Object.keys(P.widgets).sort(function (a, b) { return P.widgets[a].title.localeCompare(P.widgets[b].title); });
       p.innerHTML = '<div class="pw-panel-head"><b>Add a widget</b><button class="pw-panel-x">×</button></div>' +
         types.map(function (t) { return '<button class="pw-add-item" data-add="' + t + '">' + P.widgets[t].title.replace(/</g, '&lt;') + '</button>'; }).join('');

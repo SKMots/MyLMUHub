@@ -87,7 +87,7 @@ body.preview .pw-canvas.edit { background-image:none; box-shadow:none; } body.pr
 #netBtn { font:inherit; letter-spacing:.04em; color:var(--label); background:transparent; border:1px solid transparent; border-radius:6px; opacity:.45; cursor:pointer; } #netBtn.on { opacity:.8; color:var(--accent); }
 #hubBtn { position:fixed; right:100px; bottom:8px; font:inherit; font-size:13px; letter-spacing:.04em; color:var(--label); background:transparent; border:1px solid transparent; border-radius:6px; padding:3px 8px; opacity:.45; cursor:pointer; z-index:100000; }
 /* side panels: style editor, spectate picker */
-.pw-panel { position:fixed; right:12px; top:64px; bottom:44px; width:340px; overflow:auto; background:#232A3A; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:14px; z-index:100001; box-shadow:0 6px 24px rgba(0,0,0,.5); }
+.pw-panel { position:fixed; right:12px; top:var(--pw-top, 64px); bottom:44px; width:340px; overflow:auto; background:#232A3A; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:14px; z-index:100001; box-shadow:0 6px 24px rgba(0,0,0,.5); }
 .pw-panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:16px; }
 .pw-panel button { background:#3B3027; color:#FFB366; border:1px solid transparent; border-radius:8px; padding:4px 10px; font:inherit; font-weight:600; cursor:pointer; }
 .pw-panel input { background:#2D3548; color:var(--text); border:1px solid #364056; border-radius:8px; padding:4px 8px; font:inherit; }
@@ -108,7 +108,7 @@ body.preview .pw-canvas.edit { background-image:none; box-shadow:none; } body.pr
 .pw-spec-row { display:flex; gap:8px; padding:4px 6px; border-radius:6px; cursor:pointer; white-space:nowrap; }
 .pw-spec-row:hover { background:#4A3B2E; } .pw-spec-row.on { background:#3B3027; color:#fff; }
 .pw-spec-pos { width:34px; color:var(--label); } .pw-spec-name { flex:1; overflow:hidden; text-overflow:ellipsis; } .pw-spec-team { color:var(--label); max-width:110px; overflow:hidden; text-overflow:ellipsis; }
-#toolbar { position:fixed; left:50%; top:10px; transform:translateX(-50%); display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 14px; background:#232A3A; border:1px solid var(--border); border-radius:10px; font-size:14px; z-index:100000; }
+#toolbar { position:fixed; left:12px; right:12px; top:10px; width:fit-content; margin:0 auto; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 14px; background:#232A3A; border:1px solid var(--border); border-radius:10px; font-size:14px; z-index:100000; }
 #toolbar[hidden], #hint[hidden] { display:none; }
 #toolbar button, #toolbar select { background:#3B3027; color:#FFB366; border:1px solid transparent; border-radius:8px; padding:6px 12px; font:inherit; font-weight:600; cursor:pointer; }
 #toolbar select { background:#2D3548; color:var(--text); border-color:#364056; font-weight:400; }
@@ -132,6 +132,6 @@ body.preview .pw-canvas.edit { background-image:none; box-shadow:none; } body.pr
 
 
 /* spectating a team-mate whose app shares its live data: 'LIVE: Sam' (app.js) */
-.pw-livetag { position:fixed; right:12px; bottom:10px; z-index:900; display:flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; background:rgba(10,12,14,.88); border:1px solid rgba(255,90,95,.55); color:#fff; font:700 12px/1.2 var(--pw-font, 'Segoe UI', sans-serif); letter-spacing:.06em; pointer-events:auto; }
+.pw-livetag { display:flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; background:rgba(10,12,14,.88); border:1px solid rgba(255,90,95,.55); color:#fff; font:700 18px/1.2 var(--pw-font, 'Segoe UI', sans-serif); letter-spacing:.06em; white-space:nowrap; }
 .pw-livetag i { width:7px; height:7px; border-radius:50%; background:#FF5A5F; }
 .pw-livetag[hidden] { display:none; }

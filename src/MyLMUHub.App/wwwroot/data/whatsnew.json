@@ -14,6 +14,7 @@
       "Team, Settings and the Race Control setup have the new look. The setup asks five questions next to a drawing of your dashboard.",
       "Fixed: laps were sometimes lost when the game changed the lap number late, or when you started the app halfway through a session.",
       "Safer: your data files are saved so that a crash cannot leave them half written, and a failed update puts the old version back.",
+      "Fixed on the dashboard: Theme, Add widget, Network and Spectate no longer open on top of each other, a question is no longer hidden behind them, and the LIVE tag no longer covers the Spectate button.",
       "A wheel or button box you unplug and plug in again keeps its buttons, and lists and cards work with the keyboard.",
       "With Online on, the app now also tells the server which version it is, so problems with an old version are easier to find."
     ]
