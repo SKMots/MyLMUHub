@@ -1,5 +1,21 @@
 [
   {
+    "v": "5.0.4",
+    "title": "New pages, a new lap viewer and a new start",
+    "items": [
+      "New Home: your last session (or the live one), how much faster you got, your team, Race Control and your recent sessions in boxes. On a first start a welcome window lets you log in with Discord or stay offline, and an example lap shows you the lap viewer.",
+      "New Sessions page: your sessions on the left, the chosen one on the right with lap bars and the turns that cost you the most.",
+      "New Tracks page: your level and tracks on the left, the chosen track on the right with your progress, your cars and the online leaderboard.",
+      "New lap viewer: five large graphs, gears and the map. Compare with your fastest lap, any other lap or a driver on the leaderboard. A click on a turn zooms in on it. While you drive, every finished lap appears by itself.",
+      "Race Pace, Improve and the old lap viewer are gone. Look for your times and turns on Sessions, Tracks and in the lap viewer.",
+      "Strategy: five questions with the stints next to them. Every stint now runs to empty, and the last one gets 1 extra lap to save or 2 to push. A repair worth doing makes the next stop longer, and you see a damage bar during the race.",
+      "Team, Settings and the Race Control setup have the new look. The setup asks five questions next to a drawing of your dashboard.",
+      "Fixed: laps were sometimes lost when the game changed the lap number late, or when you started the app halfway through a session.",
+      "Safer: your data files are saved so that a crash cannot leave them half written, and a failed update puts the old version back.",
+      "A wheel or button box you unplug and plug in again keeps its buttons, and lists and cards work with the keyboard."
+    ]
+  },
+  {
     "v": "5.0.3",
     "title": "A small Race Pace fix",
     "items": [
