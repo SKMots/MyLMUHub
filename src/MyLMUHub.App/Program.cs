@@ -79,7 +79,9 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         server.GuestInfo = () => guests.Info(pace.GuestFiles);
         server.GuestDo = (what, name) => { if (what == "start") guests.Start(name); else if (what == "stop") guests.Stop(); else if (what == "delete") guests.Delete(name, pace.Folder, pace.HandGiven(name)); };
         server.SessionsInfo = pace.Files; server.SessionsDo = pace.Manage;                   // My sessions page: hide / give to a guest / delete result files
-        var online = new OnlineClient(); server.Online = online.Do;                                // Online (top bar + Settings): Discord login, device key
+        var online = new OnlineClient();
+        if (replay == null && port == 0 && settings.AfterUpdate(online.IsOnline)) SettingsStore.Save(settings);   // before the tray and the windows read it; never for a test run
+        server.Online = online.Do;                                // Online (top bar + Settings): Discord login, device key
         var team = new TeamClient(pace, online); server.Team = team.Do; pump.Team = team;   // the Team page on /api/v2 (B5), through the Online login
         try { System.IO.File.Delete(System.IO.Path.Combine(AppPaths.Dir, "coach.json")); } catch (Exception) { }   // AI Coach is gone (R-1): delete the old file with the encrypted API key
         var twitch = new TwitchViewers(); server.Twitch = twitch.Get;                            // viewer count for the Twitch chat widget
@@ -125,8 +127,8 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         });
         updates.Restart = () => app.Dispatcher.BeginInvoke(() => app.Shutdown());              // the new version is already starting
         tray = new Tray(() => OpenHub(), () => OpenRaceControl(), () => app.Shutdown());
-        server.AppInfo = () => new { closeToTray = settings.CloseToTray, startWithWindows = settings.StartWithWindows, newUser = settings.NewUser };
-        server.Welcomed = () => { settings.NewUser = false; SettingsStore.Save(settings); };
+        server.AppInfo = () => new { closeToTray = settings.CloseToTray, startWithWindows = settings.StartWithWindows, newUser = settings.NewUser == true, upgraded = settings.Upgraded };
+        server.Welcomed = () => { settings.NewUser = settings.Upgraded = false; SettingsStore.Save(settings); };
         // the tray icon: with "keep running in the tray", or while no window is open (started with Windows) - never an app without window and icon
         server.CloseToTraySet = on => app.Dispatcher.Invoke(() => { settings.CloseToTray = on; SettingsStore.Save(settings); tray.Show(on || app.Windows.Count == 0); });
         server.StartWithWindowsSet = on => { settings.StartWithWindows = on; SettingsStore.Save(settings); Startup.Apply(on); };

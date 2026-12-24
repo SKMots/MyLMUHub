@@ -39,12 +39,23 @@ public sealed class AppSettings
     /// <summary>My sessions page: result files given to a guest by hand (file name -> guest name): his, whatever the time.</summary>
     public Dictionary<string, string> FileOwners { get; set; } = new();
     /// <summary>Closing the last window: true = the app keeps running in the taskbar's notification area (Tray.cs), false = the app quits. A new user gets true
-    /// (proposed 2026-12-22, so no lap is missed), SettingsStore.Load; a settings file from before keeps what it says.</summary>
+    /// (so no lap is missed), SettingsStore.Load; a settings file from before 5.0.4: AfterUpdate.</summary>
     public bool CloseToTray { get; set; }
     /// <summary>Start with Windows, quietly in the tray (Startup.cs): on by default.</summary>
     public bool StartWithWindows { get; set; } = true;
-    /// <summary>The very first start: Home shows the welcome (Discord login or stay offline); false once that is answered. Not in a file from before = false.</summary>
-    public bool NewUser { get; set; }
+    /// <summary>Home shows the welcome (Discord login or stay offline): true on the very first start, false once it is answered, null = a file from before 5.0.4 (AfterUpdate).</summary>
+    public bool? NewUser { get; set; }
+    /// <summary>The welcome is for somebody who had the app already (other words, no Get started steps).</summary>
+    public bool Upgraded { get; set; }
+
+    /// <summary>The first start of 5.0.4 or newer for somebody who had the app (owner 2026-12-24): not logged in = the welcome once, and closing the window keeps the app
+    /// running. Logged in = nothing changes. Never again after that: a choice made later stays. True = changed, save it.</summary>
+    public bool AfterUpdate(bool online)
+    {
+        if (NewUser != null) return false;
+        NewUser = Upgraded = !online; if (!online) CloseToTray = true;
+        return true;
+    }
 }
 
 /// <summary>A guest's time at the wheel: From .. To (unix s; To 0 = guest mode is on now).</summary>

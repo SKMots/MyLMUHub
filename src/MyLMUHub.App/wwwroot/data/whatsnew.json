@@ -3,7 +3,9 @@
     "v": "5.0.4",
     "title": "New pages, a new lap viewer and a new start",
     "items": [
-      "New Home: your last session (or the live one), how much faster you got, your team, Race Control and your recent sessions in boxes. On a first start a welcome window lets you log in with Discord or stay offline, and an example lap shows you the lap viewer.",
+      "New Home: your last session (or the live one), how much faster you got, your team, Race Control and your recent sessions in boxes. An example lap shows you the lap viewer.",
+      "Not logged in yet? The app asks you once to log in with Discord or to stay offline. If you skip it, it does not ask again. You can still log in later with Offline at the top right.",
+      "So no lap is missed, the app now keeps running next to the clock when you close the window. We switched this on for everybody who is not logged in. Starting with Windows was already on, unless you switched it off. Rather not? Switch them off in Settings, under Windows. Your choice stays: a later update does not switch them back on.",
       "New Sessions page: your sessions on the left, the chosen one on the right with lap bars and the turns that cost you the most.",
       "New Tracks page: your level and tracks on the left, the chosen track on the right with your progress, your cars and the online leaderboard.",
       "New lap viewer: five large graphs, gears and the map. Compare with your fastest lap, any other lap or a driver on the leaderboard. A click on a turn zooms in on it. While you drive, every finished lap appears by itself.",

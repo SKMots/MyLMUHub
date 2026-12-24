@@ -141,26 +141,27 @@
     }).catch(function () {});
   })();
 
-  // ---------- the welcome of the very first start (settings NewUser): log in with Discord, or stay offline. #welcome shows it again (DEV app, Settings) ----------
+  // ---------- the welcome (settings NewUser): log in with Discord, or stay offline. Once: on the very first start, or after the update to 5.0.4 for who is not logged in (upgraded). #welcome shows it again (DEV app, Settings) ----------
   (function () {
     if (!H.inApp || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
     H.json('api/app').then(function (a) {
       var again = location.hash === '#welcome'; if (!a.newUser && !again) return;
-      return H.online('status').then(function (s) { if (s.online && !again) { done(); return; } show(s.online); });
+      return H.online('status').then(function (s) { if (s.online && !again) { done(); return; } show(s.online, !!a.upgraded, a.startWithWindows); });
     }).catch(function () {});
     function done() { fetch('api/app?welcomed=1', { method: 'POST' }).catch(function () {}); }
-    function show(on) {
+    function show(on, upgraded, starts) {
       var back = document.createElement('div'); back.className = 'wn-back';
       function draw(s) {
         back.innerHTML = '<div class="wn hm-wel" role="dialog" aria-modal="true" aria-labelledby="welT">' + (s ?
           '<h2 id="welT">You are online</h2><p>Others see you as <b>' + esc(s.name || '?') + '</b>. You can change that name, and what you share, in Settings.</p><div class="hm-acts"><button type="button" class="btn lime" data-go>Show me the app</button></div>' :
-          '<h2 id="welT">Welcome to My LMU Hub</h2><p>Log in with Discord and your fastest laps get their place on the leaderboard. You can also drive with a team and compare laps with other drivers.</p><div class="hm-acts"><button type="button" class="btn lime" data-login>Log in with Discord</button></div>' +
+          '<h2 id="welT">Welcome to ' + (upgraded ? 'the new ' : '') + 'My LMU Hub</h2><p>Log in with Discord and your fastest laps get their place on the leaderboard. You can also drive with a team and compare laps with other drivers.</p><div class="hm-acts"><button type="button" class="btn lime" data-login>Log in with Discord</button></div>' +
           '<p class="hm-err" id="welErr" role="status"></p><div class="hm-sends"><b>What the app then shares</b><ul><li>Your name and your fastest laps, on the public leaderboard and with your teams. Others can open those laps</li><li>Your race pace and your car\'s live numbers, only with your teams</li><li>The name of this PC, only in your own list of devices</li></ul><p>You can switch sharing off in Settings.</p></div>' +
           '<div class="hm-skip"><button type="button" class="btn grey" data-go aria-describedby="welTip">Skip and stay offline</button><span id="welTip" role="tooltip">You can always go online later: click Offline at the top right.</span></div>') +
-          '<p class="hm-note">The app starts with Windows and keeps running next to the clock, so no lap is missed. You can change that in Settings.</p></div>';
+          '<p class="hm-note">' + (upgraded ? 'New: when you close the window, the app keeps running next to the clock, so no lap is missed.' + (starts ? ' It also starts with Windows, as before.' : '') + ' You can switch this off in Settings, and it stays off.'
+            : 'The app starts with Windows and keeps running next to the clock, so no lap is missed. You can change that in Settings.') + '</p></div>';
         var b = back.querySelector('.lime'); if (b) b.focus();
       }
-      function close() { if (!on) H.online('cancel').catch(function () {}); document.removeEventListener('pw-online', online); document.removeEventListener('keydown', key); keep('pw-new', '1'); done(); back.remove(); steps(); }
+      function close() { if (!on) H.online('cancel').catch(function () {}); document.removeEventListener('pw-online', online); document.removeEventListener('keydown', key); if (!upgraded) keep('pw-new', '1'); done(); back.remove(); steps(); }
       function online(e) { var s = e.detail || {}; if (s.online && !on) { on = true; draw(s); } else if (!s.online && $('welErr')) $('welErr').textContent = s.note ? (s.note === 'expired' ? 'The login took too long. Try again.' : s.note) : ''; }
       function key(e) {                                                                    // Tab stays inside the window
         if (e.key !== 'Tab') return; var l = back.querySelectorAll('button:not(:disabled)'), at = [].indexOf.call(l, document.activeElement), to = e.shiftKey ? at - 1 : at + 1;
