@@ -52,7 +52,7 @@ public sealed class OnlineClient
             }
         }
         catch (Exception) { key = ""; }                                                       // unreadable (another Windows user, a broken file): offline
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub"); slow.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub");
+        var me = "MyLMUHub/" + UpdateService.Current; http.DefaultRequestHeaders.UserAgent.ParseAdd(me); slow.DefaultRequestHeaders.UserAgent.ParseAdd(me);   // the version: shown on the owner's admin page
     }
 
     readonly object gate = new();

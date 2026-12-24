@@ -28,7 +28,7 @@ public sealed class UpdateService : IDisposable
     readonly object gate = new();
     long assetId, assetSize; string sha;
 
-    public string Current { get; }
+    public static string Current { get; } = (Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
     public bool Enabled => repo.Length > 0;
     public string State { get; private set; } = "idle";      // off | idle | checking | none | available | downloading | ready | error
     public string Latest { get; private set; } = "";
@@ -41,8 +41,6 @@ public sealed class UpdateService : IDisposable
     public UpdateService()
     {
         var asm = Assembly.GetExecutingAssembly();
-        string v = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
-        Current = v.Split('+')[0];
         repo = asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdateRepo")?.Value ?? "";
         if (!Regex.IsMatch(repo, @"^[\w.-]+/[\w.-]+$")) repo = "";
         if (!Enabled) { State = "off"; return; }

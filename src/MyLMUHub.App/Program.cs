@@ -86,7 +86,7 @@ Keys in the window: F11 full screen, F12 developer tools, E edit the layout (ins
         var updates = new UpdateService();
         server.UpdateInfo = updates.Info; server.UpdateDo = what => { if (what == "check") _ = updates.Check(); else if (what == "install") updates.Install(); };
         var laps = replay == null ? new LapRecorder(catalog) : null; laps?.Start();             // V4 lap recorder: your laps at ~30 Hz, live only
-        server.LapsInfo = () => laps?.Info(pace.Sessions()?.Where(s => s.Version > 0).OrderBy(s => s.Time).LastOrDefault()?.Version ?? 0, TeamClient.LapsSent); server.LapsLive = () => laps?.Live(); server.LapsPackage = () => LapRecorder.Package(updates.Current);   // B7: + game version of your newest results file
+        server.LapsInfo = () => laps?.Info(pace.Sessions()?.Where(s => s.Version > 0).OrderBy(s => s.Time).LastOrDefault()?.Version ?? 0, TeamClient.LapsSent); server.LapsLive = () => laps?.Live(); server.LapsPackage = () => LapRecorder.Package(UpdateService.Current);   // B7: + game version of your newest results file
         server.Reference = new ReferenceTimes(www ?? System.IO.Path.Combine(AppContext.BaseDirectory, "wwwroot")).Get;
 
         // Only the hub (home, Race Pace) opens at start. Race Control (the dashboard) is its own window, opened from the hub, so it can sit full screen on

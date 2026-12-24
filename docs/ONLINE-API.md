@@ -8,7 +8,7 @@ The plain-words version for players is on https://mylmuhub.com/sends/ ; what the
 ## Login
 - `GET /auth/app?c=<sha256 of a random secret>&pc=<PC name>` opened in your browser (Discord login, then you confirm "Log in the app on <PC>").
 - `POST /api/v2/auth/app/poll {secret}` -> a device key. The server keeps only its hash; the app keeps the key in `%AppData%\MyLMUHub`.
-- Every later call sends the key as a bearer token. `POST /api/v2/logout` signs this device out; `GET/DELETE /api/v2/devices[/id]` list / sign out devices.
+- Every later call sends the key as a bearer token. The User-Agent is `MyLMUHub/<app version>`: the server keeps the version per device. `POST /api/v2/logout` signs this device out; `GET/DELETE /api/v2/devices[/id]` list / sign out devices.
 
 ## Sent automatically (Online on)
 | Call | Body | When |
