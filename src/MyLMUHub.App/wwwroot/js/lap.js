@@ -2,7 +2,7 @@
 // #s=<session>&lap=<lap file | best>[&b=<lap file | none | o:<folder>/<file>>][&t=<turn>]. Lap A (blue-green) against lap B (orange; without &b your fastest recorded
 // lap here in the same weather). Five graphs under each other, the map beside them with tabs under it: differences (a turn is open), your laps, the online leaderboard
 // (a click compares with that driver). A turn zooms the graphs and the map to it and says what B does differently. Only laps that also count in the game's result file are
-// "your fastest": the recorder keeps laps the game gave no time. The old page (lapview.js) stays until the owner has tested this one.
+// "your fastest": the recorder keeps laps the game gave no time.
 // Also on Tracks, for Compare on the leaderboard (ctx.board, tracks.js): lap A is then your leaderboard lap, recorded here (its file) or downloaded (o:<folder>/<file>), no session.
 // The example (ctx.example, sessions.js #example=1): the made-up laps of example.js; nothing is asked from the app, no leaderboard, no sharing.
 // Live (ctx.live, sessions.js #live=1): the session you drive now. Lap A = your latest lap unless you picked one; the turn, the tab and lap B stay when a new lap comes.
@@ -290,7 +290,7 @@
   function share(ids) {
     var folder = c.r.track;
     H.online('status').then(function (s) {
-      if (!s || !s.online) { say('Sharing needs Online: log in with Discord in Settings > Online first.', 'Share a link'); return; }
+      if (!s || !s.online) { say('Sharing needs Online: log in with Discord first (Offline, at the top right).', 'Share a link'); return; }
       return H.online('shareLaps', { folder: folder, ids: ids }).then(function (r) {
         return P.dialog.prompt('Anyone with this link can download ' + (ids.length === 1 ? 'the lap' : 'the ' + ids.length + ' laps') + ' for 3 days. Paste it in Discord.', r.link, { title: 'Link ready', ok: 'Copy link' }).then(function (v) { if (v != null && navigator.clipboard) navigator.clipboard.writeText(r.link).catch(function () {}); });
       });

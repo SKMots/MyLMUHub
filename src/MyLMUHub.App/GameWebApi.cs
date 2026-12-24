@@ -23,8 +23,8 @@ public sealed class GameWebApi : IDisposable
     /// <summary>The repair screen: your team's car (also while a team-mate drives it), its damage and tyres (DamageParse.ParseCar); null = not known.
     /// The data pump uses it only when the car you watch IS that car (RepairCar.Is).</summary>
     public volatile RepairCar Repair;
-    /// <summary>The event (race length, fuel / VE limits, the game's laps-per-tank estimate) for the quick race planner; null = not read (yet). Every 60 s in a session.</summary>
-    public volatile EventInfo Event;
+    /// <summary>The set length of the event's race in minutes (-1 = not known): "only share team events" needs it. Asked at a new session, then every 60 s.</summary>
+    public double RaceMinutes = -1;
 
     public GameWebApi(string appDir) { dumpDir = Path.Combine(appDir, "webapi"); }
 
@@ -35,11 +35,11 @@ public sealed class GameWebApi : IDisposable
 
     async Task Loop()
     {
-        string lastRaw = null, lastRepair = null; DateTime nextMap = DateTime.MinValue, nextWeather = DateTime.MinValue, nextEvent = DateTime.MinValue; int probed = -2, eventSes = -2;
+        string lastRaw = null, lastRepair = null; DateTime nextMap = DateTime.MinValue, nextWeather = DateTime.MinValue, nextEvent = DateTime.MinValue; int eventSes = -2;
         while (!cts.IsCancellationRequested)
         {
             int ses = sessionId; string tr = track;
-            if (ses < 0) { Nodes = null; Status = "waiting for a session"; Repair = null; Event = null; }
+            if (ses < 0) { Nodes = null; Status = "waiting for a session"; Repair = null; RaceMinutes = -1; }
             else
             {
                 if (DateTime.UtcNow >= nextWeather) try                                            // the forecast: every 10 s
@@ -65,9 +65,9 @@ public sealed class GameWebApi : IDisposable
                 if (ses != eventSes || DateTime.UtcNow >= nextEvent)                                // the event: at a new session, then every 60 s
                 {
                     eventSes = ses; nextEvent = DateTime.UtcNow.AddSeconds(60);
-                    async Task<string> Get(string u) { try { return await http.GetStringAsync(u, cts.Token); } catch (Exception) when (!cts.IsCancellationRequested) { return null; } }
-                    string info = await Get("rest/sessions/getSessionsInfoForEvent"), set = await Get("rest/sessions"), garage = await Get("rest/garage/getPlayerGarageData");
-                    Event = info == null && set == null && garage == null ? null : EventParse.Parse(info, set, garage);
+                    try { RaceMinutes = EventParse.RaceMinutes(await http.GetStringAsync("rest/sessions/getSessionsInfoForEvent", cts.Token)); }
+                    catch (Exception) when (!cts.IsCancellationRequested) { RaceMinutes = -1; }
+                    catch (OperationCanceledException) { break; }
                 }
 
                 if (tr.Length > 0 && MapTrack != tr && DateTime.UtcNow >= nextMap)          // the track map: once per track
@@ -84,30 +84,8 @@ public sealed class GameWebApi : IDisposable
                     catch (Exception) { }                                                       // not there: the map is learned from driving
                 }
             }
-            if (ses >= 0 && ses != probed) { probed = ses; await Probe(); }
             try { await Task.Delay(2_000, cts.Token); } catch (OperationCanceledException) { break; }
         }
-    }
-
-    // DIAGNOSTIC for the quick race planner: which of these (guessed) game API addresses answer, and with what - race length, VE / fuel limits of the lobby?
-    // Once per session, read-only GETs; answers saved to webapi\probe\ (index.txt lists every address and its result). Nothing reads them yet.
-    static readonly string[] ProbeUrls = { "rest/sessions", "rest/sessions/settings", "rest/sessions/getSessionsInfoForEvent", "rest/garage/UIScreen/RepairAndRefuel",
-                                           "rest/garage/getPlayerGarageData", "rest/race/session", "rest/multiplayer/server/info", "rest/strategy/usage" };
-    async Task Probe()
-    {
-        var index = new System.Text.StringBuilder(DateTime.Now.ToString("s") + " session " + sessionId + "\r\n");
-        foreach (var u in ProbeUrls)
-        {
-            try
-            {
-                using var r = await http.GetAsync(u, cts.Token); string body = await r.Content.ReadAsStringAsync(cts.Token);
-                index.Append(u).Append(" -> ").Append((int)r.StatusCode).Append(", ").Append(body.Length).Append(" chars\r\n");
-                if (r.IsSuccessStatusCode && body.Length > 0) await Dump(Path.Combine("probe", u.Replace('/', '_') + ".json"), body);
-            }
-            catch (OperationCanceledException) when (cts.IsCancellationRequested) { return; }
-            catch (Exception ex) { index.Append(u).Append(" -> ").Append(ex.GetType().Name).Append("\r\n"); }
-        }
-        await Dump(Path.Combine("probe", "index.txt"), index.ToString());
     }
 
     async Task Dump(string name, string raw)

@@ -92,8 +92,6 @@
 
   // [name, upper limit, colour]. Colours = the sheet's own column colours (100 % white, 101 % blue, 103 % green, 104 % yellow, 106 % red, 107 % dark red), brighter for a dark page
   var BANDS = [['Alien', 1.005, '#FFFFFF'], ['Competitive', 1.015, '#8AB4F8'], ['Good', 1.035, '#93D07E'], ['Midpack', 1.055, '#FFD966'], ['Tail-ender', 1.065, '#EA8A8A'], ['Offline', Infinity, '#D7705C']];
-  // the sheet's colour of each column 100 % .. 107 %
-  var COLUMN_COLORS = ['#FFFFFF', '#8AB4F8', '#7FC4D0', '#93D07E', '#FFD966', '#F6B26B', '#EA8A8A', '#D7705C'];
   // ratio (your time / the 100 % time) -> { name, index, color } (null ratio -> null)
   function category(ratio) {
     if (!(ratio > 0)) return null;
@@ -111,7 +109,7 @@
   }
   function trackKey(course, layout) { return (trackName(course, layout) || course || '') + (layout ? ' | ' + layout : ''); }
 
-  P.paceRef = { CLASS_LABEL: CLASS_LABEL, classLabel: classLabel, parse: parse, secs: secs, trackName: trackName, className: className, lookup: lookup, category: category, BANDS: BANDS, COLUMN_COLORS: COLUMN_COLORS,
+  P.paceRef = { CLASS_LABEL: CLASS_LABEL, classLabel: classLabel, parse: parse, secs: secs, trackName: trackName, className: className, lookup: lookup, category: category, BANDS: BANDS,
                 layoutLabel: layoutLabel, variantLabel: variantLabel, trackKey: trackKey, major: major, isOld: isOld, csvRows: csvRows };
   if (typeof module !== 'undefined') module.exports = P.paceRef;
 })(typeof window !== 'undefined' ? window : globalThis);

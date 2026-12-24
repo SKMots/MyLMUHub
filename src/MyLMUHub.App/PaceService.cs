@@ -7,7 +7,7 @@ using MyLMUHub.Core;
 namespace MyLMUHub.App;
 
 /// <summary>Race Pace: reads the game's results files (Le Mans Ultimate\UserData\Log\Results\*.xml) in the background and keeps YOUR laps
-/// (settings MyNames). Only started when the Race Pace page asks. A cache (%AppData%\MyLMUHub\pace\cache.json) keeps what was read per file,
+/// (settings MyNames). Only started when a page asks. A cache (%AppData%\MyLMUHub\pace\cache.json) keeps what was read per file,
 /// so next time only new files are read. Each cache entry also lists the human drivers of that file: changing your names re-reads only the files they appear in.</summary>
 public sealed class PaceService
 {

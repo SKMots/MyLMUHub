@@ -198,7 +198,7 @@
     var x = lives[0], r0 = results[0], r = r0 && r0.result, tr = x ? trackName(x.track) : r ? trackName(r.track) : '', c = r && !x ? clsOf(r) : cls, h;
     if (x) {
       var s = x.sum || {}, also = lives.slice(1).map(function (o) { return '<a class="btn grey" ' + link('live', o.user) + '>Watch ' + esc(first(o.name)) + '</a>'; }).join('');
-      h = '<section class="hm-box hm-hero kind live"><div><p class="hm-lead"><span class="lp-live">Live</span><b>' + esc(x.name) + '</b> is driving at <b>' + esc(trackName(x.track)) + '</b>, ' + esc(sesName(x.session)) + '</p><div class="hm-time">' + (s.classPos ? 'P' + s.classPos + '<small> in class</small>' : 'On track') + '</div><div class="view-hero">' +
+      h = '<section class="hm-box hm-hero kind live"><div><p class="hm-lead"><span class="lp-live">Live</span><b>' + esc(x.name) + '</b> is driving at <b>' + esc(trackName(x.track)) + '</b>, ' + esc(sesName(x.session)) + '</p><div class="hm-time">' + (s.classPos > 0 ? 'P' + s.classPos + '<small> in class</small>' : 'On track') + '</div><div class="view-hero">' +
         facts([s.lap > 0 && ['Lap', s.lap], s.timeLeft >= 0 && ['Time left', F.clock(s.timeLeft)], s.overall > 0 && ['Overall', 'P' + s.overall]]) + '</div><div class="hm-acts"><a class="btn lime" ' + link('live', x.user) + '>Watch ' + esc(first(x.name)) + '</a>' + also + '</div></div><div class="hm-map" data-map="' + esc(x.track) + '"></div></section>';
     } else if (r) {
       var ds = r.drivers || [], q = ds.filter(function (d) { return d.best > 0; }).sort(function (a, b) { return a.best - b.best; })[0], n = ds.map(function (d) { return first(d.name); });
@@ -264,7 +264,7 @@
     [].forEach.call($('tabs').children, function (b) { var on = b.getAttribute('data-v') === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); H.glide($('tabs'));
     show('trackPick', t === 'track');
     if (lives.length) h += '<div class="side-day">Driving now</div>' + lives.map(function (x) {
-      var s = x.sum || {}; return row('live', x.user, at.k === 'live' && String(x.user) === at.v, 'data-type="live"', esc(x.name), esc(trackName(x.track) + ', ' + sesName(x.session)), '<b class="p">' + (s.classPos ? 'P' + s.classPos : '') + '</b>');
+      var s = x.sum || {}; return row('live', x.user, at.k === 'live' && String(x.user) === at.v, 'data-type="live"', esc(x.name), esc(trackName(x.track) + ', ' + sesName(x.session)), '<b class="p">' + (s.classPos > 0 ? 'P' + s.classPos : '') + '</b>');
     }).join('');
     if (t === 'race') {
       var r0 = at.k === 'race' && raceAt();
@@ -448,7 +448,7 @@
     if (!x) { $('lvAge').textContent = ''; put('lvHead', head('<b>' + esc(m ? m.name : 'Your team-mate') + '</b>', gone ? 'Not driving now' : 'Looking...', [])); return; }
     var s = x.sum || {}, full = !!x.car, c = x.car || { model: s.model, inPits: s.inPits }, t = x.top || { lap: s.lap, classPos: s.classPos, overall: s.overall, timeLeft: s.timeLeft }, ve = c.ve || {}, fu = c.fuel || {}, name = c.driver || x.name;
     $('lvAge').textContent = gone ? 'not live any more' : full ? 'updated ' + Math.max(0, Math.round((Date.now() - (x.fullAt || x.at)) / 1000)) + ' s ago' : 'car, energy and laps can take 30 s';
-    put('lvHead', head((gone ? '' : '<span class="lp-live">Live</span>') + '<b>' + esc(name) + '</b> at <b>' + esc(trackName(x.track)) + '</b>, ' + esc([sesName(x.session), c.model || x.entry, c.inPits && 'in the pits'].filter(Boolean).join(', ')), t.classPos ? 'P' + t.classPos + ' in class' : 'On track',
+    put('lvHead', head((gone ? '' : '<span class="lp-live">Live</span>') + '<b>' + esc(name) + '</b> at <b>' + esc(trackName(x.track)) + '</b>, ' + esc([sesName(x.session), c.model || x.entry, c.inPits && 'in the pits'].filter(Boolean).join(', ')), t.classPos > 0 ? 'P' + t.classPos + ' in class' : 'On track',
       [t.lap > 0 && ['Lap', t.lap], t.timeLeft >= 0 ? ['Time left', F.clock(t.timeLeft)] : t.lapsLeft >= 0 && ['Laps left', Math.ceil(t.lapsLeft)], t.overall > 0 && ['Overall', 'P' + t.overall], t.last > 0 && ['Last lap', F.lap(t.last)], t.best > 0 && ['Best', F.lap(t.best)],
         ve.now >= 0 && full && ['Energy', F.pct(ve.now, 0) + (ve.laps > 0 ? ', ' + ve.laps.toFixed(1) + ' laps' : ''), F.veColor && F.veColor(ve.now, { none: '', low: 'loss', mid: 'warn', ok: '' })], fu.now > 0 && ['Fuel', fu.now.toFixed(1) + ' L' + (fu.avg > 0 ? ', ' + fu.avg.toFixed(2) + ' a lap' : '')]]));
     // the stints of this session from their app: who drove the earlier ones is not known
@@ -504,7 +504,7 @@
     P.dialog.confirm('Turn the join link off? Nobody can join with it any more.', { ok: 'Turn off', danger: true }).then(function (y) { if (y) api('linkOff', { team: tid }).then(function () { $('invOut').innerHTML = ''; return loadTeam(); }).then(function () { info('The join link is off.'); }, fail); });
   };
   $('joinMode').onchange = function () { api('joinMode', { team: team.id, join: this.value }).then(function () { info('Saved.'); }, function (e) { loadTeam().then(function () { fail(e); }); }); };
-  // the account-wide switch (Settings > Online): off = the server keeps my sheet but my teams do not see it
+  // the account-wide switch (Settings): off = the server keeps my sheet but my teams do not see it
   $('shareChk').onchange = function () { H.online('share', { pace: this.checked }).then(function (s) { st.sharePace = s.sharePace; return loadTeam(); }).then(function () { info('Saved.'); }, function (e) { manage(); fail(e); }); };
   $('renameTeamBtn').onclick = function () {
     var tid = team.id, old = team.name;

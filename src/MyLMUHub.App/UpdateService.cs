@@ -144,7 +144,7 @@ public sealed class UpdateService : IDisposable
                 using (var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                 {
                     var buf = new byte[1 << 16]; long got = 0; int n;
-                    while ((n = await src.ReadAsync(buf)) > 0) { await dst.WriteAsync(buf.AsMemory(0, n)); hash.AppendData(buf, 0, n); got += n; Progress = assetSize > 0 ? (double)got / assetSize : 0; }
+                    while ((n = await src.ReadAsync(buf).AsTask().WaitAsync(TimeSpan.FromSeconds(60))) > 0) { await dst.WriteAsync(buf.AsMemory(0, n)); hash.AppendData(buf, 0, n); got += n; Progress = assetSize > 0 ? (double)got / assetSize : 0; }
                     if (got != assetSize) throw new Exception("download incomplete");
                     if (Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant() != sha) throw new Exception("download damaged (checksum)");
                 }

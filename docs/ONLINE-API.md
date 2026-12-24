@@ -1,6 +1,6 @@
 # What My LMU Hub sends to the online service
 
-The desktop app is fully offline unless **Online** is switched on (Settings > Online). Online off = the app makes **no** calls to the service.
+The desktop app is fully offline unless **Online** is switched on (log in with Discord: **Offline** at the top right, or in Settings). Online off = the app makes **no** calls to the service.
 Online on = only the calls below, to `https://app.mylmuhub.com` (the product site `mylmuhub.com` is the same server). The server code is private
 (it keeps accounts and the leaderboard fair); this page and the app's own source (`OnlineClient`) are the full list of what leaves your PC.
 The plain-words version for players is on https://mylmuhub.com/sends/ ; what the server keeps is on https://mylmuhub.com/privacy/ .
@@ -15,7 +15,7 @@ The plain-words version for players is on https://mylmuhub.com/sends/ ; what the
 |---|---|---|
 | `POST /api/v2/me/laps` | one lap file (gzip, base64): track, car, class, game version, wet/dry, trace of speed / throttle / brake / gear / x,z. **Driver name and exact start time are removed first.** | your fastest valid dry lap per track + car + game version, when you beat it |
 | `POST /api/v2/me/pace` | per track + car: race pace, best lap, laps (numbers only) | after your pace sheet changes |
-| `POST /api/v2/me/public {public}` | the "share my laps publicly" switch | on login and when you change it |
+| `POST /api/v2/me/public {public}` | the "Fastest laps" switch in Settings | on login and when you change it |
 | `POST /api/v2/me/name {name}` | your display name | when you change it in Settings |
 
 ## Sent only when you click
@@ -32,11 +32,11 @@ clicked), `/leaderboard`, `/leaderboard/tracks`, `/community` (the project's Dis
 Public, no login: `GET /api/v2/public/board[/tracks]` (the website's leaderboard: names, cars, times), `GET /api/v2/s/{code}` and its file (a share link).
 
 ## Live
-`POST /api/v2/live` while you drive (Online on, Settings > Online "Share my live sessions" not off): every 30 s a SUMMARY (track, session, car entry, driver name, lap,
+`POST /api/v2/live` while you drive (Online on, "Live sessions" in Settings not off): every 30 s a SUMMARY (track, session, car entry, driver name, lap,
 position, time left). The answer says whether a team-mate watches you; only then, every 2 s, the full data too: car (tyres, damage, energy, fuel, settings),
 top bar (lap times) and this session's laps. `DELETE /api/v2/live` when you stop. The server holds it in memory only (gone 75 s after the last send) and
 shows it only to people who share a team with you. `GET /api/v2/live` (team-mates driving: summaries) and `GET /api/v2/live/{id}` (watching one of them)
 send nothing of yours.
 
 ## Never sent
-Your game folder, screenshots, other files, your Windows user name, strategy plans, layouts, settings, AI keys, recorded laps other than those above.
+Your game folder, screenshots, other files, your Windows user name, strategy plans, layouts, settings, recorded laps other than those above.

@@ -17,7 +17,6 @@ public sealed class DataPump : IDisposable
         public override double Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o) => r.GetDouble();
         public override void Write(Utf8JsonWriter w, double v, JsonSerializerOptions o) { if (double.IsFinite(v)) w.WriteNumberValue(Math.Round(v, 3)); else w.WriteNullValue(); }
     }
-    public string LastError { get; private set; } = "";
     volatile RaceSnapshot lastSnap;
     string loadedTrack; bool trackSaved; int mapVersion = -1;
     readonly StintTracker stints = new(LoadLog()); readonly object stintGate = new();
@@ -97,7 +96,7 @@ public sealed class DataPump : IDisposable
                         if (Team != null && web != null)
                         {
                             var lf = engine.FocusCar;
-                            if (lf != null && lf.IsPlayer) Team.PushLive(snap.Session.TrackName, snap.Session.SessionId, lf.Entry, lf.Driver, web.Event?.RaceMinutes ?? -1, engine.Car, engine.Top);
+                            if (lf != null && lf.IsPlayer) Team.PushLive(snap.Session.TrackName, snap.Session.SessionId, lf.Entry, lf.Driver, web.RaceMinutes, engine.Car, engine.Top);
                             else
                             {
                                 Team.StopLive();
@@ -108,9 +107,8 @@ public sealed class DataPump : IDisposable
                         json = JsonSerializer.Serialize(new { type = "state", standings, top = topOut, car = carOut, track = engine.Track, forecast, pb, rel = engine.Rel, pred = engine.Pred }, Opt);
                     }
                     if (json != last) { server.Broadcast(json); last = json; }              // nothing changed: nothing is sent
-                    LastError = "";
                 }
-                catch (Exception ex) { LastError = ex.Message; }
+                catch (Exception) { }                                                      // one bad reading: the next one is 0.1 s away
             }
         }
         catch (OperationCanceledException) { }
@@ -135,10 +133,10 @@ public sealed class DataPump : IDisposable
         }
     }
 
-    /// <summary>/api/race-live: the session now (numbers), the followed car and its race so far (StintTracker). The strategy page polls it while open.</summary>
-    /// <summary>The team server (live sessions: yours out while you drive, a team-mate's in while you spectate them). null = none.</summary>
+    /// <summary>The online service (live sessions: yours out while you drive, a team-mate's in while you spectate them). null = none.</summary>
     public TeamClient Team { get; set; }
 
+    /// <summary>/api/race-live: the session now (numbers), the followed car and its race so far (StintTracker). The strategy page polls it while open.</summary>
     public object RaceLive()
     {
         var s = lastSnap; RaceLog log; var f = engine.FocusCar;
@@ -157,7 +155,6 @@ public sealed class DataPump : IDisposable
             // seen 2026-11-15) and what a repair costs; the Live tab's damage card
             damage = web?.Repair is { } rp && car != null && rp.Is(car) ? new { aero = rp.Aero, susp = rp.Susp, live = car.IsPlayer, fixAero = rp.FixAero, fixAll = rp.FixAll, fixRandom = rp.FixRandom, fixConcurrent = rp.FixConcurrent } : null,
             leader = lead == null ? null : new { driver = lead.Driver, cls = lead.Cls, laps = lead.Laps, last = lead.Last, best = lead.Best, est = lead.EstLap, into = lead.TimeInto, me = car != null && lead.Slot == car.Slot },
-            @event = web?.Event,                                                                 // race length, fuel / VE limits (quick race planner)
         };
     }
 
@@ -165,7 +162,7 @@ public sealed class DataPump : IDisposable
     // plus a history of the last 50 changes, so a session can be checked afterwards. Dent zones 0..7 (0 none, 1 light, 2 heavy), detached, the condition shown.
     string lastDamage; readonly Queue<string> damageHist = new();
     // DIAGNOSTIC (owner: the yellow on the map lit the whole track): the game's raw flag values and what the map made of them, a line each time they change
-    // (the last 100), in webapilags-live.txt
+    // (the last 100), in webapi\flags-live.txt
     string lastFlags; readonly Queue<string> flagHist = new();
     // DIAGNOSTIC (owner: the relative widget should match the game's relative MFD exactly): every 30 s in a race, the cars next to the focus car with the app's
     // gap (Relative.cs) and the game's own text for that car from its UI websocket (LiveStandings gapToRelativeTxt: is it the MFD's relative?). The last 400

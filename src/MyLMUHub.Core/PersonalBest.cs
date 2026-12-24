@@ -15,7 +15,7 @@ public sealed class PbView
     public double Last { get; set; } = -1;         // your last lap this session
     public string Track { get; set; } = "";        // what it looked for (shown when nothing is found)
     public string Car { get; set; } = "";          // the class it looked for
-    public string SetWith { get; set; } = "";      // the car the best lap was driven in          // the class it looked for
+    public string SetWith { get; set; } = "";      // the car the best lap was driven in
 }
 
 /// <summary>Your best laps per track + class: from the result files (Race Pace sessions = only laps driven under your names) and the laps YOU drive live.
@@ -40,7 +40,7 @@ public sealed class PersonalBest
     /// <summary>Classes: the same name ignoring case / punctuation ("GT3" = "gt3", "LMP2_ELMS" = "LMP2 ELMS").</summary>
     public static bool SameClass(string a, string b) { string x = Norm(a); return x.Length > 1 && x == Norm(b); }
 
-    /// <summary>Classes: the same name ignoring case / punctuation ("GT3" = "gt3", "LMP2_ELMS" = "LMP2 ELMS").</summary>: the lap row ([n, t, s1, s2, s3, flags, ...]) and its session; null = none.</summary>
+    /// <summary>Your best lap on this track in this class: the lap row ([n, t, s1, s2, s3, flags, ...]) and its session; null = none.</summary>
     public static (double?[] Lap, PaceSession Session)? Find(IEnumerable<PaceSession> sessions, string track, string cls)
     {
         (double?[] Lap, PaceSession Session)? best = null;

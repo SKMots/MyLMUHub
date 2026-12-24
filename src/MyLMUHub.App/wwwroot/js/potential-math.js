@@ -5,7 +5,7 @@
   var P = root.MyLMUHub = root.MyLMUHub || {}, M = P.paceMath, R = P.paceRef;
   var DAY = 86400;
 
-  // sessions on an older game version than the sheet's patch for that track + class (else the newest you drove) never count (as on the Race Pace page)
+  // sessions on an older game version than the sheet's patch for that track + class (else the newest you drove) never count (as on Tracks)
   function markOld(sessions, ref) {
     var cur = null; sessions.forEach(function (s) { var m = R.major(s.version); if (m && (!cur || m > cur)) cur = m; });
     sessions.forEach(function (s) { var rf = R.lookup(ref, s.track, s.layout, s['class']); s.old = R.isOld(s.version, rf && rf.patch, cur); });

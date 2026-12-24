@@ -156,7 +156,7 @@ public sealed class TeamClient
                         if (row is JsonObject o) { var x = (JsonObject)o.DeepClone(); x["user"] = L(sh, "user"); x["name"] = S(sh, "name"); x["me"] = B(sh, "me") == true; flat.Add(x); }
                 return (200, flat.ToJsonString());
             }
-            // my race pace sheet (per track + car from my result files): ONE sheet for all my teams; "share" (Settings > Online) = my teams see it
+            // my race pace sheet (per track + car from my result files): ONE sheet for all my teams; "share" (Settings) = my teams see it
             case "sharePace":
             {
                 if (b["rows"] is not JsonArray rows || rows.Count > 400) return (400, "{}");
@@ -321,7 +321,7 @@ public sealed class TeamClient
     // ---- live sessions v2 (B9, owner 2026-12-17; ONLINE-SERVICE-PLAN 16.4): while you drive, a SUMMARY (track, car, lap, position) goes to your teams every 30 s;
     // only when the answer says a team-mate watches, the full car + top bar + laps go every 2 s. While you spectate a team-mate whose app does the same,
     // the dashboard shows THEIR numbers (exact tyres, fuel, VE, damage) - spectating them counts as watching. Share: "events" (sessions of an event with a
-    // race of 2 h or more), "all", "off" (Settings > Online). Nothing is sent while Online is off.
+    // race of 2 h or more), "all", "off" (Settings). Nothing is sent while Online is off.
     DateTime liveSent = DateTime.MinValue, livePolled = DateTime.MinValue, oneAsked = DateTime.MinValue; volatile bool liveBusy, livePolling, oneBusy, liveOn, liveWatched;
     volatile JsonArray liveList = new(); volatile JsonObject liveOne;
     readonly Dictionary<string, (long At, CarView Car, TopBarView Top)> liveCars = new();

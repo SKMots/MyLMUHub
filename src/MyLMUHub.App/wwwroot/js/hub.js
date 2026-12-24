@@ -1,4 +1,4 @@
-// My LMU Hub pages (home, Race Pace): the shared header (logo, live line, menu, your name) and small helpers.
+// My LMU Hub pages: the shared header (logo, live line, menu, your name) and small helpers.
 // Race Control opens as its own app window (POST api/open) so it can sit full screen on another monitor; outside the app (index.html opened from disk) it is a link.
 (function (root) {
   'use strict';
@@ -149,7 +149,7 @@
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') helpClose(); });
   // ---------- keyboard: rows, cards and links that only have a click handler. Tab reaches them (a list = one stop, then arrow up / down), Enter / Space = a click ----------
-  var CLICKS = '.click, .back, .liveb, a:not([href]), .prow[data-prof], .rcard[data-race], .lb-row[data-b], .news [data-prof], .news [data-race]';
+  var CLICKS = '.click, .back, a:not([href])';
   function keyable() {
     document.querySelectorAll('body :is(' + CLICKS + '):not([tabindex])').forEach(function (e) {
       var row = e.tagName === 'TR', p = e.previousElementSibling;
@@ -255,7 +255,7 @@
   }
 
   // your race pace to your teams (owner 2026-11-16: it was sent only from the Team tab; v2 B5: ONE sheet for all your teams): per track + car (the Team tab's
-  // sheet), sent when it changed. Settings > Online "share my race pace" decides if your teams see it (the app sends the flag with it).
+  // sheet), sent when it changed. "Race pace" in Settings decides if your teams see it (the app sends the flag with it).
   function teamApi(op, body) { return fetch('api/team?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MLH': '1' }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(r.status); return j; }); }); }
   // B6: each row also carries the alien race pace of its track + class (the portal's level bars); shortcut: sessions on an older game version are not left out here
   function shareTeams(sessions) {
@@ -329,8 +329,6 @@
     var b = el.querySelector('.on'), w = el.offsetWidth; el.classList.toggle('glide', !!b && w > 0); if (!b || !w) return;
     el.style.setProperty('--l', b.offsetLeft + 'px'); el.style.setProperty('--r', (w - b.offsetLeft - b.offsetWidth) + 'px');
   }
-  // a page change inside one page (docs/DESIGN.md section 4): the new part grows from what you clicked, one fade + scale (hub.css .grow-in). at = middle(what you clicked), taken
-  // before the page changes. The class goes away after it, so nothing stays on its own layer
   // where a panel opens (Settings): ON the card it belongs to, its side on the card's side; a = that card, v = the free part of the window; under = it hangs under a button
   function spot(a, w, h, v, under) {
     var l = a.left + w <= v.right ? a.left : a.right - w >= v.left ? a.right - w : (a.left + a.right - w) / 2, t = under ? a.bottom + 8 : a.top;
@@ -346,6 +344,8 @@
     s.style.left = Math.max(0, Math.min(at.left + at.width / 2 - s.offsetWidth / 2, p.right - s.offsetWidth) - p.left) + 'px'; s.style.top = (at.top - p.top - s.offsetHeight - 8) + 'px';
     clearTimeout(sayT); sayT = setTimeout(function () { s.classList.remove('on'); }, bad ? 6000 : 2500);
   }
+  // a page change inside one page (docs/DESIGN.md section 4): the new part grows from what you clicked, one fade + scale (hub.css .grow-in). at = middle(what you clicked), taken
+  // before the page changes. The class goes away after it, so nothing stays on its own layer
   function grow(el, at) {
     if (!at || root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var r = el.getBoundingClientRect(); el.style.transformOrigin = (at[0] - r.left) + 'px ' + (at[1] - r.top) + 'px'; el.classList.add('grow-in');

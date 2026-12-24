@@ -133,7 +133,8 @@ public sealed class DashServer : IDisposable
             }
             LanOn = true; LanError = ""; return "";
         }
-    }    object NetInfo() => new { on = LanOn, error = LanError, port, urls = LanOn ? LanAccess.Addresses().Select(a => $"http://{a}:{port}/").ToList() : new List<string>() };
+    }
+    object NetInfo() => new { on = LanOn, error = LanError, port, urls = LanOn ? LanAccess.Addresses().Select(a => $"http://{a}:{port}/").ToList() : new List<string>() };
     async Task Net(HttpListenerContext ctx)
     {
         if (ctx.Request.HttpMethod == "POST")
@@ -198,9 +199,9 @@ public sealed class DashServer : IDisposable
                 if (ctx.Request.HttpMethod == "POST")
                 {
                     if (!here) { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("only on the PC the app runs on")); return; }
-                    using var ms = new MemoryStream(); await ctx.Request.InputStream.CopyToAsync(ms);
+                    var body = await Body(ctx, 1_000_000);
                     SessionsBody b;
-                    try { b = ms.Length is > 0 and < 1_000_000 ? JsonSerializer.Deserialize<SessionsBody>(ms.ToArray(), Opt) : null; }
+                    try { b = body is { Length: > 0 } ? JsonSerializer.Deserialize<SessionsBody>(body, Opt) : null; }
                     catch (Exception) { await Send(ctx, 400, "text/plain", Encoding.UTF8.GetBytes("not json")); return; }
                     int n = b == null ? 0 : SessionsDo?.Invoke(b.Do ?? "", b.Files, b.Name) ?? 0;
                     await Send(ctx, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"changed\":" + n + "}")); return;
@@ -216,9 +217,8 @@ public sealed class DashServer : IDisposable
                     if (pq["do"] == "export") { string ex = LapRecorder.Export(pq["folder"], pq["id"]); await Send(ctx, ex == null ? 404 : 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { file = ex }, Opt)); return; }
                     if (pq["do"] == "import")
                     {
-                        using var ims = new MemoryStream(); var ib = new byte[81920]; int ir;   // read at most 4 MB + 1: LapFile.Clean says no to more
-                        while ((ir = await ctx.Request.InputStream.ReadAsync(ib)) > 0 && ims.Length <= (4 << 20)) ims.Write(ib, 0, ir);
-                        await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapRecorder.Import(ims.ToArray(), "file"), Opt)); return;
+                        if (await Body(ctx, 4 << 20) is not { } lap) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
+                        await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(LapRecorder.Import(lap, "file"), Opt)); return;
                     }
                     string zip; try { zip = LapsPackage?.Invoke(); } catch (Exception ex) { await Send(ctx, 500, "text/plain", Encoding.UTF8.GetBytes(ex.Message)); return; }
                     await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(new { zip }, Opt)); return;
@@ -251,10 +251,8 @@ public sealed class DashServer : IDisposable
             {
                 // only this PC, only POST with the page's own header (a web page elsewhere cannot send it without the app's say-so), a small body
                 if (!here || ctx.Request.HttpMethod != "POST" || ctx.Request.Headers["X-MLH"] != "1") { await Send(ctx, 403, "text/plain", Encoding.UTF8.GetBytes("no")); return; }
-                if (ctx.Request.ContentLength64 > 64 * 1024) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
-                string body; using (var rd = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) body = await rd.ReadToEndAsync();
-                if (body.Length > 64 * 1024) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
-                var (code, json) = await (path == "/api/team" ? Team : Online)(ctx.Request.QueryString["op"] ?? "", body);
+                if (await Body(ctx, 64 * 1024) is not { } body) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
+                var (code, json) = await (path == "/api/team" ? Team : Online)(ctx.Request.QueryString["op"] ?? "", Encoding.UTF8.GetString(body));
                 await Send(ctx, code, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json)); return;
             }
             if (path == "/api/segments" && Segments != null) { var r = Segments(ctx.Request.QueryString["key"]); await Send(ctx, r == null ? 404 : 200, "application/json; charset=utf-8", r == null ? Encoding.UTF8.GetBytes("{}") : JsonSerializer.SerializeToUtf8Bytes(r, Opt)); return; }
@@ -268,7 +266,7 @@ public sealed class DashServer : IDisposable
     {
         string rel = Uri.UnescapeDataString(path.TrimStart('/')); if (rel.Length == 0) rel = "index.html";
         string full = Path.GetFullPath(Path.Combine(wwwroot, rel));
-        if (!full.StartsWith(wwwroot, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) { await Send(ctx, 404, "text/plain", Encoding.UTF8.GetBytes("not found")); return; }   // no path tricks outside wwwroot
+        if (!full.StartsWith(wwwroot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) { await Send(ctx, 404, "text/plain", Encoding.UTF8.GetBytes("not found")); return; }   // no path tricks outside wwwroot
         Mime.TryGetValue(Path.GetExtension(full), out string mime);
         ctx.Response.Headers["Cache-Control"] = "no-cache";
         await Send(ctx, 200, mime ?? "application/octet-stream", await File.ReadAllBytesAsync(full));
@@ -286,10 +284,10 @@ public sealed class DashServer : IDisposable
         }
         else if (ctx.Request.HttpMethod == "PUT" || ctx.Request.HttpMethod == "POST")
         {
-            using var ms = new MemoryStream(); await ctx.Request.InputStream.CopyToAsync(ms);
-            if (ms.Length > 1_000_000) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
-            try { using var _ = JsonDocument.Parse(ms.ToArray()); } catch (Exception) { await Send(ctx, 400, "text/plain", Encoding.UTF8.GetBytes("not json")); return; }
-            SafeFile.WriteAllBytes(file, ms.ToArray());
+            var body = await Body(ctx, 1_000_000);
+            if (body == null) { await Send(ctx, 413, "text/plain", Encoding.UTF8.GetBytes("too big")); return; }
+            try { using var _ = JsonDocument.Parse(body); } catch (Exception) { await Send(ctx, 400, "text/plain", Encoding.UTF8.GetBytes("not json")); return; }
+            SafeFile.WriteAllBytes(file, body);
             await Send(ctx, 200, "text/plain", Encoding.UTF8.GetBytes("ok"));
         }
         else await Send(ctx, 405, "text/plain", Encoding.UTF8.GetBytes("method not allowed"));
@@ -301,9 +299,9 @@ public sealed class DashServer : IDisposable
             await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(SpectateInfo?.Invoke(), Opt));
         else if (ctx.Request.HttpMethod == "PUT" || ctx.Request.HttpMethod == "POST")
         {
-            using var ms = new MemoryStream(); await ctx.Request.InputStream.CopyToAsync(ms);
+            var body = await Body(ctx, 10_000);
             SpectateTarget t;
-            try { t = ms.Length is > 0 and < 10_000 ? JsonSerializer.Deserialize<SpectateTarget>(ms.ToArray(), Opt) : null; }
+            try { t = body is { Length: > 0 } ? JsonSerializer.Deserialize<SpectateTarget>(body, Opt) : null; }
             catch (Exception) { await Send(ctx, 400, "text/plain", Encoding.UTF8.GetBytes("not json")); return; }
             if (t != null && string.IsNullOrWhiteSpace(t.Driver) && string.IsNullOrWhiteSpace(t.Entry)) t = null;
             SpectateSet?.Invoke(t);
@@ -318,9 +316,9 @@ public sealed class DashServer : IDisposable
             await Send(ctx, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(PaceInfo?.Invoke(ctx.Request.QueryString["light"] != "1"), Opt));
         else if (ctx.Request.HttpMethod == "PUT" || ctx.Request.HttpMethod == "POST")
         {
-            using var ms = new MemoryStream(); await ctx.Request.InputStream.CopyToAsync(ms);
+            var body = await Body(ctx, 10_000);
             PaceBody b;
-            try { b = ms.Length is > 0 and < 10_000 ? JsonSerializer.Deserialize<PaceBody>(ms.ToArray(), Opt) : null; }
+            try { b = body is { Length: > 0 } ? JsonSerializer.Deserialize<PaceBody>(body, Opt) : null; }
             catch (Exception) { await Send(ctx, 400, "text/plain", Encoding.UTF8.GetBytes("not json")); return; }
             if (b != null) PaceSet?.Invoke(b.Names, ctx.Request.IsLocal ? b.Folder : null);         // the results folder only from this PC
             await Send(ctx, 200, "text/plain", Encoding.UTF8.GetBytes("ok"));
@@ -328,8 +326,17 @@ public sealed class DashServer : IDisposable
         else await Send(ctx, 405, "text/plain", Encoding.UTF8.GetBytes("method not allowed"));
     }
 
+    /// <summary>What a page sent, read up to max bytes; null = it was more.</summary>
+    static async Task<byte[]> Body(HttpListenerContext ctx, int max)
+    {
+        using var ms = new MemoryStream(); var buf = new byte[16384]; int n;
+        while ((n = await ctx.Request.InputStream.ReadAsync(buf)) > 0) { if (ms.Length + n > max) return null; ms.Write(buf, 0, n); }
+        return ms.ToArray();
+    }
+
     static async Task Send(HttpListenerContext ctx, int status, string mime, byte[] body)
     {
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff"; ctx.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";   // no other website can show the app in a frame
         ctx.Response.StatusCode = status; ctx.Response.ContentType = mime; ctx.Response.ContentLength64 = body.Length;
         await ctx.Response.OutputStream.WriteAsync(body, 0, body.Length); ctx.Response.Close();
     }

@@ -45,9 +45,9 @@ public sealed class OnlineClient
         file = Path.Combine(dir ?? AppPaths.Dir, "online.json");
         try
         {
-            if (File.Exists(file))
+            if (SafeFile.Read(file, t => JsonSerializer.Deserialize<Saved>(t)) is { } saved)       // waits when the file is in use for a moment, so you are not logged out
             {
-                opts = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file)) ?? new Saved();
+                opts = saved;
                 key = opts.Key.Length == 0 ? "" : Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(opts.Key), null, DataProtectionScope.CurrentUser));
             }
         }

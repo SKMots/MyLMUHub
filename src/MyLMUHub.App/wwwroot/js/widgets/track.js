@@ -52,7 +52,7 @@
       var seen = {}, list = [];
       cars.forEach(function (c) { var k_ = clsOf(c); if (!seen[k_[2]]) { seen[k_[2]] = 1; list.push(k_); } });
       var key = list.map(function (x) { return x[2]; }).join('|'); if (e.legend._k === key) return; e.legend._k = key;
-      function line(col, name) { return '<div><i style="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:10px;vertical-align:-1px;background:' + col + '"></i>' + name + '</div>'; }
+      function line(col, name) { return '<div><i style="display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:10px;vertical-align:-1px;background:' + col + '"></i>' + String(name).replace(/[&<]/g, '') + '</div>'; }
       e.legend.innerHTML = cars.length ? line(K.me, 'You') + list.map(function (x) { return line(x[1], x[2]); }).join('') : '';
     }
     var RING = k.show('ring'); e.ring = D.box('pw-map-ring', e.mapBox, 0, 0, bw, bh); e.rdots = [];

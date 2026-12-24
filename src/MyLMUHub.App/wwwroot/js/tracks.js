@@ -1,4 +1,4 @@
-// Tracks page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7). Replaces Race Pace + Improve once the owner has tested it.
+// Tracks page (Analyse; owner 2026-12-22: direction B, docs/DESIGN.md section 7).
 // Left: your level in one class and its tracks (one row per track, every layout its own), most to gain first. Right: the chosen track (#t=key&k=class, one car: &c=car;
 // without it the one you drove last): your level there, a bar per session (opens it on Sessions), your cars, the turns that cost the most. #level: level + progress.
 // The online leaderboard: a short list on the track, &board=1 = everyone (board.js); Compare opens lap.js here: &board=1&lap=<yours>&b=<theirs>.

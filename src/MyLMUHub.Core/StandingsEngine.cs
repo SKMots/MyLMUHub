@@ -93,7 +93,6 @@ public sealed class StandingsEngine
     readonly PredictionTracker predTracker = new();
 
     /// <summary>The focus car of the last Build (null = none): the strategy planner follows it.</summary>
-
     public CarSnap FocusCar { get; private set; }
     /// <summary>The learned outline of the current track (sent to the page separately when Track.MapVersion changes).</summary>
     public TrackMap Map { get; } = new();

@@ -7,7 +7,7 @@ namespace MyLMUHub.App;
 /// <summary>Your segment times (SegmentRecorder) per track + car: %AppData%\MyLMUHub\segments\*.json, one small file each, written once per valid lap.
 /// Keeps the last 50 laps, your best ever time in every segment (and when), the best lap's own segments and where the segments are (to draw them),
 /// where the sector lines are, and a small summary of every session (the last 100: laps within 5 % of your best lap, per segment their sum, sum of squares
-/// and best) so the Improve page can say which places keep costing you time over many sessions.
+/// and best) so Tracks can say which places keep costing you time over many sessions.
 /// Your best lap's driving line (where the car went, km/h, throttle, brake: SegmentLap.Line) goes to segments\lines\(the same name)\best.json: it gives the maps their shape
 /// and the turns. Older versions also kept one file per lap and optimal.json there; those files are left alone.</summary>
 public sealed class SegmentStore
@@ -82,7 +82,7 @@ public sealed class SegmentStore
         }
     }
 
-    // a lap more than 5 % slower than your best lap (traffic, a spin) is left out of the session summary, as on the Race Pace page
+    // a lap more than 5 % slower than your best lap (traffic, a spin) is left out of the session summary, as on Tracks
     static void AddToSession(Record rec, SegmentLap lap, long now)
     {
         rec.Sessions ??= new();

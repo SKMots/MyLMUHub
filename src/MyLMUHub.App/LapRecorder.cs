@@ -335,9 +335,8 @@ public sealed class LapRecorder : IDisposable
         return list;
     }
 
-    /// <summary>V4.4: your fastest valid lap (not a pit lap) per track + car folder: what the team server gets (TeamClient).</summary>
-    /// B7: per track + car folder AND game version (verOf: the session's start in unix s -> version, 0 = not known yet: skipped) your fastest lap that is valid,
-    /// not a pit lap and dry (wettest moment at most DryMax; laps from before B7 have no wetness and count as dry). What goes online (TeamClient.SendLaps).
+    /// <summary>Per track + car folder AND game version (verOf: the session's start in unix s -> version, 0 = not known yet: skipped) your fastest lap that is valid,
+    /// not a pit lap and dry (wettest moment at most DryMax; laps from before B7 have no wetness and count as dry). What goes online (TeamClient.SendLaps).</summary>
     public static List<(string Folder, string Id, double Ver, double Time)> Bests(Func<long, double> verOf)
     {
         var best = new Dictionary<(string, double), (string Id, double Time)>();
