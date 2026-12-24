@@ -292,7 +292,7 @@ public sealed class TeamClient
             var outList = new List<object>();
             foreach (var s in races)
             {
-                if (!sums.TryGetValue(s.File, out var d)) { d = pace.RaceSummary(s.File); if (d == null) continue; sums[s.File] = d; }
+                if (!sums.TryGetValue(s.File, out var d)) { d = pace.RaceSummary(s.File); if (d == null) continue; if (d.Complete || !d.Special) sums[s.File] = d; }   // unfinished: read again, the rest may come in a later file
                 var id = RaceId(d); var oldId = OldRaceId(d);
                 string KeyIn((long Id, string Name, Dictionary<string, bool> Keys, List<string> Entries, List<string> People) t) => t.Keys.ContainsKey(id) ? id : t.Keys.ContainsKey(oldId) ? oldId : null;
                 var sentTo = info.Where(t => KeyIn(t) != null).Select(t => t.Id).ToList();
