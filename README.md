@@ -5,7 +5,7 @@
 <p align="center"><b>See where your lap loses time, and follow your race on a second screen. Free, for Le Mans Ultimate.</b><br>
 One Windows app, no SimHub, no install. Made for endurance racers, and for watching your team-mate drive.</p>
 
-<p align="center"><a href="https://github.com/SKMots/MyLMUHub/releases/latest"><b>Download the latest release</b></a></p>
+<p align="center"><a href="https://github.com/SKMots/MyLMUHub/releases/latest"><b>Download the latest release</b></a> · <a href="https://mylmuhub.com/"><b>Website: mylmuhub.com</b></a> · <a href="https://mylmuhub.com/dashboard/try/">Try the dashboard in your browser</a></p>
 
 ![Lap viewer](docs/images/lap-viewer.png)
 
