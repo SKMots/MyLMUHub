@@ -92,7 +92,7 @@ Needs Windows 10 or 11 with the Microsoft Edge WebView2 Runtime (already on most
 
 **Keys:** **E** edits the layout, **F11** is full screen, **F12** opens the developer tools.
 
-Also: **guest mode** (a friend drives on your account without mixing into your stats), **start with Windows** (quietly in the tray, so it records from the first lap), and **updates itself** with a list of what is new.
+Also: **guest mode** (a friend drives on your account without mixing into your stats), **start with Windows** (quietly in the tray, so it records from the first lap), and **updates itself** when it starts (never while the game runs), with a list of what is new.
 
 ## Build it yourself
 Needs Windows and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).

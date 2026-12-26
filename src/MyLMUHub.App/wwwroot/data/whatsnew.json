@@ -1,5 +1,13 @@
 [
   {
+    "v": "5.0.5",
+    "title": "Updates install themselves",
+    "items": [
+      "A new version now installs itself when the app starts. Never while Le Mans Ultimate is running. A version that comes out while the app is open still shows the Update button.",
+      "Fixed: your race pace was often not sent again after you drove more laps, so your team and your stats saw old numbers."
+    ]
+  },
+  {
     "v": "5.0.4",
     "title": "New pages, a new lap viewer and a new start",
     "items": [

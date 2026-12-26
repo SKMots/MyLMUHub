@@ -183,10 +183,12 @@
       if (s.state === 'available') html = '<button class="btn lime" id="updGo" title="' + esc(s.notes || 'A new version is out') + '">Update to v' + esc(s.latest) + '</button>';
       else if (s.state === 'downloading') { html = '<span class="muted">Downloading update ' + Math.round(s.progress * 100) + '%</span>'; soon = 1000; }
       else if (s.state === 'ready') html = '<span class="muted">Restarting...</span>';
+      else if (s.state === 'installed') html = '<span class="muted">v' + esc(s.latest) + ' is used at the next start</span>';
       else if (s.state === 'error') html = '<span class="upd-err" title="' + esc(s.error) + '">Update failed</span> <button class="btn" id="updRetry">Try again</button>';
       else if (s.enabled && updAsked && Date.now() - updAsked < 4000) { html = '<span class="faint">' + esc(v) + ' · checking...</span>'; soon = 1000; }
       else if (s.enabled && updAsked && Date.now() - updAsked < 9000) { html = '<span class="faint">' + esc(v) + ' · up to date</span>'; soon = 1000; }
       else html = s.enabled ? '<button class="upd-v" id="updCheck" title="Check for updates now">' + esc(v) + '</button>' : '<span class="faint" title="Built on this PC: does not update itself">' + esc(v) + '</span>';
+      if (s.state === 'idle' || s.state === 'checking') soon = Math.min(soon, 3000);       // the check at start may install: show its progress
       if (s.dev) html = '<span class="dev-pill" title="The DEV app: its own data, port and the staging server">DEV</span> ' + html;
       if (u._h !== html) { u.innerHTML = html; u._h = html; }
       var go = document.getElementById('updGo'), re = document.getElementById('updRetry');
@@ -273,12 +275,12 @@
         refPace: rf && rf.race && rf.race[0] > 0 ? rf.race[0] : 0, refHot: rf && rf.hot > 0 ? rf.hot : 0 };
     }).filter(function (r) { return r.track && r.car && r.laps > 0 && r.last > 1400000000; });
     if (!rows.length) return;
-    var sig = JSON.stringify(rows), h = String(sig.length) + ':' + sig.slice(-200), old = null;
+    var sig = JSON.stringify(rows), old = null;          // all of it: a part of it misses changes in the newest rows
     try { old = localStorage.getItem('pw-team-pace'); } catch (e) {}
-    if (old === h) return;
+    if (old === sig) return;
     teamApi('status').then(function (st) {
       if (!(st && st.connected && st.reachable)) return;                                // online: the sheet goes up even with no team (the portal's Me page shows it); share = what your teams see
-      return teamApi('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', h); } catch (e) {} document.dispatchEvent(new CustomEvent('pw-shared')); });
+      return teamApi('sharePace', { rows: rows }).then(function () { try { localStorage.setItem('pw-team-pace', sig); } catch (e) {} document.dispatchEvent(new CustomEvent('pw-shared')); });
     }).catch(function () {});
   }
   // not while a guest drives (the pages then show his files)
@@ -297,7 +299,7 @@
       if (document.hidden) return;
       json('api/pace?light=1').then(function (i) {
         if (i.scanning || i.gen === gen) return;
-        gen = i.gen; json('api/pace').then(done, function () {});
+        gen = i.gen; json('api/pace').then(function (d) { done(d); shareMine(d); }, function () {});
       }, function () {});
     }, 5000);
   }

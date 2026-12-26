@@ -30,7 +30,7 @@ public sealed class UpdateService : IDisposable
 
     public static string Current { get; } = (Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
     public bool Enabled => repo.Length > 0;
-    public string State { get; private set; } = "idle";      // off | idle | checking | none | available | downloading | ready | error
+    public string State { get; private set; } = "idle";      // off | idle | checking | none | available | downloading | ready | installed | error
     public string Latest { get; private set; } = "";
     public string Notes { get; private set; } = "";
     public string Error { get; private set; } = "";
@@ -45,7 +45,28 @@ public sealed class UpdateService : IDisposable
         if (!Regex.IsMatch(repo, @"^[\w.-]+/[\w.-]+$")) repo = "";
         if (!Enabled) { State = "off"; return; }
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MyLMUHub/" + Current);
-        timer = new Timer(_ => _ = Check(), null, TimeSpan.FromSeconds(15), TimeSpan.FromHours(3));
+        timer = new Timer(_ => _ = Tick(), null, TimeSpan.FromSeconds(15), TimeSpan.FromHours(3));
+    }
+
+    // a new version installs itself when the app starts; one that comes out while the app is open only gets the button
+    bool starting = true; int tries;
+    async Task Tick()
+    {
+        await Check();
+        if (!starting) return;
+        if (State == "error" && ++tries < 5) { timer.Change(TimeSpan.FromMinutes(1), TimeSpan.FromHours(3)); return; }   // started with Windows: no network yet
+        starting = false;
+        if (AutoInstall(Environment.GetCommandLineArgs(), GameRunning())) Install(auto: true);
+    }
+
+    /// <summary>Not right after an update (a release with a wrong version number would loop), never while the game runs.</summary>
+    public static bool AutoInstall(string[] args, bool gameRunning) => !gameRunning && !args.Contains("--after-update");
+
+    static bool GameRunning()
+    {
+        var p = Process.GetProcessesByName("Le Mans Ultimate");
+        foreach (var x in p) x.Dispose();
+        return p.Length > 0;
     }
 
     public object Info() => new { enabled = Enabled, dev = Channel.Dev, current = Current, state = State, latest = Latest, notes = Notes, error = Error, progress = Math.Round(Progress, 3) };
@@ -61,7 +82,7 @@ public sealed class UpdateService : IDisposable
     public async Task Check()
     {
         if (!Enabled) return;
-        lock (gate) { if (State is "checking" or "downloading" or "ready") return; State = "checking"; }
+        lock (gate) { if (State is "checking" or "downloading" or "ready" or "installed") return; State = "checking"; }
         try
         {
             using var r = await http.SendAsync(Api(Channel.Dev ? $"https://api.github.com/repos/{repo}/releases?per_page=30" : $"https://api.github.com/repos/{repo}/releases/latest"));
@@ -125,7 +146,7 @@ public sealed class UpdateService : IDisposable
     public static bool Newer(string a, string b) => Version.TryParse(a, out var x) && Version.TryParse(b, out var y) && x > y;
 
     /// <summary>Download, check, swap and restart. Runs in the background; State / Progress tell the page how far it is.</summary>
-    public void Install()
+    public void Install(bool auto = false)
     {
         lock (gate) { if (State != "available") return; State = "downloading"; Progress = 0; }
         _ = Task.Run(async () =>
@@ -150,6 +171,7 @@ public sealed class UpdateService : IDisposable
                 }
                 if (r != first) r.Dispose();
                 SafeFile.SwapIn(exe, part, exe + ".old");                                    // fails = this exe is back in its place
+                if (auto && GameRunning()) { State = "installed"; return; }                  // the game started meanwhile: used at the next start
                 State = "ready";
                 var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };            // the same start options, minus an earlier --after-update
                 var a = Environment.GetCommandLineArgs().Skip(1).ToList(); int w = a.IndexOf("--after-update"); if (w >= 0) a.RemoveRange(w, Math.Min(2, a.Count - w));
