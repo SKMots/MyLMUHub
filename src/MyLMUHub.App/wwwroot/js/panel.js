@@ -63,11 +63,12 @@
   // register a SimHub panel widget. strip = theme colour of its accent strip; slots = its own colour parts ([key, name, theme colour]; Background, Border and
   // Top strip are added in front). options = what can be hidden ([key, label]) or set (option objects, see registry.js); kit.show(key) / kit.opt(key, def) read them.
   // Every panel also gets 'Text size'. build(kit, e, K) creates the items (keep them in e) and returns fill(state) (or false to hide the panel)
-  P.panelWidget = function (type, title, x0, y0, w, h, strip, slots, options, build) {
+  // sizeOf (optional) = function (opt) -> { w, h, dir } (design units) when the options ask for another shape than w x h, else nothing
+  P.panelWidget = function (type, title, x0, y0, w, h, strip, slots, options, build, sizeOf) {
     var SL = P.colorSlots(type, [['bg', 'Background', 'panel'], ['border', 'Border', 'border'], ['strip', 'Top strip', strip]].concat(slots)), K = SL.K;
     P.registerWidget({ type: type, title: title, base: { w: u(w), h: u(h) }, colors: SL.list,
       options: options.map(function (o) { return Array.isArray(o) ? { key: o[0], label: o[1] } : o; }).concat([TEXT]), create: function (host, ctx) {
-      var set = ctx && ctx.settings, k = P.panel(host, x0, y0, w, h, K, P.opt(set, 'textSize', 100) / 100 * P.textScale()), e = {}, last = null;
+      var set = ctx && ctx.settings, sz = sizeOf && sizeOf(function (key, def) { return P.opt(set, key, def); }), k = P.panel(host, x0, y0, sz ? sz.w : w, sz ? sz.h : h, K, P.opt(set, 'textSize', 100) / 100 * P.textScale()), e = {}, last = null;
       k.show = function (key) { return P.shown(set, key); };
       k.opt = function (key, def) { return P.opt(set, key, def); };
       // hide items of a part that is switched off (they still get their values, nobody sees them)
@@ -75,7 +76,7 @@
       var fill = build(k, e, K);
       function update(state) { last = state; var on = fill(state) !== false; D.show(k.root, on); }
       function resize(rw, rh) { k.resize(rw, rh); if (last) update(last); }                     // sizes a widget sets itself follow the new box
-      return { update: update, resize: resize, destroy: k.destroy, _e: e };
+      return { update: update, resize: resize, destroy: k.destroy, size: sz ? { w: u(sz.w), h: u(sz.h), dir: sz.dir } : undefined, _e: e };
     } });
     return { BASE_W: u(w), BASE_H: u(h), K: K };
   };

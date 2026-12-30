@@ -7,7 +7,8 @@
 //   { key, label, type: 'select', def, choices: [[v, label]] } a choice   (settings.opt[key])
 //   { key, label, type: 'text', def }                          a short text (settings.opt[key], trimmed, at most 60 characters)
 //   create reads them with P.shown(ctx.settings, key, def) / P.opt(ctx.settings, key, def); after a change the widget is created again.
-// size = {w,h} it is drawn at when that differs from base (e.g. columns hidden) - the layout manager then fits the box to it.
+// size = {w,h} it is drawn at when that differs from base (e.g. columns hidden) - the layout manager then fits the box to it (size.dir = its direction: when that
+// changes, the box turns and keeps its area).
 // Every widget also gets the GENERAL options below (applied by the layout manager).
 (function (root) {
   'use strict';

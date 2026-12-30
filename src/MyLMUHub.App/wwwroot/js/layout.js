@@ -248,7 +248,8 @@
     var now = n.widget.size || n.def.base, cw = this.design.w, ch = this.design.h;
     if (Math.abs(now.w / now.h - was.w / was.h) > 1e-6) {
       var h = it.h, w = Math.round(h * now.w / now.h);
-      if (now.w === was.w) { w = it.w; h = Math.round(w * now.h / now.w); }                             // only the height changed (e.g. fewer rows): keep the width
+      if (now.dir !== was.dir) { w = Math.round(Math.sqrt(it.w * it.h * now.w / now.h)); h = Math.round(w * now.h / now.w); }   // turned (vertical / horizontal): as big as it was
+      else if (now.w === was.w) { w = it.w; h = Math.round(w * now.h / now.w); }                             // only the height changed (e.g. fewer rows): keep the width
       if (w > cw) { w = cw; h = Math.round(w * now.h / now.w); }
       if (h > ch) { h = ch; w = Math.round(h * now.w / now.h); }
       var r = M.clampRect({ x: it.x, y: it.y, w: w, h: h }, cw, ch);

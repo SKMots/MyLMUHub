@@ -41,7 +41,7 @@ Open it on this PC, or on a tablet, phone or second PC at home.
 | **Fuel & virtual energy** | What's left, estimated laps, what to add at the stop, and a live goal: **PUSH**, **ON TARGET** or **LIFT** |
 | **Tyres**, **Car**, **Damage** | Pressure, temperature, wear, brake bias, TC, ABS, and a car seen from above coloured by its damage |
 | **Track map**, **Flags** | Learns each track by itself; cars in class colours; yellow stretches glow |
-| **Weather**, **Track condition** | The forecast as cards, track and air temperature, dry / damp / wet |
+| **Weather**, **Track condition** | The forecast as cards (under each other or side by side), track and air temperature, dry / damp / wet |
 | **Best lap ever**, **Race prediction** | Your best on this track and car; where everyone will finish from real race pace |
 | **Twitch chat** | Your channel's chat, with emotes |
 
