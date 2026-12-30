@@ -51,7 +51,7 @@
         var parts = inst.def.colors || [], byKey = {}; parts.forEach(function (s) { byKey[s.key] = s; });
         var item = inst.item;
         editor.open({ title: inst.def.title, style: st, items: parts, note: 'This widget only. A colour you did not change follows its theme colour.',
-          base: function (k) { return P.theme.themeValue(byKey[k].token, th); }, onChange: function () { lm.restyle(item.id); },
+          base: function (k) { return P.theme.partValue(byKey[k], th); }, onChange: function () { lm.restyle(item.id); },
           options: P.optionStates(inst.def, item.settings),
           onShow: function (key, value) { P.setOption(inst.def, item.settings, key, value); lm.reconfigure(item.id); } });
       } });

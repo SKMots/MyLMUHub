@@ -79,7 +79,8 @@
       dim: '#A6ADB5', sector: '#2E353D', int: '#0A6E8C', accent: '#E06A00', marker: '#E06A00', purple: '#7A3FE0', green: '#14894B', red: '#D7263D',
       yellow: '#C99300', blue: '#1F6FD1', ve: '#0E8FA8', tyreH: '#6B7280', track: '#C3C9D0', focusRow: '#FFF1BF', focusMark: '#E0A800', rowLine: '#E6E9EC',
       redAccent: '#D7263D', limeAccent: '#5E8C00', subtext: '#4D545C', faint: '#A0A7AF', warnLabel: '#C2410C', dmgOk: '#D3D8DE', dmgLight: '#E0A800',
-      carBody: '#C7CCD2', noData: '#DCE0E4' } },
+      carBody: '#C7CCD2', noData: '#DCE0E4' },
+      parts: { '--pw-forecast-now': '#00C853' } },                                    // widget parts with their own colour in this theme: orange is too close to the sunny weather card
     // navy: the original SimHub dashboard's colours (format.js defaults; key 'original' kept so saved layouts still find it)
     original: { name: 'Navy (the original SimHub look)', font: '', radius: 8, strips: true, look: 'classic', texture: 'none', backdrop: 'plain', icons: 'classic', colors: {} },
     // calm: the new hub look (slate blue-grey panels, one orange accent, soft corners, no coloured strips); the hub's own palette, so the dashboard and the hub match
@@ -101,12 +102,15 @@
   function pick(th, k) { return (th && th[k]) || preset(th)[k] || (CHOICES[k] && CHOICES[k][0][0]); }  // your choice, else the preset's, else the first choice
   // the colour a theme colour shows with this theme: your change, else the preset's, else the original
   function themeValue(key, th) { return value(key, th, preset(th)); }
+  // the colour a widget's part (colorSlots) shows with this theme: the preset's own for that part, else its theme colour
+  function partValue(slot, th) { var p = preset(th).parts; return (p && p[slot.cssVar]) || themeValue(slot.token, th); }
   // the whole theme on the page (<html>): colours, font, corner rounding, strips
   function applyTheme(e, th) {
     var p = preset(th), colors = {}, k;
     for (k in p.colors) colors[k] = p.colors[k];
     for (k in (th && th.colors) || {}) colors[k] = th.colors[k];
     apply(e, { colors: colors, font: (th && th.font) || p.font });
+    Object.keys(PRESETS).forEach(function (n) { for (k in PRESETS[n].parts || {}) setVar(e, k, (p.parts && p.parts[k]) || ''); });
     var radius = th && th.radius >= 0 ? th.radius : p.radius, strips = th && typeof th.strips === 'boolean' ? th.strips : p.strips;
     setVar(e, '--pw-radius', radius + 'px');
     if (e.setAttribute) { e.setAttribute('data-strips', strips ? 'on' : 'off'); e.setAttribute('data-preset', th && PRESETS[th.preset] ? th.preset : DEFAULT); ['look', 'texture', 'backdrop', 'icons', 'logos'].forEach(function (k) { e.setAttribute('data-' + k, pick(th, k)); }); }
@@ -144,6 +148,6 @@
   P.colorSlots = colorSlots;
   P.theme = { LABELS: LABELS, FONTS: FONTS, KEYS: KEYS, apply: apply, migrate: migrate, value: value, cssFont: cssFont,
               items: KEYS.map(function (k) { return { key: k, label: LABELS[k] || k }; }),
-              PRESETS: PRESETS, themeValue: themeValue, applyTheme: applyTheme, titleBar: titleBar, themeOptions: themeOptions, setThemeOption: setThemeOption };
+              PRESETS: PRESETS, themeValue: themeValue, partValue: partValue, applyTheme: applyTheme, titleBar: titleBar, themeOptions: themeOptions, setThemeOption: setThemeOption };
   if (typeof module !== 'undefined') module.exports = P.theme;
 })(typeof window !== 'undefined' ? window : globalThis);
