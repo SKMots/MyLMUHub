@@ -63,13 +63,13 @@
       if (!r) o.card.style.color = K.now;                                              // the frame (css: currentColor)
       // the weather now has no time: its texts take that place
       if (hor) {
-        var up = r ? 0 : 17;
+        var up = r ? 0 : 9;
         o.t = k.txt(x + 6, y + 5, CW - 12, 16, 21, 800, 'left', K.cardText);
         o.n = k.txt(x + 6, y + 23 - up, CW - 8, 14, 16, 800, 'left', K.cardText);
         o.r = k.txt(x + 6, y + 37 - up, CW - 12, 12, 15, 700, 'left', K.cardText);
         o.a = k.txt(x + 6, y + CH - 25, CW - 12, 20, 25, 700, 'center', K.cardText);
       } else {
-        var tx = r ? x + 60 : x + 8;
+        var tx = r ? x + 60 : x + 16;
         o.t = k.txt(x + 8, y, 54, CH, 21, 800, 'left', K.cardText);
         o.n = k.txt(tx, y + 3, 104, 18, 18, 800, 'left', K.cardText);
         o.r = k.txt(tx, y + 20, 90, 14, 15, 700, 'left', K.cardText);
