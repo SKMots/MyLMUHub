@@ -17,10 +17,10 @@
     'Sitka Text', 'Cascadia Code', 'Cascadia Mono', 'Consolas', 'Courier New', 'Lucida Console'];
   var KEYS = Object.keys(F.colorDefaults), HEX = /^#[0-9a-fA-F]{6}$/;
 
-  // a widget's own colour parts: slots = [[key, label, theme colour], ...] -> { K: { key: css colour }, list: [{ key, label, token, cssVar }] }
+  // a widget's own colour parts: slots = [[key, label, theme colour, or a fixed '#RRGGBB' for text on fixed art], ...] -> { K: { key: css colour }, list: [{ key, label, token, cssVar }] }
   function colorSlots(type, slots) {
     var K = {}, list = slots.map(function (s) {
-      var v = '--pw-' + type + '-' + s[0]; K[s[0]] = 'var(' + v + ',' + C[s[2]] + ')';
+      var v = '--pw-' + type + '-' + s[0]; K[s[0]] = 'var(' + v + ',' + (C[s[2]] || s[2]) + ')';
       return { key: s[0], label: s[1], token: s[2], cssVar: v };
     });
     return { K: K, list: list };
@@ -55,7 +55,7 @@
   // the colour a theme colour shows: the first style that sets it, else the default
   function value(key) {
     for (var i = 1; i < arguments.length; i++) { var s = arguments[i]; if (s && s.colors && HEX.test(s.colors[key] || '')) return s.colors[key]; }
-    return F.colorDefaults[key];
+    return F.colorDefaults[key] || key;   // a part with a fixed colour: that colour
   }
   // ---- theme presets: a full palette + font + corner rounding + the coloured strips on top of the panels. The saved theme =
   // { preset, colors (your own changes on top of the preset), font, radius, strips } (font / radius / strips: unset = the preset's).

@@ -7,7 +7,7 @@
   var P = root.MyLMUHub = root.MyLMUHub || {}, F = P.format, D = P.dom;
   var T = P.panelWidget('forecast', 'Weather forecast', 1016, 482.3, 242, 218.8, 'blue', [
     ['titles', 'Title + times', 'label'], ['rain', 'Rain chance', 'blue'], ['temp', 'Temperature', 'white'], ['barBg', 'Rain bar background', 'rowLine'],
-    ['bar', 'Rain bar', 'blue'], ['noData', '"No forecast" + status text', 'faint'], ['cardText', 'Modern: card text', 'white'],
+    ['bar', 'Rain bar', 'blue'], ['noData', '"No forecast" + status text', 'faint'], ['cardText', 'Modern: card text', '#FFFFFF'],
     ['iconSun', 'Icon: sun (line / duotone icons)', 'yellow'], ['iconCloud', 'Icon: cloud', 'muted'], ['iconRain', 'Icon: rain', 'blue'], ['iconBolt', 'Icon: lightning', 'yellow']],
     [{ key: 'look', label: 'Look', type: 'select', def: 'modern', choices: [['modern', 'Modern (a card per forecast point)'], ['classic', 'Classic (the SimHub rows)']] },
      ['icon', 'Weather icon'], ['rain', 'Rain chance'], ['bar', 'Rain bar (classic)'], ['temp', 'Temperature'], ['status', 'Status line (game API)'],
