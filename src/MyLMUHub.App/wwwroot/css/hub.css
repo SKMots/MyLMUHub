@@ -50,7 +50,8 @@ button, select, input { font:inherit; color:inherit; }
 .nav a.on { color:var(--text); box-shadow:inset 0 -3px 0 var(--accent); }
 .nav a:focus-visible, .live-laps:focus-visible, .gm summary:focus-visible, .gm-pop > *:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
 /* the game is in a session: the game line is a small menu; "Live laps" stands out with a still glow (no animation: CPU rule) */
-.gm { position:relative; } .gm summary { display:flex; align-items:center; gap:8px; padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:var(--tile); font-weight:600; font-size:13px; white-space:nowrap; list-style:none; }
+.gm { position:relative; min-width:60px; } .gm summary span { min-width:0; overflow:hidden; text-overflow:ellipsis; } .hdr-main > :is(.live-laps, .upd, .onl, .dsc, .brand, .nav) { flex:none; } #guestBtn { display:block; min-width:60px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }   /* a long track name gets shorter, nothing else */
+.gm summary { display:flex; align-items:center; gap:8px; padding:6px 14px; border:1px solid var(--line); border-radius:8px; background:var(--tile); font-weight:600; font-size:13px; white-space:nowrap; list-style:none; }
 .gm summary:hover { background:var(--tile2); } .gm summary::after { content:"\25BE"; color:var(--muted); }
 .gm-pop { position:absolute; right:0; top:calc(100% + 8px); width:320px; padding:8px 0; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.4); }
 .gm-pop > * { display:block; width:100%; padding:8px 16px; border:0; background:none; text-align:left; cursor:pointer; } .gm-pop > *:hover { background:var(--tile); } .gm-pop b, .gm-pop small { display:block; font-size:14px; } .gm-pop small { font-size:12px; color:var(--muted); }
@@ -197,7 +198,11 @@ tr.click:hover td { background:var(--tile); }
 
 .chk-ok { display:flex; gap:10px; align-items:center; margin:14px 0 0 26px; font-weight:600; cursor:pointer; } .chk-ok input { accent-color:var(--lime); width:16px; height:16px; margin:0; }
 .nav a { white-space:nowrap; } .rule { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }   /* the menu stays on one line */
-@media (max-width:1500px) { .hdr-main { gap:10px; } .nav { margin-left:0; } .nav a { padding:0 12px; } .who em, .gm:not([hidden]) ~ .upd :is(.upd-v, .faint) { display:none; } }   /* narrower: the menu keeps its words, the right side gets shorter; the version makes room only while the game is live; the Update button stays */
+@media (max-width:1500px) { .hdr-main { gap:10px; } .nav { margin-left:0; } .nav a { padding:0 12px; } .who em { display:none; } }   /* narrower: the menu keeps its words, the right side gets shorter; the version makes room only while the game is live; the Update button stays */
+/* while the game is live there are two buttons more: your name and the version go, then the app's name, then Discord (with a guest: the word Settings, the round button stays) */
+@media (max-width:1700px) { .gm:not([hidden]) ~ .who em, .gm:not([hidden]) ~ .upd :is(.upd-v, .faint) { display:none; } }
+@media (max-width:1500px) { .hdr-main:has(.gm:not([hidden])) .brand b { display:none; } }
+@media (max-width:1400px) { .hdr-main:has(#updGo) .rule, .gm:not([hidden]) ~ .dsc, .gm:not([hidden]) ~ #guestBtn:not([hidden]) ~ .who u { display:none; } }
 @media (max-width:1240px) { .upd-v, .upd > .faint { display:none; } }
 @media (max-width:1200px) { .brand b, .rule, .gm, .dsc, .who u { display:none; } .who { padding:5px; } .nav a { padding:0 10px; } }
 .clabel { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; margin-bottom:6px; }

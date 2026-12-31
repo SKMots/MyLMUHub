@@ -98,7 +98,7 @@
     }).join('') + '</nav>';
   }
   // while the game is in a session the game line is a small menu, and while it is YOUR car the live laps button lights up next to it (live() below shows them)
-  var GAME = '<details class="gm" id="gameMenu" hidden><summary id="gameText"></summary><div class="gm-pop"><button type="button" id="gameRc"><b>Race Control</b><small>the dashboard on your second screen</small></button>' +
+  var GAME = '<details class="gm" id="gameMenu" hidden><summary><span id="gameText"></span></summary><div class="gm-pop"><button type="button" id="gameRc"><b>Race Control</b><small>the dashboard on your second screen</small></button>' +
     '<a href="live.html"><b>Strategy during the race</b><small>pit times, energy target, damage</small></a></div></details>' +
     '<a class="live-laps" id="liveBtn" href="sessions.html#live=1" title="Every lap you finish, against your fastest" hidden>Live laps</a>';
   function gameWire(active) {
