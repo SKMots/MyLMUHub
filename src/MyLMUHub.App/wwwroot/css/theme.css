@@ -108,12 +108,23 @@ body.preview .pw-canvas.edit { background-image:none; box-shadow:none; } body.pr
 .pw-spec-row { display:flex; gap:8px; padding:4px 6px; border-radius:6px; cursor:pointer; white-space:nowrap; }
 .pw-spec-row:hover { background:#4A3B2E; } .pw-spec-row.on { background:#3B3027; color:#fff; }
 .pw-spec-pos { width:34px; color:var(--label); } .pw-spec-name { flex:1; overflow:hidden; text-overflow:ellipsis; } .pw-spec-team { color:var(--label); max-width:110px; overflow:hidden; text-overflow:ellipsis; }
-#toolbar { position:fixed; left:12px; right:12px; top:10px; width:fit-content; margin:0 auto; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 14px; background:#232A3A; border:1px solid var(--border); border-radius:10px; font-size:14px; z-index:100000; }
-#toolbar[hidden], #hint[hidden] { display:none; }
-#toolbar button, #toolbar select { background:#3B3027; color:#FFB366; border:1px solid transparent; border-radius:8px; padding:6px 12px; font:inherit; font-weight:600; cursor:pointer; }
-#toolbar select { background:#2D3548; color:var(--text); border-color:#364056; font-weight:400; }
-#toolbar button:hover { background:#4A3B2E; } #toolbar #doneBtn { background:#FF9F43; color:#1A0E00; } #toolbar #doneBtn:hover { background:#FFB067; }
-#toolbar strong { color:var(--text); } .tip { color:var(--label); font-size:12px; }
+/* the edit bar (owner picked A, 2026-12-31): one row, the rest in two menus and behind the "?"; only a very narrow window wraps */
+#toolbar { position:fixed; left:12px; right:12px; top:10px; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-height:52px; padding:8px 10px 8px 16px; background:#232A3A; border:1px solid var(--border); border-radius:10px; font-size:14px; white-space:nowrap; z-index:100000; }
+#toolbar[hidden], #toolbar [hidden], #hint[hidden] { display:none; }
+#toolbar strong { color:var(--text); } .tb-ln { width:1px; height:24px; margin:0 6px; background:#364056; }
+#toolbar > button, .tb-m summary { box-sizing:border-box; height:34px; padding:0 16px; border:1px solid #364056; border-radius:999px; background:none; color:var(--text); font:inherit; font-weight:600; line-height:32px; cursor:pointer; list-style:none; }
+#toolbar > button:hover, .tb-m summary:hover, .tb-m[open] summary { background:#2D3548; } .tb-m summary::after { content:"\25BE"; margin-left:8px; color:var(--label); }
+#toolbar #addBtn { background:#3B3027; color:#FFB366; border-color:transparent; } #toolbar #addBtn:hover { background:#4A3B2E; }
+#toolbar #doneBtn { padding:0 20px; background:#FF9F43; color:#1A0E00; border-color:transparent; } #toolbar #doneBtn:hover { background:#FFB067; }
+.tb-m { position:relative; } #viewNow { display:inline-block; max-width:180px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+.tb-help { margin-left:auto; } .tb-help summary { width:34px; padding:0; text-align:center; } .tb-help summary::after { content:none; }
+.tb-pop { position:absolute; left:0; top:calc(100% + 14px); width:280px; max-height:calc(100vh - 90px); overflow:auto; box-sizing:border-box; padding:8px 0; background:#232A3A; border:1px solid var(--border); border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.6); white-space:normal; color:var(--text); }
+.tb-help .tb-pop { left:auto; right:0; width:400px; max-width:calc(100vw - 40px); } .tb-pop hr { margin:6px 0; border:0; border-top:1px solid #364056; }
+.tb-pop button { display:block; width:100%; padding:8px 16px; border:0; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere; } .tb-pop button:hover { background:#2D3548; } .tb-pop .on { color:#FFB366; font-weight:700; }
+.tb-pop small { display:block; color:var(--label); font-size:12px; } .tb-pop p { margin:0; padding:6px 16px; color:var(--label); font-size:12px; }
+.tb-row { display:flex; align-items:center; gap:4px; padding:4px 12px 4px 16px; } .tb-row button { width:auto; padding:6px 10px; border-radius:8px; }
+.tb-pop dl { display:grid; grid-template-columns:auto 1fr; gap:8px 14px; margin:0; padding:8px 16px; } .tb-pop dt { font-weight:700; } .tb-pop dd { margin:0; color:var(--muted); }
+#toolbar :is(button, summary):focus-visible { outline:2px solid #FFB366; outline-offset:-2px; }
 
 /* a warning that flashes (damage: engine off / overheating) - only while it is shown */
 @keyframes pw-flash { 0%, 49% { opacity:1; } 50%, 100% { opacity:.15; } }

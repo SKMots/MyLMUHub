@@ -40,10 +40,10 @@
     var persist = demo ? P.localPersist : syncPersist, store = new P.Store();
     var ws = new P.Workspace(persist, P.defaultLayout), editor = new P.StyleEditor(doc.body), timer = null;
     function saveSoon() { if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; ws.save(); }, 400); }
-    var toolbar = $('toolbar'), status = $('status'), hint = $('hint'), viewSel = $('viewSel');
+    var toolbar = $('toolbar'), status = $('status'), hint = $('hint');
     var SAFE = { l: 12, t: 12, r: 12, b: 46 };                                                       // edge strips no widget can go into; the bottom one = the button bar
     var lm = new P.LayoutManager({ stage: $('stage'), canvas: $('canvas'), safe: SAFE, persist: { save: function (l) { ws.setArrangement(kind, l.widgets); return ws.save(); } },
-      onEdit: function (on) { toolbar.hidden = !on; hint.hidden = true; if (!on) { editor.close(); closeAdd(); doc.body.style.removeProperty('--pw-top'); } },
+      onEdit: function (on) { toolbar.hidden = !on; hint.hidden = true; if (!on) { menusClose(); editor.close(); closeAdd(); doc.body.style.removeProperty('--pw-top'); } },
       editInset: function () { var h = toolbar.offsetHeight; doc.body.style.setProperty('--pw-top', h ? Math.max(64, h + 18) + 'px' : '64px'); return h ? h + 44 : 0; },   // the panels start under the toolbar; 44: the 'full screen area' label fits in between
       onCanvas: function (c) { if (bar) { bar.style.top = (c.h - SAFE.b) + 'px'; bar.style.width = c.w + 'px'; } fillShape(); },
       onStyle: function (inst) {
@@ -165,9 +165,8 @@
 
     // views
     function fillViews() {
-      viewSel.textContent = '';
-      ws.names().forEach(function (n) { var o = doc.createElement('option'); o.value = n; o.textContent = n; viewSel.appendChild(o); });
-      viewSel.value = ws.file.current;
+      var l = $('viewList'), cur = ws.file.current; l.textContent = ''; $('viewNow').textContent = cur;
+      ws.names().forEach(function (n) { var b = doc.createElement('button'); b.textContent = n; if (n === cur) { b.className = 'on'; b.setAttribute('aria-current', 'true'); } b.onclick = function () { lm.flush(); if (ws.select(n)) show(); }; l.appendChild(b); });
     }
     // screen shapes: the dashboard fills its window; the view on screen in its arrangement for this kind of screen (views.js), made from the main layout the
     // first time (reflowWidgets) and saved. kind = the arrangement being shown (and edited)
@@ -204,7 +203,11 @@
       if (urlView !== null && root.history && root.history.replaceState) { urlView = ws.file.current; try { root.history.replaceState(null, '', '?view=' + encodeURIComponent(urlView)); } catch (e) {} }   // this page keeps its own view
       ws.save();
     }
-    viewSel.addEventListener('change', function () { lm.flush(); if (ws.select(viewSel.value)) show(); });
+    // the edit bar's menus: one open at a time (details name="tb"), closed by a choice, a click elsewhere or Esc; the side panels make room for them
+    function menusClose() { [].forEach.call(toolbar.querySelectorAll('details[open]'), function (d) { d.open = false; }); }
+    [].forEach.call(toolbar.querySelectorAll('details'), function (d) { d.addEventListener('toggle', function () { if (d.open) only('menu'); }); });
+    doc.addEventListener('pointerdown', function (ev) { if (!ev.target.closest || !ev.target.closest('.tb-m')) menusClose(); }, true);
+    toolbar.addEventListener('click', function (ev) { if (ev.target.closest('.tb-pop button') && !ev.target.closest('#gridSel')) menusClose(); });
     $('viewNew').addEventListener('click', function () {
       P.dialog.prompt('Name of the new view (starts as a copy of this one)', '', { title: 'New view', ok: 'Make the view' }).then(function (n) {
         if (n === null) return; var why = ws.create(n); if (why) P.dialog.alert(why); else show();
@@ -259,6 +262,7 @@
       if (d.hotkeysFailed) root.fetch('/api/hotkey-status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ failed: d.hotkeysFailed, at: Date.now() }) }).catch(function () {});   // shown on the hub's Race Control page
     });
     doc.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && toolbar.querySelector('details[open]')) { menusClose(); ev.stopPropagation(); return; }                // Esc: first the open menu, then edit mode
       var tag = ev.target && ev.target.tagName; if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       var target = ws.keyTarget(P.comboOf(ev));
       // the main window in the app: the app's key watcher already sends this press ({ hotkey }; the key is no longer taken from other programs, so the page
@@ -292,11 +296,15 @@
         alignGap = g; lm.align(g);
       });
     });
-    $('gridSel').addEventListener('change', function (e) { lm.setGrid(parseInt(e.target.value, 10) || 1); });
+    function grid(g) { lm.setGrid(g); [].forEach.call($('gridSel').children, function (b) { var on = +b.getAttribute('data-g') === g; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); }); }
+    $('gridSel').addEventListener('click', function (e) { var g = +e.target.getAttribute('data-g'); if (g) grid(g); }); grid(10);
     $('resetBtn').addEventListener('click', function () {
-      editor.close(); var d = P.defaultLayout().widgets, c = P.canvasFor(kind);
-      if (kind !== 'wide') P.reflowWidgets(d, c.w - SAFE.l - SAFE.r, c.h - SAFE.t - SAFE.b);
-      lm.setLayout({ widgets: d, canvas: c }); lm.save();
+      P.dialog.confirm('Put the standard dashboard in the view "' + ws.file.current + '"? Your own layout of this view is lost.', { title: 'Reset layout', ok: 'Reset', danger: true }).then(function (y) {
+        if (!y) return;
+        editor.close(); var d = P.defaultLayout().widgets, c = P.canvasFor(kind);
+        if (kind !== 'wide') P.reflowWidgets(d, c.w - SAFE.l - SAFE.r, c.h - SAFE.t - SAFE.b);
+        lm.setLayout({ widgets: d, canvas: c }); lm.save();
+      });
     });
     $('doneBtn').addEventListener('click', function () { lm.setEdit(false); lm.flush(); });
     persist.load().then(function (l) {

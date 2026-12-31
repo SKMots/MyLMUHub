@@ -15,17 +15,31 @@
 <button id="fullBtn" title="This window full screen (F11) and back">FULL SCREEN</button>
 <button id="netBtn" title="Open this dashboard on another PC or tablet at home">NETWORK</button>
 <div id="toolbar" hidden>
-  <strong>Edit layout</strong>
-  <label>View <select id="viewSel"></select></label><button id="viewNew">New</button><button id="viewRename">Rename</button><button id="viewDelete">Delete</button>
+  <strong>Edit layout</strong><i class="tb-ln"></i>
+  <details class="tb-m" name="tb"><summary>View: <span id="viewNow"></span></summary><div class="tb-pop">
+    <div id="viewList"></div><hr>
+    <button id="viewNew">New view<small>Starts as a copy of this one</small></button><button id="viewRename">Rename this view</button><button id="viewDelete">Delete this view</button><hr>
+    <p>Hotkeys, export and import: in the hub, on Race Control.</p>
+  </div></details>
   <button id="themeBtn">Theme</button>
+  <details class="tb-m" name="tb"><summary>Layout</summary><div class="tb-pop">
+    <button id="alignBtn">Auto align<small>The same space between all widgets</small></button>
+    <div class="tb-row" id="gridSel" role="group" aria-label="Grid">Grid <button data-g="1">off</button><button data-g="10">10</button><button data-g="20">20</button><button data-g="40">40</button></div><hr>
+    <button id="shapeReset" hidden>Start again from the main layout<small>For this kind of screen only</small></button>
+    <button id="resetBtn">Reset layout<small>Back to the standard dashboard, asks first</small></button><hr>
+    <p id="shapeLbl" title="Each kind of screen (16:9, ultrawide, portrait) keeps its own arrangement of this view"></p>
+  </div></details>
   <button id="addBtn">+ Add widget</button>
-  <button id="alignBtn" title="The same space between all widgets (and none at the edges)">Auto align</button>
-  <span id="shapeLbl" class="tip" title="Each kind of screen (16:9, ultrawide, portrait) keeps its own arrangement of this view"></span><button id="shapeReset" hidden title="Make this screen's layout again from the view's main layout">Start again from main layout</button>
-  <label>Grid <select id="gridSel"><option value="1">off</option><option value="10" selected>10</option><option value="20">20</option><option value="40">40</option></select></label>
-  <button id="resetBtn">Reset layout</button>
+  <details class="tb-m tb-help" name="tb"><summary title="How editing works" aria-label="How editing works">?</summary><div class="tb-pop"><dl>
+    <dt>Drag</dt><dd>move: locks to the grid and other widgets, pushes others away (Alt = free)</dd>
+    <dt>Orange squares</dt><dd>resize (Shift = free shape)</dd>
+    <dt>&#9881;</dt><dd>colours and font of one widget</dd>
+    <dt>Ctrl+click</dt><dd>select several (Ctrl+A = all)</dd>
+    <dt>Arrows</dt><dd>move a little</dd>
+    <dt>Del</dt><dd>remove</dd>
+    <dt>Hold Space</dt><dd>see it full screen</dd>
+  </dl></div></details>
   <button id="doneBtn">Done (E)</button>
-  <span class="tip">Views, theme, hotkeys, export / import: hub, Race Control</span>
-  <span class="tip">Ctrl+click = select several (Ctrl+A all) &middot; drag = move (locks to grid + other widgets, pushes others, Alt = free) &middot; handles = resize (Shift = free shape) &middot; &#9881; = colours / font &middot; Del = remove &middot; arrows = nudge &middot; hold Space = preview full screen</span>
 </div>
 <script src="js/brands-data.js"></script>
 <script src="js/format.js"></script>
