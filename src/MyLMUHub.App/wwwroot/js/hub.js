@@ -176,6 +176,7 @@
   // the app version and, when a newer one is out, the Update button (UpdateService.cs: download, swap, restart). The DEV app (Channel.cs) shows a DEV pill; it updates only from dev pre-releases.
   // a click on the version: look for a new version now ("checking...", then the Update button or "up to date" for a few seconds)
   var updTimer = null, updAsked = 0;
+  function checkNow() { updAsked = Date.now(); update('check'); }
   function update(post) {
     var u = document.getElementById('upd'); if (!u) return;
     json('api/update' + (post ? '?do=' + post : ''), post ? { method: 'POST' } : undefined).then(function (s) {
@@ -191,10 +192,12 @@
       if (s.state === 'idle' || s.state === 'checking') soon = Math.min(soon, 3000);       // the check at start may install: show its progress
       if (s.dev) html = '<span class="dev-pill" title="The DEV app: its own data, port and the staging server">DEV</span> ' + html;
       if (u._h !== html) { u.innerHTML = html; u._h = html; }
+      var line = document.getElementById('setVer');                                       // Settings: the same words at the bottom, at every window width
+      if (line) { var now = document.getElementById('setVerNow'), t = u.textContent; now.textContent = t.indexOf(v) < 0 ? v + ' · ' + t : t; line.hidden = false; var cb = document.getElementById('setVerCheck'); cb.hidden = !s.enabled; cb.onclick = checkNow; }
       var go = document.getElementById('updGo'), re = document.getElementById('updRetry');
       if (go) go.onclick = function () { MyLMUHub.dialog.confirm((s.notes ? 'What is new since your version (v' + s.current + '):\n\n' + s.notes + '\n\n' : '') + 'The app downloads it and restarts (your settings and layouts stay).', { title: 'Update My LMU Hub to v' + s.latest + '?', ok: 'Update' }).then(function (y) { if (y) update('install'); }); };
       if (re) re.onclick = function () { update('check'); setTimeout(function () { update(); }, 3000); };
-      var ck = document.getElementById('updCheck'); if (ck) ck.onclick = function () { updAsked = Date.now(); update('check'); };
+      var ck = document.getElementById('updCheck'); if (ck) ck.onclick = checkNow;
       clearTimeout(updTimer); updTimer = setTimeout(function () { update(); }, soon);
     }, function () { clearTimeout(updTimer); updTimer = setTimeout(function () { update(); }, 60000); });
   }

@@ -6,7 +6,8 @@
       "Fixed: in the Daylight theme the weather forecast could not be read.",
       "The weather forecast can now also lie down, with the cards side by side. Press E on the dashboard, open the widget's settings and choose Direction. Give it some room: on a full dashboard the box keeps its shape.",
       "The weather right now has a bright frame instead of the word NOW. You can change its colour in the widget's settings.",
-      "The weather cards are lighter, so they stand out better in the dark themes."
+      "The weather cards are lighter, so they stand out better in the dark themes.",
+      "The version of the app is visible again in smaller windows, at the top right. You also find it at the bottom of Settings, with a button to check for updates."
     ]
   },
   {
